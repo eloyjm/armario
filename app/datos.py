@@ -1,6 +1,7 @@
 """Las prendas, en SQLite (`datos/armario.db`), y sus fotos como ficheros (`datos/fotos/<id>-original.jpg` y
-`<id>-catalogo.jpg`, y si tiene espalda `<id>-espalda-original.jpg` y `<id>-espalda.jpg`). La app es la única que escribe
-aquí; Jarvis y el resto pasan por la API."""
+`<id>-catalogo.jpg`, y si tiene espalda `<id>-espalda-original.jpg` y `<id>-espalda.jpg`). Los relojes (la colección que
+antes era la app pelucos) en la tabla `relojes`, un JSON por reloj, y sus fotos en `datos/relojes/<id de 32 hex>`.
+La app es la única que escribe aquí; Jarvis y el resto pasan por la API."""
 import json
 import secrets
 import sqlite3
@@ -37,6 +38,11 @@ CREATE TABLE IF NOT EXISTS looks (
     creado TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS relojes (
+    id TEXT PRIMARY KEY,
+    datos TEXT NOT NULL,                    -- JSON: nombre, marca, tipo, ponible, estado, fase, tareas, ia (valor…)…
+    actualizado TEXT NOT NULL
+);
 """
 
 
@@ -49,7 +55,8 @@ class Armario:
         self.carpeta = carpeta
         self.fotos = carpeta / "fotos"
         self.entrada = carpeta / "entrada"
-        for d in (self.fotos, self.entrada):
+        self.fotos_relojes = carpeta / "relojes"
+        for d in (self.fotos, self.entrada, self.fotos_relojes):
             d.mkdir(parents=True, exist_ok=True)
         with closing(self._bd()) as c:
             c.executescript(ESQUEMA)
@@ -188,3 +195,29 @@ class Armario:
             c.execute("INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor",
                       (clave, valor))
             c.commit()
+
+
+    # --- relojes ----------------------------------------------------------------
+    def relojes(self) -> list[dict]:
+        with closing(self._bd()) as c:
+            filas = c.execute("SELECT id, datos FROM relojes").fetchall()
+        return [{**json.loads(f["datos"]), "id": f["id"]} for f in filas]
+
+    def reloj(self, id: str) -> dict | None:
+        with closing(self._bd()) as c:
+            f = c.execute("SELECT datos FROM relojes WHERE id = ?", (id,)).fetchone()
+        return {**json.loads(f["datos"]), "id": id} if f else None
+
+    def poner_reloj(self, id: str, datos: dict) -> None:
+        datos = {k: v for k, v in datos.items() if k != "id"}
+        with closing(self._bd()) as c:
+            c.execute("INSERT INTO relojes (id, datos, actualizado) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
+                      "datos = excluded.datos, actualizado = excluded.actualizado",
+                      (id, json.dumps(datos, ensure_ascii=False), ahora()))
+            c.commit()
+
+    def borrar_reloj(self, id: str) -> bool:
+        with closing(self._bd()) as c:
+            n = c.execute("DELETE FROM relojes WHERE id = ?", (id,)).rowcount
+            c.commit()
+        return bool(n)

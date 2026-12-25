@@ -3,7 +3,7 @@
 Catálogo de la ropa de Eloy con fotos de catálogo: cada prenda planchada, de frente y sobre fondo blanco, generada
 por IA a partir de una foto hecha con el móvil, con su ficha (tipo, colores, corte, formalidad, abrigo, temporada).
 Es la base de lo que viene después: looks a partir de lo que se pida («cena un poco formal»), consejos de compra y
-qué reloj de pelucos ponerse con cada look.
+qué reloj ponerse con cada look. También guarda la colección de relojes (antes la web aparte «pelucos»).
 
 Corre en el servidor (eloydev) y solo se ve desde la tailnet: **https://eloydev.taildf0e61.ts.net:10005**.
 Este repo solo tiene el código. Las fichas y las fotos están únicamente en el servidor (`~/armario/datos`) y entran en
@@ -41,7 +41,7 @@ pulsar «Reanudar la cola») en lugar de fallar prenda a prenda; si Claude u Ope
 ## Looks
 
 En la pestaña «Looks» se escribe para qué es («cena un poco formal», «oficina con frío») y Claude monta hasta tres
-looks con las prendas aprobadas, cada uno con un reloj de [pelucos](https://github.com/eloyjm/pelucos) y una o dos
+looks con las prendas aprobadas, cada uno con un reloj de la colección y una o dos
 frases de por qué; si al armario le falta algo para esa ocasión, lo avisa. Desde la ficha de una prenda, «Montar un
 look con esta prenda» hace que vaya en todos. Es una sola pregunta de texto a Claude (sin coste aparte): no se genera ninguna
 imagen, se enseñan las fotos de catálogo. Lo que devuelve se comprueba (solo prendas y relojes que existen) y se
@@ -54,9 +54,19 @@ Se guarda en el mismo historial («Creado por ti») con su vista en vertical. «
 opinión sincera (con las mismas reglas de siluetas y el perfil) y, si no has elegido reloj, que proponga uno. Cada look
 tiene «Retocar este look» (o «Editar» en los tuyos), que abre el editor con esas prendas para cambiar alguna.
 
-Los relojes se leen de la API de pelucos (`ARMARIO_PELUCOS_URL`, por defecto `http://127.0.0.1:8100`), que es su
-dueña: solo lectura y solo los de pulsera; su foto se sirve a través del armario (`/relojes/foto/<id>`). Si pelucos
-no contesta, los looks salen sin reloj.
+En los looks solo entran los relojes de pulsera marcados como disponibles para ponérselos (ver «Relojes»).
+
+## Relojes
+
+La colección de relojes de la familia, que antes era la app pelucos (repo eloyjm/pelucos, ya retirado): en la vista
+Armario, filtro «Relojes». Cada reloj tiene su ficha (qué es, estado, puesta a punto, tareas para el relojero, notas y
+el análisis de Claude con el valor, oculto hasta pulsar «Mostrar valores») y el check **«Disponible para ponérmelo»**
+(campo `ponible`): los que esperan al relojero se desmarcan y no entran en los looks. Arriba, cuántos están
+disponibles, el valor de la colección y por dónde empezar con el relojero.
+
+Fichas en la tabla `relojes` (un JSON por reloj, `app/relojes.py`) y fotos en `datos/relojes/<id de 32 hex>`. Desde la
+web no se dan de alta relojes ni se suben fotos: un reloj nuevo se mete a mano (foto en `datos/relojes/` y su ficha en la
+tabla).
 
 ## Qué te falta
 
@@ -86,7 +96,8 @@ corregir. El perfil se guarda en `ajustes` (clave `perfil`) y va en cada petici�
 | `app/claude.py` | Claude con la suscripción (Agent SDK): una pregunta con foto o sin ella, sin herramientas |
 | `app/fotos.py` | Pillow: abrir (también HEIC), girar, reducir y guardar en JPEG |
 | `app/datos.py` | SQLite (`datos/armario.db`) y las fotos (`datos/fotos/<id>-original.jpg`, `<id>-catalogo.jpg` y, si hay espalda, `<id>-espalda-original.jpg` y `<id>-espalda.jpg`) |
-| `app/looks.py` | Looks a partir de una petición, con los relojes de pelucos y el perfil |
+| `app/looks.py` | Looks a partir de una petición, con los relojes disponibles y el perfil |
+| `app/relojes.py` | La colección de relojes: cambios en las fichas y los que entran en los looks |
 | `app/compras.py`, `app/tiendas.py` | «Qué te falta»: el análisis con Claude y la búsqueda en Zara, Pull&Bear y Bershka |
 | `app/perfil.py` | El perfil: campos, análisis de las fotos de cara y cuerpo con Claude y el texto para los looks |
 | `static/index.html` | La web: Armario, Looks, Compras y Añadir (con lo que queda por revisar) |
@@ -100,7 +111,8 @@ del chat de finanzas si falta; si no, `claude setup-token`).
 API: `GET /api/prendas[?estado=pendiente,aprobada]`, `GET|PATCH|DELETE /api/prendas/<id>`, `POST /api/prendas`
 (multipart: `foto`, `nota`, `origen`), `POST /api/prendas/<id>/aprobar`, `POST /api/prendas/<id>/repetir`
 (`{"indicacion": …}`), `POST|DELETE /api/prendas/<id>/espalda` (multipart: `foto`), `POST /api/prendas/<id>/espalda/repetir`,
-`POST /api/looks` (`{"peticion": …, "prenda": <id opcional>}`), `POST /api/looks/propio` (`{"titulo", "prendas": [ids], "reloj", "opinar"}`), `GET /api/relojes`, `GET|POST /api/compras`, `GET|PUT /api/perfil`, `POST /api/perfil/foto`
+`POST /api/looks` (`{"peticion": …, "prenda": <id opcional>}`), `POST /api/looks/propio` (`{"titulo", "prendas": [ids], "reloj", "opinar"}`), `GET /api/relojes` (la colección), `GET /api/relojes/ponibles`,
+`PATCH|DELETE /api/relojes/<id>` (p. ej. `{"ponible": false}`), `GET|POST /api/compras`, `GET|PUT /api/perfil`, `POST /api/perfil/foto`
 (multipart: `foto`, `tipo` = cara | cuerpo), `GET /api/looks`, `DELETE /api/looks/<id>`,
 `GET /relojes/foto/<id>`, `GET /api/estado`, `GET /api/opciones`, `POST /api/reanudar`,
 `GET /fotos/<id>/original|catalogo|espalda-original|espalda|recorte`, `GET /salud`. Estados: `en_cola` → `procesando` →
@@ -108,7 +120,7 @@ API: `GET /api/prendas[?estado=pendiente,aprobada]`, `GET|PATCH|DELETE /api/pren
 
 ## Desplegar
 
-Llegar a `main` de GitHub es desplegar (como pelucos, finanzas y jarvis). Logs:
+Llegar a `main` de GitHub es desplegar (como finanzas y jarvis). Logs:
 `sudo -u eloy XDG_RUNTIME_DIR=/run/user/$(id -u eloy) journalctl --user -u armario -u armario-github`.
 
 ## Desarrollo

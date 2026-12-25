@@ -1,23 +1,17 @@
-"""Looks a partir de una petición («cena un poco formal») con las prendas aprobadas y un reloj de pelucos.
+"""Looks a partir de una petición («cena un poco formal») con las prendas aprobadas y un reloj de la colección.
 
 Una sola pregunta de texto a Claude (con la suscripción, ver claude.py): no se genera ninguna imagen, el look se
 enseña con las fotos de catálogo que ya hay. A Claude se le pasan las prendas y los relojes con referencias cortas (p1, r1…) y lo que
-devuelve se comprueba: solo vale lo que existe. Los relojes se leen de la API de pelucos (es su dueña), solo los de
-pulsera; si pelucos no contesta, los looks salen sin reloj.
+devuelve se comprueba: solo vale lo que existe. De los relojes solo entran los de pulsera que están disponibles para
+ponérselos (relojes.para_looks).
 """
 import logging
-import os
-import re
 from datetime import date
-
-import httpx
 
 from . import ia
 
 log = logging.getLogger("armario")
-PELUCOS_URL = os.environ.get("ARMARIO_PELUCOS_URL", "http://127.0.0.1:8100")
 MAX_LOOKS = 3
-ID_FOTO_RELOJ = re.compile(r"^[0-9a-f]{32}$")
 DESTINOS = {"uso": "de diario", "coleccion": "de colección (para ocasiones)", "decidir": "por decidir"}
 
 SILUETAS = """\
@@ -63,28 +57,6 @@ Devuelve SOLO este JSON:
 def temporada(hoy: date) -> str:
     return {12: "invierno", 1: "invierno", 2: "invierno", 6: "verano", 7: "verano", 8: "verano",
             9: "verano"}.get(hoy.month, "entretiempo")
-
-
-async def relojes(transport: httpx.AsyncBaseTransport | None = None) -> list[dict]:
-    """Los relojes de pulsera de pelucos, con lo justo para elegir y enseñarlos. Vacío si pelucos no contesta."""
-    try:
-        async with httpx.AsyncClient(timeout=10, transport=transport) as c:
-            r = await c.get(f"{PELUCOS_URL}/api/relojes")
-            r.raise_for_status()
-            datos = r.json()
-    except (httpx.HTTPError, ValueError) as e:
-        log.warning("Pelucos no contesta (%s): looks sin reloj", type(e).__name__)
-        return []
-    salida = []
-    for x in datos if isinstance(datos, list) else []:
-        if not isinstance(x, dict) or x.get("tipo") != "pulsera" or not x.get("id"):
-            continue
-        fotos = [f for f in x.get("fotos") or [] if isinstance(f, str) and ID_FOTO_RELOJ.match(f)]
-        salida.append({"id": str(x["id"]), "nombre": str(x.get("nombre") or x.get("modelo") or x["id"]),
-                       "modelo": " ".join(str(x.get(k) or "") for k in ("marca", "modelo")).strip(),
-                       "material": str(x.get("material") or ""), "destino": str(x.get("destino") or ""),
-                       "resumen": str((x.get("ia") or {}).get("resumen") or ""), "foto": fotos[0] if fotos else ""})
-    return salida
 
 
 def _linea_prenda(ref: str, p: dict) -> str:
@@ -216,7 +188,7 @@ async def propio(prendas: list[dict], relojes_: list[dict], titulo: str, ids: li
         raise ValueError("Elige al menos dos prendas de tu armario")
     reloj = next((r for r in relojes_ if r["id"] == reloj_id), None) if reloj_id else None
     if reloj_id and not reloj:
-        raise ValueError("Ese reloj no está en pelucos")
+        raise ValueError("Ese reloj no está disponible")
     titulo = (titulo or "").strip()[:60] or "Mi conjunto"
     look = {"titulo": titulo, "prendas": ids, "reloj": _foto_reloj(reloj) if reloj else None, "porque": "",
             "propio": True}

@@ -70,6 +70,40 @@ h1, h2, h3 { margin: 0; }
 .sobra { background: var(--suave); border-radius: 14px; padding: 10px 12px; display: grid; gap: 2px; }
 .sobra strong { font-size: 14px; }
 .sobra span { font-size: 13px; color: var(--tenue); }
+/* relojes */
+.tarjeta-reloj .foto img { mix-blend-mode: normal; }
+.etiqueta.si { background: var(--verde); color: #fff; }
+.etiqueta.no { background: var(--ocre-suave); color: var(--ocre-texto); }
+.coleccion { grid-column: 1 / -1; display: grid; gap: 12px; background: var(--suave); border-radius: 18px; padding: 14px; }
+.coleccion .fila-valor { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.coleccion .grande { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.coleccion ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; }
+.coleccion ol button { display: block; border: 0; background: none; padding: 0; text-align: left; font: inherit; color: inherit; }
+.coleccion ol small { display: block; color: var(--tenue); font-size: 12.5px; }
+.ponible { display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--linea); border-radius: 16px; padding: 12px 14px; cursor: pointer; }
+.ponible.on { border-color: var(--verde); background: #eef3ef; }
+.ponible input { width: 24px; height: 24px; accent-color: var(--verde); margin: 0; flex: none; }
+.ponible strong { display: block; font-size: 15px; }
+.ponible small { color: var(--tenue); font-size: 12.5px; }
+.miniaturas { display: flex; gap: 8px; overflow-x: auto; }
+.miniaturas button { flex: none; width: 58px; height: 58px; border-radius: 10px; overflow: hidden; border: 2px solid transparent; padding: 0; background: var(--suave); }
+.miniaturas button[aria-current="true"] { border-color: var(--tinta); }
+.miniaturas img { width: 100%; height: 100%; object-fit: cover; }
+.datos-reloj { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 0; font-size: 13.5px; }
+.datos-reloj dt { color: var(--tenue); font-size: 12px; }
+.datos-reloj dd { margin: 0; overflow-wrap: anywhere; }
+.bloque { display: grid; gap: 8px; }
+.bloque h3 { font-size: 15px; font-weight: 700; }
+.alerta-reloj { background: var(--ocre-suave); border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; font-size: 13.5px; }
+.alerta-reloj ul, .bloque ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13.5px; }
+.tarea { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+.tarea input { width: 18px; height: 18px; accent-color: var(--verde); margin: 2px 0 0; flex: none; }
+.tarea.hecha span { color: var(--tenue); text-decoration: line-through; }
+.tarea .quitar { margin-left: auto; border: 0; background: none; color: var(--tenue); font-size: 18px; padding: 0 4px; }
+.valores-reloj { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.valores-reloj div { border: 1px solid var(--linea); border-radius: 12px; padding: 10px; display: grid; gap: 2px; }
+.valores-reloj span { font-size: 12px; color: var(--tenue); }
+.valores-reloj b { font-size: 16px; }
 .aviso-perfil { background: var(--ocre-suave); border-radius: 14px; padding: 10px 12px; font-size: 13.5px; margin: 0; }
 .buscar { display: flex; align-items: center; gap: 10px; background: var(--suave); border-radius: 999px; padding: 0 16px; min-height: 46px; }
 .buscar input { border: 0; background: none; outline: none; flex: 1; min-width: 0; font-size: 15px; padding: 12px 0; }
@@ -299,6 +333,7 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 </nav>
 
 <dialog id="figura" aria-label="Look en vertical"><div class="hoja" id="figura-contenido"></div></dialog>
+<dialog id="reloj" aria-label="Ficha del reloj"><div class="hoja" id="reloj-contenido"></div></dialog>
 <dialog id="crear" aria-label="Crear tu conjunto"><div class="hoja" id="crear-contenido"></div></dialog>
 <dialog id="perfil" aria-label="Tu perfil"><div class="hoja" id="perfil-contenido"></div></dialog>
 <dialog id="hoja" aria-label="Ficha de la prenda"><div class="hoja" id="hoja-contenido"></div></dialog>
@@ -310,7 +345,7 @@ const FORMALIDAD = ["", "Deporte o casa", "Informal", "Arreglado informal", "Arr
 const ABRIGO = ["", "Muy fresco", "Fresco", "Medio", "Abrigado", "Muy abrigado"];
 const ESTADO_COLA = { en_cola: "En cola", procesando: "Generando la foto de catálogo…", error: "Error" };
 let opciones = { tipos: [], categorias: [], temporadas: [] };
-let prendas = [], estado = {}, filtro = "", busqueda = "", temporizador = null;
+let prendas = [], estado = {}, filtro = "", busqueda = "", temporizador = null, relojes = [];
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const foto = (p, cual) => `/fotos/${p.id}/${cual}?v=${encodeURIComponent(p.actualizada)}`;
@@ -330,7 +365,7 @@ const json = (metodo, cuerpo) => ({ method: metodo, headers: { "Content-Type": "
 
 async function cargar() {
   try {
-    [prendas, estado] = await Promise.all([api("/api/prendas"), api("/api/estado")]);
+    [prendas, estado, relojes] = await Promise.all([api("/api/prendas"), api("/api/estado"), api("/api/relojes")]);
   } catch (e) {
     $("#resumen").innerHTML = `<span class="error">No se ha podido cargar el armario: ${esc(e.message)}</span>`;
     return;
@@ -360,17 +395,20 @@ function pintar() {
 function pintarArmario() {
   const aprobadas = prendas.filter(p => p.estado === "aprobada");
   const presentes = opciones.categorias.filter(c => aprobadas.some(p => p.ficha.categoria === c));
-  if (filtro && !presentes.includes(filtro)) filtro = "";
-  $("#filtros").innerHTML = aprobadas.length ? [["", "Todo", aprobadas.length], ...presentes.map(c => [c, CATEGORIAS[c] || c, aprobadas.filter(p => p.ficha.categoria === c).length])]
-    .map(([c, t, k]) => `<button class="chip" data-filtro="${c}" aria-pressed="${filtro === c}">${esc(t)} · ${k}</button>`).join("") : "";
+  if (filtro && filtro !== "relojes" && !presentes.includes(filtro)) filtro = "";
+  const chips = [["", "Todo", aprobadas.length], ...presentes.map(c => [c, CATEGORIAS[c] || c, aprobadas.filter(p => p.ficha.categoria === c).length])];
+  if (relojes.length) chips.push(["relojes", "Relojes", relojes.length]);
+  $("#filtros").innerHTML = aprobadas.length || relojes.length
+    ? chips.map(([c, t, k]) => `<button class="chip" data-filtro="${c}" aria-pressed="${filtro === c}">${esc(t)} · ${k}</button>`).join("") : "";
   const q = busqueda.trim().toLowerCase();
+  if (filtro === "relojes") return pintarRelojes(q);
   const visibles = aprobadas
     .filter(p => !filtro || p.ficha.categoria === filtro)
     .filter(p => !q || [p.ficha.nombre, p.ficha.tipo, p.ficha.color_principal, p.ficha.tejido].join(" ").toLowerCase().includes(q))
     .sort((a, b) => (a.ficha.categoria || "").localeCompare(b.ficha.categoria || "") || a.ficha.nombre.localeCompare(b.ficha.nombre));
-  let vacio = "Todavía no hay prendas en el armario. Añádelas desde «Subir».";
+  let vacio = "Todavía no hay prendas en el armario. Añádelas desde «Añadir».";
   if (aprobadas.length) vacio = "Ninguna prenda coincide con la búsqueda.";
-  else if (prendas.length) vacio = "Todavía no hay prendas aprobadas. Revísalas en «Revisar».";
+  else if (prendas.length) vacio = "Todavía no hay prendas aprobadas. Revísalas en «Añadir».";
   $("#rejilla").innerHTML = visibles.length ? visibles.map(p => `
     <button class="tarjeta" data-abrir="${p.id}">
       <span class="foto"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"><span class="etiqueta">${esc(mayus(p.ficha.tipo))}</span></span>
@@ -622,7 +660,7 @@ $("#form-subir").onsubmit = async e => {
   await cargar();
 };
 
-// --- Looks: una petición y Claude monta hasta 3 con las prendas aprobadas y un reloj de pelucos ---------------
+// --- Looks: una petición y Claude monta hasta 3 con las prendas aprobadas y un reloj disponible -----------------
 let historial = [], fija = "", montando = false;
 
 const tarjetaPrenda = id => {
@@ -741,13 +779,202 @@ async function analizarCompras() {
 document.addEventListener("click", e => { if (e.target.closest("#analizar-compras")) analizarCompras(); });
 api("/api/compras").then(r => { comprasDatos = r.compras; if (!$("#vista-compras").hidden) pintarCompras(); }).catch(() => {});
 
+// --- Relojes: la colección (antes la web aparte pelucos), con el check de disponible para ponérselo ------------------
+const RL = {
+  estado: { parado: "Parado", mal: "Anda mal", anda: "Anda bien", sin_revisar: "Sin probar" },
+  destino: { coleccion: "Colección", uso: "Para usar", vender: "Vender", decidir: "Por decidir" },
+  fase: { pendiente: "Pendiente", presupuesto: "Pidiendo presupuesto", relojero: "En el relojero", listo: "Listo" },
+  tipo: { pulsera: "Pulsera", bolsillo: "Bolsillo", sobremesa: "Sobremesa" },
+  movimiento: { manual: "Cuerda manual", automatico: "Automático", cuarzo: "Cuarzo", desconocido: "Sin confirmar" },
+  categoria: { vestir: "Vestir", deportivo: "Deportivo", cronografo: "Cronógrafo", buceo: "Buceo", militar: "Militar / piloto", bolsillo: "Bolsillo", joya: "Joya", sobremesa: "Sobremesa", otro: "Otro" },
+  interes: { alto: "Alto", medio: "Medio", bajo: "Bajo" },
+  confianza: { alta: "Identificación segura", media: "Identificación probable", baja: "Identificación dudosa" },
+};
+const CAMPOS_RELOJ = [["nombre", "Nombre con el que lo reconoces", "ancho"], ["marca", "Marca"], ["modelo", "Modelo"], ["referencia", "Referencia / nº de serie"],
+  ["calibre", "Calibre"], ["tipo", "Tipo", "", RL.tipo], ["movimiento", "Movimiento", "", RL.movimiento], ["anio", "Época / año aprox."], ["material", "Caja"],
+  ["categoria", "Categoría", "", RL.categoria], ["interes", "Interés para coleccionista", "", RL.interes], ["estado", "Cómo está", "", RL.estado],
+  ["destino", "Para qué lo quiero", "", RL.destino], ["fase", "Puesta a punto", "", RL.fase], ["relojero", "Relojero"], ["presupuesto", "Presupuesto (€)", "num"],
+  ["valor", "Valor que le doy (€)", "num"], ["notas", "Notas: historia, de quién era, lo que dijo el relojero…", "texto"]];
+let verValor = false, relojAbierto = null, fotoReloj = 0, editandoReloj = null;
+const eur0 = n => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(n || 0);
+const numero = v => typeof v === "number" && isFinite(v) && v >= 0 ? Math.round(v) : null;
+const rango = (a, b) => a != null && b != null ? (a === b ? eur0(a) : `${eur0(a)} – ${eur0(b)}`) : null;
+const fotoRelojUrl = id => /^[0-9a-f]{32}$/.test(id || "") ? `/relojes/foto/${id}` : "";
+const nombreReloj = r => r.nombre || [r.marca, r.modelo].filter(Boolean).join(" ") || "Sin nombre";
+function valorReloj(r) {
+  const v = numero(r.valor);
+  if (v != null) return [v, v];
+  const a = numero(r.ia?.valor_min), b = numero(r.ia?.valor_max);
+  return a != null && b != null ? [a, b] : null;
+}
+const medioReloj = r => { const v = valorReloj(r); return v ? (v[0] + v[1]) / 2 : 0; };
+
+function pintarRelojes(q) {
+  const lista = relojes.filter(r => !q || [r.nombre, r.marca, r.modelo, r.material].join(" ").toLowerCase().includes(q))
+    .sort((a, b) => (b.ponible === true) - (a.ponible === true) || nombreReloj(a).localeCompare(nombreReloj(b), "es"));
+  const pulsera = relojes.filter(r => r.tipo === "pulsera"), ponibles = pulsera.filter(r => r.ponible === true);
+  const cuentan = relojes.filter(r => !r.excluirValor);
+  let vmin = 0, vmax = 0;
+  for (const r of cuentan) { const v = valorReloj(r); if (v) { vmin += v[0]; vmax += v[1]; } }
+  const empezar = relojes.filter(r => r.fase !== "listo" && (r.interes === "alto" || r.interes === "medio")).sort((a, b) => medioReloj(b) - medioReloj(a)).slice(0, 3);
+  const cabecera = q ? "" : `<section class="coleccion">
+      <div class="fila-valor"><div><span class="nota">Disponibles para ponerte</span><div class="grande">${ponibles.length} de ${pulsera.length}</div></div>
+        <div style="text-align:right"><span class="nota">Valor de la colección</span><div class="grande">${verValor ? (vmax ? rango(vmin, vmax) : "—") : "•••••"}</div></div></div>
+      <button class="boton pequeno" data-ver-valor>${verValor ? "Ocultar valores" : "Mostrar valores"}</button>
+      ${empezar.length ? `<div class="bloque"><h3>Por dónde empezar con el relojero</h3><ol>${empezar.map(r => `<li><button data-reloj-abrir="${esc(r.id)}">${esc(nombreReloj(r))}
+        <small>${esc(r.ia?.alertas?.[0] || (r.tareas || []).find(t => !t.hecho)?.t || "Llevarlo a revisar")}</small></button></li>`).join("")}</ol></div>` : ""}
+    </section>`;
+  $("#rejilla").innerHTML = cabecera + (lista.length ? lista.map(r => {
+    const f = fotoRelojUrl((r.fotos || [])[0]);
+    const etiqueta = r.tipo !== "pulsera" ? `<span class="etiqueta">${esc(RL.tipo[r.tipo] || "")}</span>`
+      : r.ponible === true ? `<span class="etiqueta si">Disponible</span>` : `<span class="etiqueta no">No disponible</span>`;
+    return `<button class="tarjeta tarjeta-reloj" data-reloj-abrir="${esc(r.id)}">
+      <span class="foto">${f ? `<img src="${f}" alt="" loading="lazy">` : ""}${etiqueta}</span>
+      <span class="nombre">${esc(nombreReloj(r))}</span>
+      <span class="detalle">${esc([r.marca, r.fase && r.fase !== "pendiente" ? RL.fase[r.fase] : ""].filter(Boolean).join(" · "))}</span>
+    </button>`;
+  }).join("") : `<div class="vacio">Ningún reloj coincide con la búsqueda.</div>`);
+}
+
+function abrirReloj(id, nueva = true) {
+  relojAbierto = id;
+  if (nueva) { fotoReloj = 0; editandoReloj = null; }
+  pintarReloj();
+  if (!$("#reloj").open) { $("#reloj").showModal(); $("#reloj").scrollTop = 0; }
+}
+
+function pintarReloj(error = "") {
+  const r = relojes.find(x => x.id === relojAbierto);
+  if (!r) { $("#reloj").close(); return; }
+  const ia = r.ia || {}, tareas = Array.isArray(r.tareas) ? r.tareas : [];
+  const fotos = (r.fotos || []).filter(fotoRelojUrl).map(id => ({ url: fotoRelojUrl(id) }));
+  if (r.referenciaFoto && fotoRelojUrl(r.referenciaFoto.id)) fotos.push({ url: fotoRelojUrl(r.referenciaFoto.id), ref: r.referenciaFoto });
+  fotoReloj = Math.min(fotoReloj, Math.max(fotos.length - 1, 0));
+  const actual = fotos[fotoReloj];
+  const dato = (k, v) => v ? `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>` : "";
+  const val = (t, a, b, siempre) => `<div><span>${esc(t)}</span><b>${verValor || siempre ? esc(rango(a, b) || "—") : "•••"}</b></div>`;
+  const fuentes = (ia.fuentes || []).filter(f => /^https:\/\//.test(f?.url || ""));
+  const arriba = `<div class="arriba">
+      <button class="boton redondo" data-cerrar-reloj aria-label="Volver a los relojes">←</button>
+      <span class="nota">${esc([r.marca, RL.tipo[r.tipo]].filter(Boolean).join(" · "))}</span><span style="width:46px"></span></div>`;
+  if (editandoReloj) return pintarEdicionReloj(arriba, error);
+  $("#reloj-contenido").innerHTML = `${arriba}
+    <span class="foto" style="aspect-ratio:1">${actual ? `<img src="${actual.url}" alt="" style="mix-blend-mode:normal">` : ""}</span>
+    ${fotos.length > 1 ? `<div class="miniaturas">${fotos.map((x, i) => `<button data-foto-reloj="${i}" aria-current="${i === fotoReloj}"><img src="${x.url}" alt=""></button>`).join("")}</div>` : ""}
+    ${actual?.ref ? `<p class="nota">Foto de referencia de otro ejemplar del mismo modelo, no es el tuyo.${/^https:\/\//.test(actual.ref.fuente || "") ? ` <a href="${esc(actual.ref.fuente)}" target="_blank" rel="noopener">Origen</a>` : ""}</p>` : ""}
+    <h2>${esc(nombreReloj(r))}</h2>
+    <div class="pastillas">${[RL.destino[r.destino], RL.estado[r.estado], RL.fase[r.fase] || "Pendiente", r.interes ? `Interés ${RL.interes[r.interes].toLowerCase()}` : ""].filter(Boolean).map(t => `<span class="pastilla">${esc(t)}</span>`).join("")}</div>
+    ${r.tipo === "pulsera" ? `<label class="ponible ${r.ponible === true ? "on" : ""}"><input type="checkbox" data-ponible ${r.ponible === true ? "checked" : ""}>
+      <span><strong>Disponible para ponérmelo</strong><small>${r.ponible === true ? "Entra en los looks." : "No entra en los looks hasta que lo marques (p. ej. cuando vuelva del relojero)."}</small></span></label>`
+      : `<p class="nota">Los relojes de ${esc((RL.tipo[r.tipo] || "").toLowerCase())} no entran en los looks.</p>`}
+    ${ia.resumen ? `<p class="porque">${esc(ia.resumen)}</p>` : ""}
+    ${ia.alertas?.length ? `<div class="alerta-reloj"><strong>Antes de nada, comprueba</strong><ul>${ia.alertas.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}
+    <section class="bloque"><h3>Qué hay que hacerle</h3>
+      ${tareas.length ? tareas.map((t, i) => `<label class="tarea ${t.hecho ? "hecha" : ""}"><input type="checkbox" data-tarea="${i}" ${t.hecho ? "checked" : ""}><span>${esc(t.t)}</span></label>`).join("") : `<p class="nota">Sin tareas.</p>`}
+    </section>
+    <dl class="datos-reloj">${dato("Modelo", r.modelo)}${dato("Referencia", r.referencia)}${dato("Calibre", r.calibre)}${dato("Época", r.anio)}
+      ${dato("Movimiento", RL.movimiento[r.movimiento])}${dato("Caja", r.material)}${dato("Categoría", RL.categoria[r.categoria])}${dato("Relojero", r.relojero)}</dl>
+    ${ia.valor_min != null || r.valor != null ? `<section class="bloque"><h3>Valor y coste</h3>
+      <div class="valores-reloj">${r.valor != null ? val("Valor que le das", r.valor, r.valor) : val("Vale hoy, tal como está", ia.valor_min, ia.valor_max)}
+        ${val("Después de revisarlo", ia.valor_revisado_min, ia.valor_revisado_max)}
+        ${r.presupuesto != null ? val("Presupuesto del relojero", r.presupuesto, r.presupuesto, true) : val("Puesta a punto (estimación)", ia.coste_min, ia.coste_max, true)}</div>
+      <label class="tarea"><input type="checkbox" data-cuenta-valor ${r.excluirValor ? "" : "checked"}><span>Contar en el valor de la colección</span></label>
+      <button class="boton pequeno" data-ver-valor style="justify-self:start">${verValor ? "Ocultar valores" : "Mostrar valores"}</button>
+      ${verValor && ia.razon_valor ? `<p class="porque">${esc(ia.razon_valor)}</p>` : ""}
+      ${verValor && fuentes.length ? `<p class="nota">Precios consultados: ${fuentes.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.texto || f.url)}</a>`).join(" · ")}</p>` : ""}
+    </section>` : ""}
+    ${ia.estado_visible || ia.razon_destino ? `<section class="bloque"><h3>Estado y destino</h3>${[ia.estado_visible, ia.razon_destino].filter(Boolean).map(t => `<p class="porque">${esc(t)}</p>`).join("")}</section>` : ""}
+    ${ia.pistas?.length ? `<section class="bloque"><h3>Cómo se ha identificado${RL.confianza[ia.confianza] ? ` · <span class="nota">${RL.confianza[ia.confianza]}</span>` : ""}</h3>
+      <ul>${ia.pistas.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
+      ${ia.fotos_que_faltan?.length ? `<p class="nota">Para afinar faltan fotos de: ${esc(ia.fotos_que_faltan.join(", ").toLowerCase())}.</p>` : ""}</section>` : ""}
+    ${r.notas ? `<section class="bloque"><h3>Notas</h3><p class="porque" style="white-space:pre-wrap">${esc(r.notas)}</p></section>` : ""}
+    <p class="error">${esc(error)}</p>
+    <div class="pie"><button class="boton principal" data-editar-reloj>Editar ficha</button></div>`;
+}
+
+function pintarEdicionReloj(arriba, error) {
+  const b = editandoReloj;
+  const campo = ([k, t, clase, opciones]) => {
+    const v = b[k] ?? "";
+    if (opciones) return `<label>${esc(t)}<select name="${k}"><option value="">—</option>${Object.entries(opciones).map(([o, n]) => `<option value="${o}" ${o === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;
+    if (clase === "texto") return `<label class="ancho">${esc(t)}<textarea name="${k}">${esc(v)}</textarea></label>`;
+    return `<label class="${clase === "ancho" ? "ancho" : ""}">${esc(t)}<input name="${k}" value="${esc(v)}" ${clase === "num" ? 'type="number" min="0" inputmode="numeric"' : ""}></label>`;
+  };
+  $("#reloj-contenido").innerHTML = `${arriba}
+    <h2>Editar ficha</h2>
+    <form class="ficha" id="form-reloj" onsubmit="return false">${CAMPOS_RELOJ.map(campo).join("")}</form>
+    <section class="bloque"><h3>Qué hay que hacerle</h3>
+      ${b.tareas.map((t, i) => `<div class="tarea ${t.hecho ? "hecha" : ""}"><input type="checkbox" data-tarea-ed="${i}" ${t.hecho ? "checked" : ""}><span>${esc(t.t)}</span><button class="quitar" data-quitar-tarea="${i}" aria-label="Quitar tarea">×</button></div>`).join("")}
+      <form class="ficha" style="grid-template-columns:1fr auto;align-items:end" onsubmit="return false"><input id="nueva-tarea" placeholder="Otra tarea"><button class="boton pequeno" data-anadir-tarea>Añadir</button></form>
+    </section>
+    <p class="error">${esc(error)}</p>
+    <div class="pie"><button class="boton peligro" data-borrar-reloj>Borrar</button><button class="boton" data-cancelar-reloj>Cancelar</button><button class="boton principal" data-guardar-reloj>Guardar</button></div>`;
+}
+
+function leerFormReloj() {
+  for (const [k, , clase] of CAMPOS_RELOJ) {
+    const el = $(`#form-reloj [name="${k}"]`);
+    if (el) editandoReloj[k] = clase === "num" ? (el.value === "" ? null : Number(el.value)) : el.value.trim();
+  }
+}
+
+async function cambiarReloj(id, cambios, error = true) {
+  try {
+    const nuevo = await api(`/api/relojes/${encodeURIComponent(id)}`, json("PATCH", cambios));
+    relojes = relojes.map(r => r.id === id ? nuevo : r);
+    relojesLista = null;   // los ponibles para «Crear tu conjunto» se vuelven a pedir
+    pintarArmario();
+    if (relojAbierto === id) pintarReloj();
+    return true;
+  } catch (e) { if (error) pintarReloj(e.message); return false; }
+}
+
+document.addEventListener("click", async e => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  const r = relojes.find(x => x.id === relojAbierto);
+  if (t.dataset.relojAbrir) abrirReloj(t.dataset.relojAbrir);
+  else if (t.dataset.cerrarReloj !== undefined) $("#reloj").close();
+  else if (t.dataset.verValor !== undefined) { verValor = !verValor; pintarArmario(); if ($("#reloj").open) pintarReloj(); }
+  else if (t.dataset.fotoReloj) { fotoReloj = +t.dataset.fotoReloj; pintarReloj(); }
+  else if (t.dataset.editarReloj !== undefined) { editandoReloj = structuredClone(r); editandoReloj.tareas = editandoReloj.tareas || []; pintarReloj(); }
+  else if (t.dataset.cancelarReloj !== undefined) { editandoReloj = null; pintarReloj(); }
+  else if (t.dataset.quitarTarea) { leerFormReloj(); editandoReloj.tareas.splice(+t.dataset.quitarTarea, 1); pintarReloj(); }
+  else if (t.dataset.anadirTarea !== undefined) {
+    const v = $("#nueva-tarea").value.trim();
+    if (v) { leerFormReloj(); editandoReloj.tareas.push({ t: v, hecho: false }); pintarReloj(); }
+  }
+  else if (t.dataset.guardarReloj !== undefined) {
+    leerFormReloj();
+    const { id, ...cambios } = editandoReloj;
+    t.disabled = true;
+    const guardado = editandoReloj;
+    editandoReloj = null;
+    if (!await cambiarReloj(r.id, { ...cambios, actualizado: new Date().toISOString() }, false)) { editandoReloj = guardado; pintarReloj("No se ha podido guardar."); }
+  }
+  else if (t.dataset.borrarReloj !== undefined) {
+    if (!confirm(`¿Borrar «${nombreReloj(r)}» de la colección?`)) return;
+    try { await api(`/api/relojes/${encodeURIComponent(r.id)}`, { method: "DELETE" }); relojes = relojes.filter(x => x.id !== r.id); $("#reloj").close(); pintarArmario(); }
+    catch (err) { pintarReloj(err.message); }
+  }
+});
+
+document.addEventListener("change", e => {
+  const r = relojes.find(x => x.id === relojAbierto);
+  if (!r || !$("#reloj").open) return;
+  if (e.target.matches("[data-ponible]")) cambiarReloj(r.id, { ponible: e.target.checked });
+  else if (e.target.matches("[data-cuenta-valor]")) cambiarReloj(r.id, { excluirValor: !e.target.checked });
+  else if (e.target.matches("[data-tarea]")) cambiarReloj(r.id, { tareas: r.tareas.map((x, i) => i === +e.target.dataset.tarea ? { ...x, hecho: e.target.checked } : x) });
+  else if (e.target.matches("[data-tarea-ed]")) { leerFormReloj(); editandoReloj.tareas[+e.target.dataset.tareaEd].hecho = e.target.checked; pintarReloj(); }
+});
+
 // --- Crear tu conjunto: eliges las prendas (y el reloj) a mano; Claude opina si se lo pides ---------------------
 let seleccion = new Set(), relojElegido = "", relojesLista = null, guardandoPropio = false;
 
 async function abrirCrear(base) {
   seleccion = new Set((base?.prendas || []).filter(id => prendas.some(p => p.id === id && p.estado === "aprobada")));
   relojElegido = base?.reloj?.id || "";
-  if (!relojesLista) relojesLista = await api("/api/relojes").catch(() => []);
+  if (!relojesLista) relojesLista = await api("/api/relojes/ponibles").catch(() => []);
   pintarCrear(base ? (base.propio ? base.titulo : `${base.titulo} (retocado)`) : "");
   $("#crear").showModal();
   $("#crear").scrollTop = 0;

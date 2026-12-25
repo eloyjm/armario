@@ -11,10 +11,6 @@ def cliente(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
     from app import main
     monkeypatch.setattr(main, "DATOS", tmp_path / "datos")
-
-    async def sin_pelucos():
-        return []
-    monkeypatch.setattr(looks, "relojes", sin_pelucos)
     with TestClient(main.app) as c:
         yield c
 

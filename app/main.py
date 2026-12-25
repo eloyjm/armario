@@ -5,6 +5,7 @@ Las fotos llegan por la web, por la carpeta de entrada (`datos/entrada`, a mano 
 pendiente de revisión; aprobada, pasa al armario.
 """
 import asyncio
+import json
 import logging
 import os
 import re
@@ -15,9 +16,8 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-import httpx
 
-from . import compras, fotos, ia, looks, perfil, proceso
+from . import compras, fotos, ia, looks, perfil, proceso, relojes
 from .datos import ESTADOS, FOTOS, Armario
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -229,7 +229,7 @@ async def montar_looks(request: Request):
     if len(aprobadas) < 2:
         raise HTTPException(409, "Hacen falta al menos dos prendas aprobadas en el armario")
     try:
-        resultado = await looks.montar(aprobadas, await looks.relojes(), peticion, fija,
+        resultado = await looks.montar(aprobadas, relojes.para_looks(_armario(request)), peticion, fija,
                                        perfil=perfil.texto(perfil.leer(_armario(request))))
     except ia.Saturado as e:
         raise HTTPException(503, f"{e} Prueba en un minuto.")
@@ -293,13 +293,13 @@ async def foto_perfil(request: Request, foto: UploadFile = File(...), tipo: str 
 
 @app.post("/api/looks/propio")
 async def conjunto_propio(request: Request):
-    """Un conjunto montado a mano: {titulo, prendas: [ids], reloj: id de pelucos o null, opinar}. Con «opinar»,
+    """Un conjunto montado a mano: {titulo, prendas: [ids], reloj: id del reloj o null, opinar}. Con «opinar»,
     Claude da su opinión (y propone reloj si no hay); si no puede ahora, no se guarda y se puede guardar sin ella."""
     datos = await _json(request)
     ids = datos.get("prendas") if isinstance(datos.get("prendas"), list) else []
     armario = _armario(request)
     try:
-        resultado = await looks.propio(armario.listar(("aprobada",)), await looks.relojes(), str(datos.get("titulo") or ""),
+        resultado = await looks.propio(armario.listar(("aprobada",)), relojes.para_looks(armario), str(datos.get("titulo") or ""),
                                        [str(i) for i in ids], str(datos.get("reloj") or "") or None,
                                        bool(datos.get("opinar")), perfil=perfil.texto(perfil.leer(armario)))
     except ValueError as e:
@@ -312,9 +312,42 @@ async def conjunto_propio(request: Request):
 
 
 @app.get("/api/relojes")
-async def ver_relojes():
-    """Los relojes de pulsera de pelucos, para elegir uno al crear un conjunto."""
-    return await looks.relojes()
+def ver_relojes(request: Request):
+    """La colección entera de relojes, con sus fichas."""
+    return sorted(_armario(request).relojes(), key=lambda r: str(r.get("nombre") or r["id"]).lower())
+
+
+@app.get("/api/relojes/ponibles")
+def relojes_ponibles(request: Request):
+    """Los de pulsera disponibles para ponérselos: los que entran en los looks."""
+    return relojes.para_looks(_armario(request))
+
+
+@app.patch("/api/relojes/{id}")
+async def cambiar_reloj(request: Request, id: str):
+    """Cambia la ficha de un reloj (los objetos, como `ia`, se mezclan por dentro), p. ej. {"ponible": false}."""
+    crudo = await request.body()
+    if len(crudo) > relojes.MAX_FICHA:
+        raise HTTPException(413, "La ficha es demasiado grande")
+    try:
+        cambios = json.loads(crudo)
+    except ValueError:
+        raise HTTPException(400, "El cuerpo no es JSON")
+    if not isinstance(cambios, dict) or not relojes.ID_RELOJ.match(id):
+        raise HTTPException(400, "Petición no válida")
+    try:
+        return relojes.cambiar(_armario(request), id, cambios)
+    except KeyError:
+        raise HTTPException(404, "Ese reloj no existe")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/relojes/{id}")
+def borrar_reloj(request: Request, id: str):
+    if not relojes.ID_RELOJ.match(id) or not _armario(request).borrar_reloj(id):
+        raise HTTPException(404, "Ese reloj no existe")
+    return Response(status_code=204)
 
 
 @app.get("/api/looks")
@@ -330,19 +363,14 @@ def borrar_look(request: Request, id: str):
 
 
 @app.get("/relojes/foto/{id}")
-async def foto_reloj(id: str):
-    """La foto de un reloj, servida desde pelucos (su dueña) para que la web no dependa de otra dirección."""
-    if not looks.ID_FOTO_RELOJ.match(id):
+def foto_reloj(request: Request, id: str):
+    ruta = _armario(request).fotos_relojes / id
+    if not relojes.ID_FOTO.match(id) or not ruta.is_file():
         raise HTTPException(404, "No existe esa foto")
-    try:
-        async with httpx.AsyncClient(timeout=10) as c:
-            r = await c.get(f"{looks.PELUCOS_URL}/_blob/{id}")
-    except httpx.HTTPError:
-        raise HTTPException(502, "Pelucos no contesta")
-    if r.status_code != 200:
-        raise HTTPException(404, "No existe esa foto")
-    return Response(r.content, media_type=r.headers.get("content-type", "image/jpeg"),
-                    headers={"Cache-Control": "private, max-age=31536000, immutable"})
+    with open(ruta, "rb") as f:
+        cabecera = f.read(4)
+    tipo = next((t for m, t in relojes.TIPOS_FOTO.items() if cabecera.startswith(m)), "application/octet-stream")
+    return FileResponse(ruta, media_type=tipo, headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
 @app.post("/api/reanudar")
