@@ -96,7 +96,7 @@ class Armario:
             sql += f" WHERE estado IN ({','.join('?' * len(estados))})"
             args = estados
         with closing(self._bd()) as c:
-            filas = c.execute(sql + " ORDER BY creada, id", args).fetchall()
+            filas = c.execute(sql + " ORDER BY creada, rowid", args).fetchall()
         return [self._prenda(f) for f in filas]
 
     def cambiar(self, id: str, **campos) -> None:
