@@ -40,6 +40,14 @@ h1, h2, h3 { margin: 0; }
 .marca h1.logo { display: flex; align-items: center; gap: 10px; }
 .marca h1.logo img { width: 38px; height: 38px; flex: none; }
 .marca p { margin: 0; font-size: 13px; color: var(--tenue); text-align: right; }
+.marca .derecha { display: flex; align-items: center; gap: 10px; }
+.marca .perfil { position: relative; border-color: var(--linea); }
+.punto-perfil { position: absolute; top: 2px; right: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--ocre); border: 2px solid var(--fondo); }
+.bloque-perfil { display: grid; gap: 12px; border: 1px solid var(--linea); border-radius: 22px; padding: 16px; }
+.bloque-perfil h3 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.bloque-perfil .subir-foto { justify-self: start; cursor: pointer; display: inline-flex; color: var(--texto); font-size: 13.5px; }
+.bloque-perfil .subir-foto input { display: none; }
+.aviso-perfil { background: var(--ocre-suave); border-radius: 14px; padding: 10px 12px; font-size: 13.5px; margin: 0; }
 .buscar { display: flex; align-items: center; gap: 10px; background: var(--suave); border-radius: 999px; padding: 0 16px; min-height: 46px; }
 .buscar input { border: 0; background: none; outline: none; flex: 1; min-width: 0; font-size: 15px; padding: 12px 0; }
 .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
@@ -179,7 +187,13 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 <main class="pagina">
   <header class="marca">
     <h1 class="logo"><img src="/estaticos/logo.svg" alt="" width="38" height="38"><span>armario<span>.</span></span></h1>
-    <p id="resumen">Cargando…</p>
+    <div class="derecha">
+      <p id="resumen">Cargando…</p>
+      <button class="boton redondo perfil" id="abrir-perfil" aria-label="Tu perfil">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>
+        <i class="punto-perfil" id="perfil-vacio" hidden></i>
+      </button>
+    </div>
   </header>
 
   <button class="aviso rojo" id="pausa" hidden>
@@ -260,6 +274,7 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 </nav>
 
 <dialog id="figura" aria-label="Look en vertical"><div class="hoja" id="figura-contenido"></div></dialog>
+<dialog id="perfil" aria-label="Tu perfil"><div class="hoja" id="perfil-contenido"></div></dialog>
 <dialog id="hoja" aria-label="Ficha de la prenda"><div class="hoja" id="hoja-contenido"></div></dialog>
 
 <script>
@@ -649,6 +664,98 @@ function verFigura(tanda, n) {
   $("#figura").showModal();
   $("#figura-contenido").scrollTop = 0;
 }
+
+// --- Perfil: lo que cuentas de ti y lo que Claude saca de tus fotos; va en cada petición de looks -------------
+let perfilDatos = null;
+
+async function cargarPerfil() {
+  perfilDatos = await api("/api/perfil");
+  $("#perfil-vacio").hidden = Object.values(perfilDatos.perfil).some(Boolean);
+}
+
+const GRUPOS = {
+  tu: { titulo: "Sobre ti", nota: "Lo que Claude no puede adivinar." },
+  cara: { titulo: "Tus colores", nota: "Con una foto de tu cara con luz natural y sin filtros, Claude saca tu tono de piel y los colores que te favorecen.", boton: "Analizar una foto de tu cara", captura: "user" },
+  cuerpo: { titulo: "Tu cuerpo", nota: "Con una foto de cuerpo entero, de frente y con ropa no muy holgada, Claude saca tus proporciones y los cortes que te sientan bien.", boton: "Analizar una foto de cuerpo entero", captura: "environment" },
+};
+
+function pintarPerfil(aviso = "", grupoAviso = "", analizando = "") {
+  const { perfil, campos } = perfilDatos;
+  const bloque = g => {
+    const info = GRUPOS[g];
+    const lista = campos.filter(c => c.grupo === g);
+    const relleno = lista.some(c => perfil[c.clave]);
+    const campo = c => g === "tu"
+      ? `<label class="${["tallas", "estilo", "nunca", "ocasiones"].includes(c.clave) ? "ancho" : ""}">${esc(c.etiqueta)}<input name="${c.clave}" value="${esc(perfil[c.clave])}" placeholder="${esc(c.ayuda)}" maxlength="300"></label>`
+      : `<label class="ancho">${esc(c.etiqueta)}<textarea name="${c.clave}" maxlength="300">${esc(perfil[c.clave])}</textarea></label>`;
+    return `<section class="bloque-perfil">
+      <h3>${info.titulo}</h3>
+      <p class="nota">${info.nota}${info.boton ? " La foto no se guarda." : ""}</p>
+      ${info.boton ? (analizando === g ? `<div class="cargando"><i></i>Claude está mirando la foto…</div>`
+        : `<label class="boton pequeno subir-foto">${relleno ? "Volver a analizar con otra foto" : info.boton}<input type="file" accept="image/*" capture="${info.captura}" data-foto-perfil="${g}"></label>`) : ""}
+      ${grupoAviso === g && aviso ? `<p class="aviso-perfil">${esc(aviso)}</p>` : ""}
+      ${g === "tu" || relleno ? `<div class="ficha" style="display:grid;gap:10px;grid-template-columns:1fr 1fr">${lista.map(campo).join("")}</div>` : ""}
+    </section>`;
+  };
+  $("#perfil-contenido").innerHTML = `
+    <div class="arriba-hoja" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <button class="boton redondo" data-cerrar-perfil aria-label="Volver">←</button>
+      <h2 style="font-size:19px;flex:1">Tu perfil</h2>
+    </div>
+    <p class="nota" style="font-size:14px">Claude lo tiene en cuenta al montar tus looks: tu estilo, los colores que te favorecen y los cortes que te sientan bien. Todo se puede corregir.</p>
+    <form id="form-perfil" class="ficha" style="display:grid;gap:14px;grid-template-columns:1fr">${["tu", "cara", "cuerpo"].map(bloque).join("")}</form>
+    <p class="error" id="error-perfil"></p>
+    <div class="pie"><button class="boton principal" id="guardar-perfil">Guardar</button></div>`;
+}
+
+function leerPerfil() {
+  const form = $("#form-perfil");
+  return { ...perfilDatos.perfil, ...(form ? Object.fromEntries(new FormData(form).entries()) : {}) };
+}
+
+async function guardarPerfil() {
+  perfilDatos.perfil = (await api("/api/perfil", json("PUT", leerPerfil()))).perfil;
+  $("#perfil-vacio").hidden = Object.values(perfilDatos.perfil).some(Boolean);
+}
+
+async function fotoPerfil(tipo, fichero) {
+  try {
+    await guardarPerfil();   // lo escrito y sin guardar no se pierde al volver a pintar
+    pintarPerfil("", "", tipo);
+    const datos = new FormData();
+    datos.append("tipo", tipo);
+    datos.append("foto", fichero);
+    const r = await api("/api/perfil/foto", { method: "POST", body: datos });
+    perfilDatos.perfil = r.perfil;
+    $("#perfil-vacio").hidden = true;
+    pintarPerfil(r.aviso, tipo);
+  } catch (e) {
+    pintarPerfil();
+    $("#error-perfil").textContent = e.message;
+  }
+}
+
+$("#abrir-perfil").onclick = async () => {
+  if (!perfilDatos) await cargarPerfil();
+  pintarPerfil();
+  $("#perfil").showModal();
+  $("#perfil-contenido").scrollTop = 0;
+};
+document.addEventListener("change", e => {
+  if (e.target.matches("[data-foto-perfil]") && e.target.files[0]) fotoPerfil(e.target.dataset.fotoPerfil, e.target.files[0]);
+});
+document.addEventListener("click", async e => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  if (t.dataset.cerrarPerfil !== undefined) $("#perfil").close();
+  else if (t.id === "guardar-perfil") {
+    e.preventDefault();
+    try { await guardarPerfil(); $("#perfil").close(); }
+    catch (err) { $("#error-perfil").textContent = err.message; }
+  }
+});
+document.addEventListener("submit", e => { if (e.target.id === "form-perfil") e.preventDefault(); });
+cargarPerfil().catch(() => {});
 
 function ponerFija(id) {
   fija = id || "";
