@@ -35,8 +35,10 @@ Relojes:
 Reglas:
 - Hasta {maximo} looks, distintos entre sí de verdad (no cambies solo una prenda). Si el armario no da para tantos \
 buenos, devuelve menos.
-- Cada look: una prenda de arriba (o un conjunto) y una de abajo, calzado si hay alguno que encaje, una capa si hace \
-falta por el frío o el estilo, y accesorios solo si suman. Nunca dos prendas de abajo ni dos calzados.
+- Cada look: una prenda de categoría «arriba» (o un conjunto) y una de abajo, calzado si hay alguno que encaje, capas \
+si hace falta por el frío o el estilo, y accesorios solo si suman. Nunca dos prendas de abajo ni dos calzados.
+- Las sudaderas, los jerséis y las chaquetas son «capa»: van encima de una prenda de «arriba» (camiseta, camisa o \
+polo), nunca en su lugar. Como mucho dos capas (p. ej. sudadera y abrigo encima), siempre con su prenda de arriba debajo.
 - Siluetas que casen (lo más importante; usa el corte y la proporción de cada prenda):
   · Pantalón ancho (pernera ancha, cargo, baggy): solo con prendas de arriba holgadas, boxy u oversize (camisetas oversize, sudaderas, polos cortos y holgados, jerséis holgados). Nunca con una camisa clásica recta o slim ni con nada de vestir.
   · Camisa (recta o slim) y polos clásicos: con pantalón recto (de vestir, chino o vaquero recto), nunca con uno ancho.
@@ -114,7 +116,7 @@ def instruccion(prendas: list[dict], relojes_: list[dict], peticion: str, fija: 
 
 def limpiar(respuesta: dict, prendas: list[dict], relojes_: list[dict], fija: dict | None) -> dict:
     """Solo lo que existe: prendas y relojes por su referencia, sin repetir; la prenda fija siempre dentro; un look
-    con menos de dos prendas no vale. Ninguno válido es un error."""
+    con menos de dos prendas o sin prenda de arriba (ni conjunto), solo con capas, no vale. Ninguno válido es un error."""
     por_ref = {f"p{i}": p for i, p in enumerate(prendas, 1)}
     reloj_ref = {f"r{i}": r for i, r in enumerate(relojes_, 1)}
     looks, crudos = [], respuesta.get("looks") or []
@@ -128,7 +130,8 @@ def limpiar(respuesta: dict, prendas: list[dict], relojes_: list[dict], fija: di
                 ids.append(p["id"])
         if fija and fija["id"] not in ids:
             ids.insert(0, fija["id"])
-        if len(ids) < 2:
+        categorias = [next(p for p in prendas if p["id"] == i)["ficha"].get("categoria") for i in ids]
+        if len(ids) < 2 or not ({"arriba", "conjunto"} & set(categorias)):   # sin nada debajo de las capas: no vale
             continue
         r = reloj_ref.get(str(l.get("reloj") or "").strip().lower())
         looks.append({"titulo": str(l.get("titulo") or "Look").strip()[:60], "prendas": ids,

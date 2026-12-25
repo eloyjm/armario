@@ -22,7 +22,8 @@ def prenda(id, nombre, categoria, **extra):
 
 
 PRENDAS = [prenda("a", "Polo rojo", "arriba"), prenda("b", "Chino beige", "abajo"),
-           prenda("c", "Zapatilla blanca", "calzado"), prenda("d", "Vaquero", "abajo")]
+           prenda("c", "Zapatilla blanca", "calzado"), prenda("d", "Vaquero", "abajo"),
+           prenda("e", "Sudadera verde", "capa"), prenda("f", "Plumífero negro", "capa")]
 RELOJES = asyncio.run(looks.relojes(httpx.MockTransport(lambda r: httpx.Response(200, json=RELOJES_PELUCOS))))
 
 
@@ -50,12 +51,14 @@ def test_instruccion_con_referencias_cortas_y_prenda_fija():
 def test_limpiar_deja_solo_lo_que_existe():
     respuesta = {"looks": [
         {"titulo": "Cena", "prendas": ["p1", "P2", "p1", "p99"], "reloj": "r1", "porque": "Rojo y beige."},
-        {"titulo": "Solo una", "prendas": ["p3"], "reloj": None},            # con la fija son dos: vale
+        {"titulo": "Solo una", "prendas": ["p1"], "reloj": None},            # con la fija son dos: vale
+        {"titulo": "Sin camiseta", "prendas": ["p6", "p5", "p3"]},           # dos capas y nada debajo: no vale
+        {"titulo": "Capas bien", "prendas": ["p6", "p5", "p1", "p3"]},       # con la prenda de arriba: vale
         {"titulo": "Nada", "prendas": ["p77"]},                              # solo la fija: no vale
         "basura",
     ], "aviso": "No tienes zapatos formales."}
     r = looks.limpiar(respuesta, PRENDAS, RELOJES, PRENDAS[3])
-    assert [l["titulo"] for l in r["looks"]] == ["Cena", "Solo una"]
+    assert [l["titulo"] for l in r["looks"]] == ["Cena", "Solo una", "Capas bien"]
     assert r["looks"][0]["prendas"] == ["d" * 32, "a" * 32, "b" * 32]       # la fija delante, sin repetidas
     assert r["looks"][0]["reloj"] == {"id": "seiko-kinetic", "nombre": "Seiko Kinetic negro", "foto": "a" * 32}
     assert r["looks"][1]["reloj"] is None and r["aviso"] == "No tienes zapatos formales."
