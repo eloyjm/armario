@@ -116,6 +116,10 @@ PRESENTACION_OBJETO = "clean and neatly arranged, in the angle that shows it bes
 PRESENTACION_RELOJ = ("front view of the watch, dial facing the camera and perfectly straight (12 o'clock at the top), "
                       "the strap or bracelet closed and laid out symmetrically above and below the case; clean and well "
                       "lit, without dust, smudges or reflections on the crystal, but keeping its real design and finish")
+PRESENTACION_BOLSILLO = ("front view of the pocket watch, dial facing the camera and perfectly straight (12 o'clock at "
+                         "the top, the crown and bow at the top), with its chain or lid only if the photo shows them; it "
+                         "has no strap or bracelet, do not add one; clean and well lit, without dust, smudges or "
+                         "reflections on the crystal, but keeping its real design and finish")
 
 
 class IAError(Exception):
@@ -237,7 +241,8 @@ def instrucciones(ficha: dict, indicacion: str = "", espalda: bool = False) -> s
     if ficha.get("proporcion") and ficha.get("categoria") in ("arriba", "capa"):
         descripcion += (f" Proportions: the body (without sleeves) is {ficha['proporcion']} times as wide as it is long"
                         f"{', a cropped boxy fit' if ficha['proporcion'] >= 1 else ''}.")
-    presentacion = (PRESENTACION_RELOJ if ficha.get("categoria") == "reloj" else PRESENTACION_ESPALDA if espalda
+    presentacion = ((PRESENTACION_BOLSILLO if ficha.get("tipo") == "bolsillo" else PRESENTACION_RELOJ)
+                    if ficha.get("categoria") == "reloj" else PRESENTACION_ESPALDA if espalda
                     else PRESENTACION_OBJETO if objeto else PRESENTACION_ROPA)
     texto = INSTRUCCION_IMAGEN.format(presentacion=presentacion,
                                       descripcion=descripcion,
