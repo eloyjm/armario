@@ -71,9 +71,16 @@ h1, h2, h3 { margin: 0; }
 .sobra strong { font-size: 14px; }
 .sobra span { font-size: 13px; color: var(--tenue); }
 /* relojes */
+/* la colección como un estuche: pequeños, cuadrados, sobre el crema */
+.rejilla.estuche { grid-template-columns: repeat(3, 1fr); gap: 12px 8px; }
+.estuche .coleccion { margin-bottom: 4px; }
+.tarjeta-reloj { gap: 5px; }
+.tarjeta-reloj .foto { aspect-ratio: 1; border-radius: 12px; }
 .tarjeta-reloj .foto img { mix-blend-mode: normal; }
-.etiqueta.si { background: var(--verde); color: #fff; }
-.etiqueta.no { background: var(--ocre-suave); color: var(--ocre-texto); }
+.tarjeta-reloj .foto img.catalogo { object-fit: contain; mix-blend-mode: multiply; padding: 6%; filter: brightness(1.06) contrast(1.06); }
+.tarjeta-reloj .nombre { font-size: 12px; line-height: 1.25; color: var(--tenue); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tarjeta-reloj.no-ponible .foto img { opacity: .5; }
+.tarjeta-reloj .equis { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .9); color: var(--tenue); font-size: 11px; line-height: 1; }
 .coleccion { grid-column: 1 / -1; display: grid; gap: 12px; background: var(--suave); border-radius: 18px; padding: 14px; }
 .coleccion .fila-valor { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .coleccion .grande { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
@@ -419,6 +426,7 @@ function pintarArmario() {
   $("#filtros").innerHTML = aprobadas.length || enColeccion
     ? chips.map(([c, t, k]) => `<button class="chip" data-filtro="${c}" aria-pressed="${filtro === c}">${esc(t)} · ${k}</button>`).join("") : "";
   const q = busqueda.trim().toLowerCase();
+  $("#rejilla").classList.toggle("estuche", filtro === "relojes");
   if (filtro === "relojes") return pintarRelojes(q);
   const visibles = aprobadas
     .filter(p => !filtro || p.ficha.categoria === filtro)
@@ -972,12 +980,11 @@ function pintarRelojes(q) {
     </section>`;
   $("#rejilla").innerHTML = cabecera + (lista.length ? lista.map(r => {
     const f = fotoPrincipal(r);
-    const etiqueta = r.tipo !== "pulsera" ? `<span class="etiqueta">${esc(RL.tipo[r.tipo] || "")}</span>`
-      : r.ponible === true ? `<span class="etiqueta si">Disponible</span>` : `<span class="etiqueta no">No disponible</span>`;
-    return `<button class="tarjeta tarjeta-reloj" data-reloj-abrir="${esc(r.id)}">
-      <span class="foto">${f ? `<img src="${f}" alt="" loading="lazy" ${r.catalogo ? 'style="object-fit:contain"' : ""}>` : ""}${etiqueta}</span>
+    // solo se marcan los que no te puedes poner; los demás, tal cual
+    const no = r.tipo === "pulsera" && r.ponible !== true;
+    return `<button class="tarjeta tarjeta-reloj${no ? " no-ponible" : ""}" data-reloj-abrir="${esc(r.id)}">
+      <span class="foto">${f ? `<img src="${f}" alt="" loading="lazy"${r.catalogo ? ' class="catalogo"' : ""}>` : ""}${no ? `<span class="equis" title="No disponible" aria-label="No disponible">✕</span>` : ""}</span>
       <span class="nombre">${esc(nombreReloj(r))}</span>
-      <span class="detalle">${esc([r.marca, r.fase && r.fase !== "pendiente" ? RL.fase[r.fase] : ""].filter(Boolean).join(" · "))}</span>
     </button>`;
   }).join("") : `<div class="vacio">Ningún reloj coincide con la búsqueda.</div>`);
 }
