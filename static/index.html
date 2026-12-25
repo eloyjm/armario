@@ -134,6 +134,24 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 .cargando i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--linea); border-top-color: var(--verde); animation: gira 1s linear infinite; }
 @keyframes gira { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .cargando i { animation: none; } }
+/* Look en vertical: las fotos de catálogo recortadas (sin el blanco de alrededor) a escala aproximada, como
+   extendidas en la cama: anchos de arriba 70 %, abajo 44 %, calzado 34 %; multiply funde el blanco al solaparse. */
+.figura { position: relative; display: grid; justify-items: center; padding: 8px 0 12px; }
+.figura .cuerpo { width: min(100%, 360px); display: flex; flex-direction: column; align-items: center; }
+.figura img { display: block; mix-blend-mode: multiply; height: auto; filter: brightness(1.02); }
+.figura .arriba { display: flex; justify-content: center; align-items: flex-start; width: 100%; position: relative; z-index: 2; }
+.figura .arriba img { width: 70%; }
+.figura .arriba.doble img { width: 50%; }
+.figura .arriba.doble img + img { margin-left: -6%; }
+.figura .medio { position: relative; width: 100%; display: flex; justify-content: center; margin-top: -3%; z-index: 1; }
+.figura .abajo { width: 44%; }
+.figura .conjunto { width: 62%; }
+.figura .pies { width: 34%; margin-top: 4%; }
+.figura .lado { position: absolute; right: 0; top: 12%; display: grid; gap: 10px; justify-items: center; width: 74px; }
+.figura .lado img { width: 64px; }
+.figura .lado .esfera { width: 68px; height: 68px; border-radius: 50%; object-fit: cover; mix-blend-mode: normal; filter: none; box-shadow: 0 2px 10px rgb(0 0 0 / .12); }
+.figura .lado small { font-size: 11px; color: var(--tenue); text-align: center; line-height: 1.2; }
+.look .cabecera-look { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .hoja h2 { font-size: 24px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
 .pastillas { display: flex; flex-wrap: wrap; gap: 8px; }
 .pastilla { background: var(--suave); border-radius: 999px; padding: 7px 12px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
@@ -232,6 +250,7 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Subir</button>
 </nav>
 
+<dialog id="figura" aria-label="Look en vertical"><div class="hoja" id="figura-contenido"></div></dialog>
 <dialog id="hoja" aria-label="Ficha de la prenda"><div class="hoja" id="hoja-contenido"></div></dialog>
 
 <script>
@@ -561,9 +580,11 @@ const tarjetaPrenda = id => {
     <span class="nombre">${esc(p.ficha.nombre)}</span></button>`;
 };
 
-function pintarLook(l) {
+function pintarLook(l, tanda, i) {
   return `<article class="look">
-    <h3>${esc(l.titulo)}</h3>
+    <div class="cabecera-look"><h3>${esc(l.titulo)}</h3>
+      <button class="boton pequeno" data-figura="${tanda}" data-n="${i}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3h8l3 5-3 1v12H8V9L5 8z"></path></svg>Ver en vertical</button></div>
     <div class="collage">${l.prendas.map(tarjetaPrenda).join("")}</div>
     ${l.reloj ? `<div class="reloj">${l.reloj.foto ? `<img src="/relojes/foto/${esc(l.reloj.foto)}" alt="" loading="lazy">` : ""}
       <span><small>Reloj</small>${esc(l.reloj.nombre)}</span></div>` : ""}
@@ -582,13 +603,42 @@ function pintarLooks() {
       <div class="cabecera"><strong>${titulo(t)}</strong><span class="nota">${cuando(t.creado)}
         <button class="enlace" data-borrar-look="${t.id}" style="border:0;background:none;color:var(--tenue);text-decoration:underline;font-size:13px;padding:6px 2px;cursor:pointer">Borrar</button></span></div>
       ${t.resultado.aviso ? `<div class="aviso ocre"><span class="cuerpo"><strong>Te falta algo</strong><small>${esc(t.resultado.aviso)}</small></span></div>` : ""}
-      ${t.resultado.looks.map(pintarLook).join("")}
+      ${t.resultado.looks.map((l, i) => pintarLook(l, t.id, i)).join("")}
     </section>`).join("") : (montando ? "" : `<div class="vacio">Escribe para qué te vistes y se montan looks con tu armario y tus relojes.</div>`));
 }
 
 async function cargarLooks() {
   try { historial = await api("/api/looks"); } catch (e) { $("#error-look").textContent = e.message; }
   pintarLooks();
+}
+
+function verFigura(tanda, n) {
+  const l = historial.find(t => t.id === tanda)?.resultado.looks[n];
+  if (!l) return;
+  const ps = l.prendas.map(id => prendas.find(p => p.id === id)).filter(Boolean);
+  const de = cat => ps.filter(p => p.ficha.categoria === cat);
+  const img = (p, clase = "") => `<img class="${clase}" src="/fotos/${p.id}/recorte?v=${encodeURIComponent(p.actualizada)}" alt="${esc(p.ficha.nombre)}">`;
+  const [conjunto] = de("conjunto"), arriba = [...de("capa").slice(0, 1), ...de("arriba").slice(0, 1)];
+  const cuerpo = conjunto ? img(conjunto, "conjunto")
+    : `${arriba.length ? `<div class="arriba ${arriba.length > 1 ? "doble" : ""}">${arriba.map(p => img(p)).join("")}</div>` : ""}
+       ${de("abajo").slice(0, 1).map(p => img(p, "abajo")).join("")}`;
+  // El reloj y los accesorios van al lado de la parte de abajo (o del conjunto), donde siempre queda hueco
+  const lado = (l.reloj?.foto ? `<img class="esfera" src="/relojes/foto/${esc(l.reloj.foto)}" alt=""><small>${esc(l.reloj.nombre)}</small>` : "")
+    + de("accesorio").map(p => img(p)).join("");
+  $("#figura-contenido").innerHTML = `
+    <div class="arriba-hoja" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <button class="boton redondo" data-cerrar-figura aria-label="Volver a los looks">←</button>
+      <h2 style="font-size:19px;flex:1">${esc(l.titulo)}</h2>
+    </div>
+    <div class="figura">
+      <div class="cuerpo">${cuerpo.replace(/(<img class="(?:abajo|conjunto)"[^>]*>)/, `<div class="medio">$1${lado ? `<div class="lado">${lado}</div>` : ""}</div>`)}
+        ${de("calzado").slice(0, 1).map(p => img(p, "pies")).join("")}</div>
+      ${lado && !de("abajo").length && !conjunto ? `<div class="lado">${lado}</div>` : ""}
+    </div>
+    ${l.porque ? `<p class="porque">${esc(l.porque)}</p>` : ""}
+    <div class="pastillas">${ps.map(p => `<button class="chip" data-abrir="${p.id}">${esc(p.ficha.nombre)}</button>`).join("")}</div>`;
+  $("#figura").showModal();
+  $("#figura-contenido").scrollTop = 0;
 }
 
 function ponerFija(id) {
@@ -622,7 +672,9 @@ document.addEventListener("click", async e => {
   const t = e.target.closest("button");
   if (!t) return;
   if (t.dataset.sugerencia) { $("#peticion").value = t.dataset.sugerencia; $("#form-look").requestSubmit(); }
-  else if (t.dataset.lookCon) { $("#hoja").close(); ponerFija(t.dataset.lookCon); irA("looks"); $("#peticion").focus(); }
+  else if (t.dataset.figura) verFigura(t.dataset.figura, +t.dataset.n);
+  else if (t.dataset.cerrarFigura !== undefined) $("#figura").close();
+  else if (t.dataset.lookCon) { $("#hoja").close(); $("#figura").close(); ponerFija(t.dataset.lookCon); irA("looks"); $("#peticion").focus(); }
   else if (t.dataset.borrarLook) {
     if (!confirm("¿Borrar estos looks?")) return;
     try { await api(`/api/looks/${t.dataset.borrarLook}`, { method: "DELETE" }); historial = historial.filter(x => x.id !== t.dataset.borrarLook); pintarLooks(); }

@@ -271,9 +271,15 @@ def reanudar(request: Request):
 
 
 @app.get("/fotos/{id}/{cual}")
-def foto(request: Request, id: str, cual: str):
-    if cual not in FOTOS or not ID.match(id):
+async def foto(request: Request, id: str, cual: str):
+    if (cual not in FOTOS and cual != "recorte") or not ID.match(id):
         raise HTTPException(404, "No existe esa foto")
+    if cual == "recorte":   # la de catálogo sin el blanco de alrededor, para el look en vertical (ver fotos.recorte)
+        ruta = _armario(request).ruta(id, "catalogo")
+        if not ruta.is_file():
+            raise HTTPException(404, "No existe esa foto")
+        datos = await asyncio.to_thread(fotos.recorte, ruta.read_bytes())
+        return Response(datos, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000"})
     ruta = _armario(request).ruta(id, cual)
     if not ruta.is_file():
         raise HTTPException(404, "No existe esa foto")
