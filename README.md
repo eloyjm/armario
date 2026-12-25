@@ -12,7 +12,7 @@ la copia diaria del servidor (`copia-servidor`).
 ## Cómo entra una prenda
 
 1. **La foto llega** por una de tres vías:
-   - la pestaña «Subir» de la web (una o varias);
+   - la pestaña «Añadir» de la web (una o varias);
    - la carpeta `~/armario/datos/entrada` (`/home/eloy/armario/datos/entrada` en FileBrowser): para subir el armario
      entero de una vez; la app la mira cada 15 s y se lleva lo que encuentra (lo que no es una foto, a `no-validas`);
    - Jarvis, cuando Eloy le manda la foto de una prenda (`POST /api/prendas` con `origen=jarvis`).
@@ -89,7 +89,7 @@ corregir. El perfil se guarda en `ajustes` (clave `perfil`) y va en cada petici�
 | `app/looks.py` | Looks a partir de una petición, con los relojes de pelucos y el perfil |
 | `app/compras.py`, `app/tiendas.py` | «Qué te falta»: el análisis con Claude y la búsqueda en Zara, Pull&Bear y Bershka |
 | `app/perfil.py` | El perfil: campos, análisis de las fotos de cara y cuerpo con Claude y el texto para los looks |
-| `static/index.html` | La web: Armario, Looks, Revisar y Subir |
+| `static/index.html` | La web: Armario, Looks, Compras y Añadir (con lo que queda por revisar) |
 | `static/logo.svg`, `icono-*.png`, `manifest.webmanifest` | Logo (percha con el punto ocre), iconos para el móvil; servidos en `/estaticos/` |
 | `scripts/instalar.sh` | Instala o actualiza todo como eloy: clon en `~/armario`, claves, servicio, despliegue y `tailscale serve` |
 | `scripts/desplegar.sh` | Lo lanza `armario-github.timer` cada 5 min: tests → copia de la BD → avance → reinicio → `/salud` → vuelta atrás |
