@@ -20,6 +20,13 @@ MAX_LOOKS = 3
 ID_FOTO_RELOJ = re.compile(r"^[0-9a-f]{32}$")
 DESTINOS = {"uso": "de diario", "coleccion": "de colección (para ocasiones)", "decidir": "por decidir"}
 
+SILUETAS = """\
+- Siluetas que casen (lo más importante; usa el corte y la proporción de cada prenda):
+  · Pantalón ancho (pernera ancha, cargo, baggy): solo con prendas de arriba holgadas, boxy u oversize (camisetas oversize, sudaderas, polos cortos y holgados, jerséis holgados). Nunca con una camisa clásica recta o slim ni con nada de vestir.
+  · Camisa (recta o slim) y polos clásicos: con pantalón recto (de vestir, chino o vaquero recto), nunca con uno ancho.
+  · Lo de vestir (formalidad 4-5) no se mezcla con lo urbano o deportivo (formalidad 1-2): entre las prendas de un look, como mucho dos puntos de diferencia de formalidad.
+"""
+
 INSTRUCCION = """\
 Eres un estilista personal. Monta looks con las prendas de este armario (y solo con ellas) para esta petición:
 «{peticion}»
@@ -39,11 +46,7 @@ buenos, devuelve menos.
 si hace falta por el frío o el estilo, y accesorios solo si suman. Nunca dos prendas de abajo ni dos calzados.
 - Las sudaderas, los jerséis y las chaquetas son «capa»: van encima de una prenda de «arriba» (camiseta, camisa o \
 polo), nunca en su lugar. Como mucho dos capas (p. ej. sudadera y abrigo encima), siempre con su prenda de arriba debajo.
-- Siluetas que casen (lo más importante; usa el corte y la proporción de cada prenda):
-  · Pantalón ancho (pernera ancha, cargo, baggy): solo con prendas de arriba holgadas, boxy u oversize (camisetas oversize, sudaderas, polos cortos y holgados, jerséis holgados). Nunca con una camisa clásica recta o slim ni con nada de vestir.
-  · Camisa (recta o slim) y polos clásicos: con pantalón recto (de vestir, chino o vaquero recto), nunca con uno ancho.
-  · Lo de vestir (formalidad 4-5) no se mezcla con lo urbano o deportivo (formalidad 1-2): entre las prendas de un look, como mucho dos puntos de diferencia de formalidad.
-- Ajusta la formalidad y el abrigo a la ocasión y a la época; cuida que los colores combinen.
+{siluetas}- Ajusta la formalidad y el abrigo a la ocasión y a la época; cuida que los colores combinen.
 - Reloj: el que mejor vaya con cada look (referencia r…), o null si no hay relojes. Los de colección, solo para \
 ocasiones que lo merezcan.
 - «porque»: una o dos frases concretas en español (colores, formalidad, por qué el reloj), sin adornos.
@@ -85,6 +88,7 @@ async def relojes(transport: httpx.AsyncBaseTransport | None = None) -> list[dic
 
 
 def _linea_prenda(ref: str, p: dict) -> str:
+    """Una línea por prenda; con `ref` vacía, como viñeta («- …»)."""
     f = p["ficha"]
     color = f.get("color_principal", "")
     if f.get("colores_secundarios"):
@@ -95,7 +99,7 @@ def _linea_prenda(ref: str, p: dict) -> str:
               f"proporción {f['proporcion']}" if f.get("proporcion") and not calzado else "",
               f"formalidad {f.get('formalidad', '?')}",
               f"abrigo {f.get('abrigo', '?')}", f.get("temporada", "")]
-    return f"{ref}: " + " · ".join(x for x in partes if x)
+    return (f"{ref}: " if ref else "- ") + " · ".join(x for x in partes if x)
 
 
 def _linea_reloj(ref: str, r: dict) -> str:
@@ -120,7 +124,7 @@ def instruccion(prendas: list[dict], relojes_: list[dict], peticion: str, fija: 
         hoy=hoy.isoformat(), temporada=temporada(hoy),
         prendas="\n".join(_linea_prenda(f"p{i}", p) for i, p in enumerate(prendas, 1)),
         relojes="\n".join(_linea_reloj(f"r{i}", r) for i, r in enumerate(relojes_, 1)) or "(ninguno)",
-        maximo=MAX_LOOKS)
+        maximo=MAX_LOOKS, siluetas=SILUETAS)
 
 
 def limpiar(respuesta: dict, prendas: list[dict], relojes_: list[dict], fija: dict | None) -> dict:
@@ -144,7 +148,7 @@ def limpiar(respuesta: dict, prendas: list[dict], relojes_: list[dict], fija: di
             continue
         r = reloj_ref.get(str(l.get("reloj") or "").strip().lower())
         looks.append({"titulo": str(l.get("titulo") or "Look").strip()[:60], "prendas": ids,
-                      "reloj": {"id": r["id"], "nombre": r["nombre"], "foto": r["foto"]} if r else None,
+                      "reloj": _foto_reloj(r) if r else None,
                       "porque": str(l.get("porque") or "").strip()[:500]})
         if len(looks) == MAX_LOOKS:
             break
@@ -161,3 +165,66 @@ async def montar(prendas: list[dict], relojes_: list[dict], peticion: str, fija:
     texto = instruccion(prendas, relojes_, peticion, fija, hoy or date.today(), perfil)
     respuesta = await ia._preguntar(None, texto)
     return limpiar(respuesta, prendas, relojes_, fija)
+
+
+INSTRUCCION_OPINION = """\
+Eres un estilista personal. Quien lleva este armario ha montado su propio conjunto, «{titulo}», con estas prendas:
+{elegidas}
+{reloj}
+Hoy es {hoy} ({temporada}).
+{perfil}
+Dale tu opinión sincera, como un amigo que sabe de ropa: qué funciona y, si algo no pega, qué cambiarías. Para \
+juzgarlo:
+- Las sudaderas, los jerséis y las chaquetas son capas: debajo tiene que ir una prenda de arriba.
+{siluetas}- Que la formalidad, el abrigo y los colores casen entre sí y con la época.
+Explícalo con tus palabras (sin hablar de reglas) y con nombres de prenda cortos. Si propones un cambio, que sea \
+con algo de su armario:
+{armario}
+
+Devuelve SOLO este JSON:
+{{"opinion": "dos o tres frases cortas en español, concretas y sin adornos", "reloj": {formato_reloj}}}\
+"""
+
+
+def instruccion_opinion(prendas: list[dict], relojes_: list[dict], titulo: str, ids: list[str], reloj: dict | None,
+                        hoy: date, perfil: str = "") -> str:
+    por_id = {p["id"]: p for p in prendas}
+    if reloj:
+        linea_reloj, formato = f"Reloj: {reloj['nombre']}.", "null"
+    else:
+        linea_reloj = ("No ha elegido reloj: propón el que mejor le vaya (referencia r…), o null.\nRelojes:\n"
+                       + ("\n".join(_linea_reloj(f"r{i}", r) for i, r in enumerate(relojes_, 1)) or "(ninguno)"))
+        formato = '"r1"'
+    return INSTRUCCION_OPINION.format(
+        titulo=titulo, elegidas="\n".join(_linea_prenda("", por_id[i]) for i in ids), reloj=linea_reloj,
+        hoy=hoy.isoformat(), temporada=temporada(hoy), perfil=PERFIL.format(perfil) if perfil else "",
+        siluetas=SILUETAS, armario="\n".join(_linea_prenda("", p) for p in prendas if p["id"] not in ids),
+        formato_reloj=formato)
+
+
+def _foto_reloj(r: dict) -> dict:
+    return {"id": r["id"], "nombre": r["nombre"], "foto": r["foto"]}
+
+
+async def propio(prendas: list[dict], relojes_: list[dict], titulo: str, ids: list[str], reloj_id: str | None,
+                 opinar: bool, hoy: date | None = None, perfil: str = "") -> dict:
+    """Un conjunto montado a mano. `prendas`: las aprobadas (las de `ids` tienen que estar ahí, al menos dos).
+    Con `opinar`, Claude da su opinión y, si no hay reloj, propone uno. ValueError si algo no existe."""
+    aprobadas = {p["id"] for p in prendas}
+    ids = list(dict.fromkeys(ids))
+    if len(ids) < 2 or any(i not in aprobadas for i in ids):
+        raise ValueError("Elige al menos dos prendas de tu armario")
+    reloj = next((r for r in relojes_ if r["id"] == reloj_id), None) if reloj_id else None
+    if reloj_id and not reloj:
+        raise ValueError("Ese reloj no está en pelucos")
+    titulo = (titulo or "").strip()[:60] or "Mi conjunto"
+    look = {"titulo": titulo, "prendas": ids, "reloj": _foto_reloj(reloj) if reloj else None, "porque": "",
+            "propio": True}
+    if opinar:
+        texto = instruccion_opinion(prendas, relojes_, titulo, ids, reloj, hoy or date.today(), perfil)
+        respuesta = await ia._preguntar(None, texto)
+        look["porque"] = str(respuesta.get("opinion") or "").strip()[:600]
+        if not reloj:
+            r = {f"r{i}": r for i, r in enumerate(relojes_, 1)}.get(str(respuesta.get("reloj") or "").strip().lower())
+            look["reloj"] = _foto_reloj(r) if r else None
+    return {"looks": [look], "aviso": ""}
