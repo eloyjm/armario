@@ -139,7 +139,8 @@ async def _espalda(armario: Armario, p: dict, clave_openai: str, to) -> None:
 
 async def _catalogo_reloj(armario: Armario, r: dict, derecha: bytes, clave_openai: str, to) -> str:
     """Saca la foto de catálogo del reloj (a partir de su foto principal, ya derecha) y devuelve su id."""
-    ficha = {"categoria": "reloj", "nombre": r.get("nombre", ""), "descripcion_en": r.get("descripcion_en", ""),
+    ficha = {"categoria": "reloj", "tipo": r.get("tipo", ""), "nombre": r.get("nombre", ""),
+             "descripcion_en": r.get("descripcion_en", ""),
              "textos": r.get("textos") or []}
     png, uso = await ia.planchar(derecha, ficha, clave_openai, r.get("indicacion", ""), transport=to)
     nueva = armario.foto_reloj(await asyncio.to_thread(fotos.catalogo, png))

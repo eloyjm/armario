@@ -131,3 +131,9 @@ def test_api_alta_revision_y_fotos(cliente):
     fotos_ = a.reloj(id)["fotos"]
     assert cliente.delete(f"/api/relojes/{id}").status_code == 204
     assert not any((a.fotos_relojes / f).exists() for f in fotos_)                # se borran sus fotos
+
+
+def test_los_de_bolsillo_sin_correa():
+    texto = ia.instrucciones({"categoria": "reloj", "tipo": "bolsillo", "descripcion_en": "Gold pocket watch."})
+    assert "pocket watch" in texto and "do not add one" in texto and "bracelet laid out" not in texto
+    assert "bracelet laid out" in ia.instrucciones({"categoria": "reloj", "tipo": "pulsera"})
