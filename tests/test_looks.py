@@ -37,7 +37,9 @@ def test_relojes_solo_de_pulsera_y_sin_pelucos_ninguno():
 def test_instruccion_con_referencias_cortas_y_prenda_fija():
     texto = looks.instruccion(PRENDAS, RELOJES, "cena un poco formal", PRENDAS[1], date(2026, 12, 25))
     assert "«cena un poco formal»" in texto and "(invierno)" in texto
-    assert "p2: Chino beige · polo · abajo" in texto
+    assert "p2: Chino beige · polo · abajo" in texto and "proporción 1.2" in texto
+    assert "Pantalón ancho" in texto and "Siluetas que casen" in texto
+    assert "p3: Zapatilla blanca · polo · calzado · rojo (negro, blanco) · letras · piqué · formalidad 2" in texto
     assert "tienen que llevar esta prenda: Chino beige (referencia p2)" in texto
     assert "r1: Seiko Kinetic negro · Seiko Kinetic · Acero · de diario · Diario y sobrio." in texto
     assert "r2: Rolex Oyster · de colección" in texto
@@ -70,7 +72,7 @@ def test_montar_pregunta_solo_texto_y_con_temperatura():
     cuerpo = json.loads(vistas[0].content)
     partes = cuerpo["contents"][0]["parts"]
     assert len(partes) == 1 and "«oficina»" in partes[0]["text"]               # sin foto
-    assert cuerpo["generationConfig"]["temperature"] == 0.7
+    assert cuerpo["generationConfig"]["temperature"] == looks.TEMPERATURA
 
 
 @pytest.fixture
