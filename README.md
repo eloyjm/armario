@@ -58,8 +58,8 @@ En los looks solo entran los relojes de pulsera marcados como disponibles para p
 
 ## Relojes
 
-La colección de relojes de la familia, que antes era la app pelucos (repo eloyjm/pelucos, ya retirado): en la vista
-Armario, filtro «Relojes». Cada reloj tiene su ficha (qué es, estado, puesta a punto, tareas para el relojero, notas y
+La colección de relojes de la familia, que antes era la app pelucos (repo eloyjm/pelucos, ya retirado): en su propia
+pestaña, «Relojes» (un estuche de tres por fila; el resumen con el valor y el relojero va plegado). Cada reloj tiene su ficha (qué es, estado, puesta a punto, tareas para el relojero, notas y
 el análisis de Claude con el valor, oculto hasta pulsar «Mostrar valores») y el check **«Disponible para ponérmelo»**
 (campo `ponible`): los que esperan al relojero se desmarcan y no entran en los looks. Arriba, cuántos están
 disponibles, el valor de la colección y por dónde empezar con el relojero.

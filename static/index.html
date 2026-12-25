@@ -186,7 +186,7 @@ form.ficha textarea, .corregir textarea { resize: vertical; min-height: 64px; }
 code { font-size: 12.5px; background: var(--suave); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
 
 nav.barra { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(14px, env(safe-area-inset-bottom)); width: min(420px, calc(100% - 24px));
-  background: var(--tinta); border-radius: 22px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px; z-index: 5; box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
+  background: var(--tinta); border-radius: 22px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 6px; z-index: 5; box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
 nav.barra button { border: 0; background: none; color: #b8c2bb; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; font-size: 11.5px; border-radius: 16px; position: relative; }
 nav.barra button[aria-selected="true"] { color: #fff; font-weight: 700; }
 nav.barra .punto { position: absolute; top: 4px; left: calc(50% + 8px); min-width: 18px; height: 18px; border-radius: 999px; background: var(--ocre); color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0 5px; }
@@ -292,6 +292,16 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
     <div class="rejilla" id="rejilla"></div>
   </section>
 
+  <section id="vista-relojes" hidden style="display: grid; gap: 14px">
+    <button class="aviso ocre" id="aviso-relojes" data-ir="subir" hidden>
+      <span class="numero" id="aviso-relojes-n"></span>
+      <span class="cuerpo"><strong>Relojes por revisar</strong><small>Identificados y con su foto de catálogo</small></span>
+      <span aria-hidden="true" style="font-size: 18px">→</span>
+    </button>
+    <div class="rejilla estuche" id="estuche"></div>
+    <button class="boton pequeno" data-anadir-reloj style="justify-self: center">Añadir un reloj</button>
+  </section>
+
   <section id="vista-looks" hidden style="display: grid; gap: 18px">
     <form class="pedir" id="form-look">
       <h2 class="seccion">¿Para qué te vistes?</h2>
@@ -350,6 +360,8 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 <nav class="barra" role="tablist" aria-label="Secciones">
   <button role="tab" data-vista="armario" aria-selected="true">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 4a2 2 0 0 1 2 2c0 1-1 1.5-2 2.2L3 15h18l-9-6.8"></path><path d="M3 15v1h18v-1"></path></svg>Armario</button>
+  <button role="tab" data-vista="relojes" aria-selected="false">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="5.5"></circle><path d="M9 6.8 9.6 3h4.8l.6 3.8M9 17.2l.6 3.8h4.8l.6-3.8M12 9.5V12l1.6 1"></path></svg>Relojes</button>
   <button role="tab" data-vista="looks" aria-selected="false">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z"></path></svg>Looks</button>
   <button role="tab" data-vista="compras" aria-selected="false">
@@ -413,9 +425,11 @@ function pintar() {
   const nRev = porRevisar + cola + estado.error + estado.relojes_en_proceso;
   $("#n-revisar").hidden = !nRev;
   $("#n-revisar").textContent = nRev;
-  $("#aviso-revisar").hidden = !porRevisar;
-  $("#aviso-n").textContent = porRevisar;
-  $("#aviso-revisar strong").textContent = estado.pendiente ? "Prendas por revisar" : "Relojes por revisar";
+  $("#aviso-revisar").hidden = !estado.pendiente;
+  $("#aviso-relojes").hidden = !estado.relojes_pendientes;
+  $("#aviso-relojes-n").textContent = estado.relojes_pendientes;
+  $("#aviso-n").textContent = estado.pendiente;
+
   $("#carpeta").textContent = estado.carpeta_entrada || "";
   pintarArmario();
   pintarRevisar();
@@ -424,15 +438,12 @@ function pintar() {
 function pintarArmario() {
   const aprobadas = prendas.filter(p => p.estado === "aprobada");
   const presentes = opciones.categorias.filter(c => aprobadas.some(p => p.ficha.categoria === c));
-  if (filtro && filtro !== "relojes" && !presentes.includes(filtro)) filtro = "";
+  pintarRelojes();
+  if (filtro && !presentes.includes(filtro)) filtro = "";
   const chips = [["", "Todo", aprobadas.length], ...presentes.map(c => [c, CATEGORIAS[c] || c, aprobadas.filter(p => p.ficha.categoria === c).length])];
-  const enColeccion = coleccion().length;
-  if (enColeccion) chips.push(["relojes", "Relojes", enColeccion]);
-  $("#filtros").innerHTML = aprobadas.length || enColeccion
+  $("#filtros").innerHTML = aprobadas.length
     ? chips.map(([c, t, k]) => `<button class="chip" data-filtro="${c}" aria-pressed="${filtro === c}">${esc(t)} · ${k}</button>`).join("") : "";
   const q = busqueda.trim().toLowerCase();
-  $("#rejilla").classList.toggle("estuche", filtro === "relojes");
-  if (filtro === "relojes") return pintarRelojes(q);
   const visibles = aprobadas
     .filter(p => !filtro || p.ficha.categoria === filtro)
     .filter(p => !q || [p.ficha.nombre, p.ficha.tipo, p.ficha.color_principal, p.ficha.tejido].join(" ").toLowerCase().includes(q))
@@ -711,7 +722,7 @@ document.addEventListener("change", e => {
 
 function irA(vista, desdeAviso = false) {
   document.querySelectorAll("nav.barra button").forEach(b => b.setAttribute("aria-selected", b.dataset.vista === vista));
-  ["armario", "looks", "compras", "subir"].forEach(v => $(`#vista-${v}`).hidden = v !== vista);
+  ["armario", "relojes", "looks", "compras", "subir"].forEach(v => $(`#vista-${v}`).hidden = v !== vista);
   if (vista === "looks") cargarLooks();
   if (vista === "compras") pintarCompras();
   if (vista === "subir" && desdeAviso) $("#bloque-revisar").scrollIntoView();
@@ -765,6 +776,14 @@ document.addEventListener("click", e => {
 });
 
 let queSubir = "prenda";
+// desde Relojes, «Añadir» abre ya en Reloj
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-anadir-reloj], nav.barra [data-vista='subir']");
+  if (!b) return;
+  if (b.dataset.anadirReloj !== undefined) irA("subir");
+  else if ($("#vista-relojes").hidden) return;
+  $('.segmento [data-que="reloj"]').click();
+}, true);
 const NOTA_ZONA = { prenda: "Una por prenda, extendida o colgada y con buena luz", reloj: "Del mismo reloj: la esfera de frente primero, con buena luz" };
 document.addEventListener("click", e => {
   const b = e.target.closest(".segmento button");
@@ -965,18 +984,17 @@ const medioReloj = r => { const v = valorReloj(r); return v ? (v[0] + v[1]) / 2 
 const coleccion = () => relojes.filter(r => r.alta === "aprobado");
 const fotoPrincipal = r => fotoRelojUrl(r.catalogo) || fotoRelojUrl((r.fotos || [])[0]);
 
-function pintarRelojes(q) {
+function pintarRelojes() {
   const relojes = coleccion();
   const sinCatalogo = relojes.filter(r => !r.catalogo && !["en_cola", "procesando"].includes(r.foto)).length;
-  const lista = relojes.filter(r => !q || [r.nombre, r.marca, r.modelo, r.material].join(" ").toLowerCase().includes(q))
-    .sort((a, b) => (b.ponible === true) - (a.ponible === true) || nombreReloj(a).localeCompare(nombreReloj(b), "es"));
+  const lista = [...relojes].sort((a, b) => (b.ponible === true) - (a.ponible === true) || nombreReloj(a).localeCompare(nombreReloj(b), "es"));
   const pulsera = relojes.filter(r => r.tipo === "pulsera"), ponibles = pulsera.filter(r => r.ponible === true);
   const cuentan = relojes.filter(r => !r.excluirValor);
   let vmin = 0, vmax = 0;
   for (const r of cuentan) { const v = valorReloj(r); if (v) { vmin += v[0]; vmax += v[1]; } }
   const empezar = relojes.filter(r => r.fase !== "listo" && (r.interes === "alto" || r.interes === "medio")).sort((a, b) => medioReloj(b) - medioReloj(a)).slice(0, 3);
   // el resumen va plegado: no es algo que mirar cada vez que se entra en los relojes
-  const cabecera = q ? "" : `<details class="coleccion" id="resumen-relojes"${resumenAbierto ? " open" : ""}>
+  const cabecera = !relojes.length ? "" : `<details class="coleccion" id="resumen-relojes"${resumenAbierto ? " open" : ""}>
       <summary><span>${ponibles.length} de ${pulsera.length} disponibles para ponerte</span><span class="nota">Valor y relojero</span></summary>
       <div class="fila-valor"><div><span class="nota">Valor de la colección</span><div class="grande">${verValor ? (vmax ? rango(vmin, vmax) : "—") : "•••••"}</div></div>
         <button class="boton pequeno" data-ver-valor>${verValor ? "Ocultar" : "Mostrar"}</button></div>
@@ -984,7 +1002,7 @@ function pintarRelojes(q) {
       ${empezar.length ? `<div class="bloque"><h3>Por dónde empezar con el relojero</h3><ol>${empezar.map(r => `<li><button data-reloj-abrir="${esc(r.id)}">${esc(nombreReloj(r))}
         <small>${esc(r.ia?.alertas?.[0] || (r.tareas || []).find(t => !t.hecho)?.t || "Llevarlo a revisar")}</small></button></li>`).join("")}</ol></div>` : ""}
     </details>`;
-  $("#rejilla").innerHTML = cabecera + (lista.length ? lista.map(r => {
+  $("#estuche").innerHTML = cabecera + (lista.length ? lista.map(r => {
     const f = fotoPrincipal(r);
     // solo se marcan los que no te puedes poner; los demás, tal cual
     const no = r.tipo === "pulsera" && r.ponible !== true;
@@ -992,7 +1010,7 @@ function pintarRelojes(q) {
       <span class="foto">${f ? `<img src="${f}" alt="" loading="lazy"${r.catalogo ? ' class="catalogo"' : ""}>` : ""}${no ? `<span class="equis" title="No disponible" aria-label="No disponible">✕</span>` : ""}</span>
       <span class="nombre">${esc(nombreReloj(r))}</span>
     </button>`;
-  }).join("") : `<div class="vacio">Ningún reloj coincide con la búsqueda.</div>`);
+  }).join("") : `<div class="vacio">Todavía no hay relojes. Añádelos con el botón de abajo o desde «Añadir».</div>`);
 }
 
 function abrirReloj(id, nueva = true) {
