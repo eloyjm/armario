@@ -17,6 +17,7 @@ from . import ia
 log = logging.getLogger("armario")
 PELUCOS_URL = os.environ.get("ARMARIO_PELUCOS_URL", "http://127.0.0.1:8100")
 MAX_LOOKS = 3
+TEMPERATURA = 0.4   # algo de variedad entre peticiones, pero que respete las reglas de silueta
 ID_FOTO_RELOJ = re.compile(r"^[0-9a-f]{32}$")
 DESTINOS = {"uso": "de diario", "coleccion": "de colección (para ocasiones)", "decidir": "por decidir"}
 
@@ -25,8 +26,8 @@ Eres un estilista personal. Monta looks con las prendas de este armario (y solo 
 «{peticion}»
 {fija}Hoy es {hoy} ({temporada}); si la petición no dice otra cosa, viste para esta época.
 
-Prendas (referencia: nombre · tipo · categoría · color · estampado · tejido · corte · formalidad 1-5 · abrigo 1-5 · \
-temporada):
+Prendas (referencia: nombre · tipo · categoría · color · estampado · tejido · corte · proporción del cuerpo ancho/largo \
+(más de 1: boxy u oversize) · formalidad 1-5 · abrigo 1-5 · temporada):
 {prendas}
 
 Relojes:
@@ -37,10 +38,15 @@ Reglas:
 buenos, devuelve menos.
 - Cada look: una prenda de arriba (o un conjunto) y una de abajo, calzado si hay alguno que encaje, una capa si hace \
 falta por el frío o el estilo, y accesorios solo si suman. Nunca dos prendas de abajo ni dos calzados.
+- Siluetas que casen (lo más importante; usa el corte y la proporción de cada prenda):
+  · Pantalón ancho (pernera ancha, cargo, baggy): solo con prendas de arriba holgadas, boxy u oversize (camisetas oversize, sudaderas, polos cortos y holgados, jerséis holgados). Nunca con una camisa clásica recta o slim ni con nada de vestir.
+  · Camisa (recta o slim) y polos clásicos: con pantalón recto (de vestir, chino o vaquero recto), nunca con uno ancho.
+  · Lo de vestir (formalidad 4-5) no se mezcla con lo urbano o deportivo (formalidad 1-2): entre las prendas de un look, como mucho dos puntos de diferencia de formalidad.
 - Ajusta la formalidad y el abrigo a la ocasión y a la época; cuida que los colores combinen.
 - Reloj: el que mejor vaya con cada look (referencia r…), o null si no hay relojes. Los de colección, solo para \
 ocasiones que lo merezcan.
 - «porque»: una o dos frases concretas en español (colores, formalidad, por qué el reloj), sin adornos.
+- Antes de contestar, repasa cada look con estas reglas y descarta el que no las cumpla: mejor menos looks que uno que no pega.
 - «aviso»: si al armario le falta algo para esta petición (p. ej. no hay calzado formal), dilo en una frase; si no, "".
 
 Devuelve SOLO este JSON:
@@ -80,8 +86,11 @@ def _linea_prenda(ref: str, p: dict) -> str:
     color = f.get("color_principal", "")
     if f.get("colores_secundarios"):
         color += f" ({', '.join(f['colores_secundarios'])})"
+    calzado = f.get("categoria") in ("calzado", "accesorio")   # el corte y la proporción no aplican
     partes = [f.get("nombre", ""), f.get("tipo", ""), f.get("categoria", ""), color, f.get("estampado", ""),
-              f.get("tejido", ""), f.get("corte", ""), f"formalidad {f.get('formalidad', '?')}",
+              f.get("tejido", ""), "" if calzado else f.get("corte", ""),
+              f"proporción {f['proporcion']}" if f.get("proporcion") and not calzado else "",
+              f"formalidad {f.get('formalidad', '?')}",
               f"abrigo {f.get('abrigo', '?')}", f.get("temporada", "")]
     return f"{ref}: " + " · ".join(x for x in partes if x)
 
@@ -135,5 +144,5 @@ async def montar(prendas: list[dict], relojes_: list[dict], peticion: str, fija:
                  hoy: date | None = None, transport: httpx.AsyncBaseTransport | None = None) -> dict:
     """Los looks para la petición. `prendas`: las aprobadas; `fija`: una de ellas que tiene que ir en todos."""
     texto = instruccion(prendas, relojes_, peticion, fija, hoy or date.today())
-    respuesta = await ia._preguntar(None, texto, clave, transport, temperatura=0.7)
+    respuesta = await ia._preguntar(None, texto, clave, transport, temperatura=TEMPERATURA)
     return limpiar(respuesta, prendas, relojes_, fija)
