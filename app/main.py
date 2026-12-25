@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 
 import httpx
 
-from . import fotos, ia, looks, proceso
+from . import fotos, ia, looks, perfil, proceso
 from .datos import ESTADOS, FOTOS, Armario
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -229,12 +229,46 @@ async def montar_looks(request: Request):
     if len(aprobadas) < 2:
         raise HTTPException(409, "Hacen falta al menos dos prendas aprobadas en el armario")
     try:
-        resultado = await looks.montar(aprobadas, await looks.relojes(), peticion, fija)
+        resultado = await looks.montar(aprobadas, await looks.relojes(), peticion, fija,
+                                       perfil=perfil.texto(perfil.leer(_armario(request))))
     except ia.Saturado as e:
         raise HTTPException(503, f"{e} Prueba en un minuto.")
     except ia.IAError as e:
         raise HTTPException(502, str(e))
     return _armario(request).guardar_look(peticion, prenda, resultado)
+
+
+@app.get("/api/perfil")
+def ver_perfil(request: Request):
+    return {"perfil": perfil.leer(_armario(request)),
+            "campos": [{"clave": k, "etiqueta": e, "ayuda": a, "grupo": g} for k, e, a, g in perfil.CAMPOS]}
+
+
+@app.put("/api/perfil")
+async def cambiar_perfil(request: Request):
+    return {"perfil": perfil.guardar(_armario(request), await _json(request))}
+
+
+@app.post("/api/perfil/foto")
+async def foto_perfil(request: Request, foto: UploadFile = File(...), tipo: str = Form(...)):
+    """Claude mira la foto (cara o cuerpo entero) y rellena esa parte del perfil. La foto no se guarda."""
+    if tipo not in perfil.INSTRUCCIONES:
+        raise HTTPException(400, "La foto es de la cara o de cuerpo entero")
+    datos = await foto.read(MAX_FOTO + 1)
+    if len(datos) > MAX_FOTO:
+        raise HTTPException(413, "La foto pesa más de 30 MB")
+    try:
+        para_ia = await asyncio.to_thread(lambda: fotos.para_ia(fotos.normalizar(datos)))
+    except fotos.FotoError as e:
+        raise HTTPException(400, str(e))
+    try:
+        campos, aviso = await perfil.analizar(para_ia, tipo)
+    except ia.Saturado as e:
+        raise HTTPException(503, f"{e} Prueba en un minuto.")
+    except ia.IAError as e:
+        raise HTTPException(502, str(e))
+    armario = _armario(request)
+    return {"perfil": perfil.guardar(armario, {**perfil.leer(armario), **campos}), "aviso": aviso}
 
 
 @app.get("/api/looks")

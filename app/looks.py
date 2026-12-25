@@ -24,7 +24,7 @@ INSTRUCCION = """\
 Eres un estilista personal. Monta looks con las prendas de este armario (y solo con ellas) para esta petición:
 «{peticion}»
 {fija}Hoy es {hoy} ({temporada}); si la petición no dice otra cosa, viste para esta época.
-
+{perfil}
 Prendas (referencia: nombre · tipo · categoría · color · estampado · tejido · corte · proporción del cuerpo ancho/largo \
 (más de 1: boxy u oversize) · formalidad 1-5 · abrigo 1-5 · temporada):
 {prendas}
@@ -103,8 +103,17 @@ def _linea_reloj(ref: str, r: dict) -> str:
     return f"{ref}: " + " · ".join(x for x in partes if x)
 
 
-def instruccion(prendas: list[dict], relojes_: list[dict], peticion: str, fija: dict | None, hoy: date) -> str:
+PERFIL = """
+Quién lo lleva (tenlo en cuenta: elige lo que va con su estilo, con los colores que le favorecen y con los cortes que \
+le sientan bien, y nunca le propongas lo que dice que no se pone):
+{}
+"""
+
+
+def instruccion(prendas: list[dict], relojes_: list[dict], peticion: str, fija: dict | None, hoy: date,
+                perfil: str = "") -> str:
     return INSTRUCCION.format(
+        perfil=PERFIL.format(perfil) if perfil else "",
         peticion=peticion or "un look que vaya bien con la prenda indicada",
         fija=f"Todos los looks tienen que llevar esta prenda: {fija['ficha'].get('nombre')} "
              f"(referencia p{prendas.index(fija) + 1}).\n" if fija else "",
@@ -147,8 +156,8 @@ def limpiar(respuesta: dict, prendas: list[dict], relojes_: list[dict], fija: di
 
 
 async def montar(prendas: list[dict], relojes_: list[dict], peticion: str, fija: dict | None,
-                 hoy: date | None = None) -> dict:
+                 hoy: date | None = None, perfil: str = "") -> dict:
     """Los looks para la petición. `prendas`: las aprobadas; `fija`: una de ellas que tiene que ir en todos."""
-    texto = instruccion(prendas, relojes_, peticion, fija, hoy or date.today())
+    texto = instruccion(prendas, relojes_, peticion, fija, hoy or date.today(), perfil)
     respuesta = await ia._preguntar(None, texto)
     return limpiar(respuesta, prendas, relojes_, fija)

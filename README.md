@@ -53,6 +53,14 @@ Los relojes se leen de la API de pelucos (`ARMARIO_PELUCOS_URL`, por defecto `ht
 dueña: solo lectura y solo los de pulsera; su foto se sirve a través del armario (`/relojes/foto/<id>`). Si pelucos
 no contesta, los looks salen sin reloj.
 
+## Perfil
+
+El botón de la cabecera abre «Tu perfil»: lo que Eloy cuenta de sí mismo (altura, complexión, tallas, estilo, colores
+que le gustan o no, lo que nunca se pondría, para qué se viste) y lo que Claude saca de dos fotos: la de la cara
+(tono y subtono de piel, contraste, colores que le favorecen y los que menos) y la de cuerpo entero (proporciones y
+cortes que le sientan bien). Las fotos no se guardan: Claude las mira una vez y queda la descripción, que se puede
+corregir. El perfil se guarda en `ajustes` (clave `perfil`) y va en cada petición de looks.
+
 ## Cómo está hecho
 
 | Fichero | Qué hace |
@@ -63,7 +71,8 @@ no contesta, los looks salen sin reloj.
 | `app/claude.py` | Claude con la suscripción (Agent SDK): una pregunta con foto o sin ella, sin herramientas |
 | `app/fotos.py` | Pillow: abrir (también HEIC), girar, reducir y guardar en JPEG |
 | `app/datos.py` | SQLite (`datos/armario.db`) y las fotos (`datos/fotos/<id>-original.jpg`, `<id>-catalogo.jpg` y, si hay espalda, `<id>-espalda-original.jpg` y `<id>-espalda.jpg`) |
-| `app/looks.py` | Looks a partir de una petición, con los relojes de pelucos |
+| `app/looks.py` | Looks a partir de una petición, con los relojes de pelucos y el perfil |
+| `app/perfil.py` | El perfil: campos, análisis de las fotos de cara y cuerpo con Claude y el texto para los looks |
 | `static/index.html` | La web: Armario, Looks, Revisar y Subir |
 | `static/logo.svg`, `icono-*.png`, `manifest.webmanifest` | Logo (percha con el punto ocre), iconos para el móvil; servidos en `/estaticos/` |
 | `scripts/instalar.sh` | Instala o actualiza todo como eloy: clon en `~/armario`, claves, servicio, despliegue y `tailscale serve` |
@@ -75,7 +84,8 @@ del chat de finanzas si falta; si no, `claude setup-token`).
 API: `GET /api/prendas[?estado=pendiente,aprobada]`, `GET|PATCH|DELETE /api/prendas/<id>`, `POST /api/prendas`
 (multipart: `foto`, `nota`, `origen`), `POST /api/prendas/<id>/aprobar`, `POST /api/prendas/<id>/repetir`
 (`{"indicacion": …}`), `POST|DELETE /api/prendas/<id>/espalda` (multipart: `foto`), `POST /api/prendas/<id>/espalda/repetir`,
-`POST /api/looks` (`{"peticion": …, "prenda": <id opcional>}`), `GET /api/looks`, `DELETE /api/looks/<id>`,
+`POST /api/looks` (`{"peticion": …, "prenda": <id opcional>}`), `GET|PUT /api/perfil`, `POST /api/perfil/foto`
+(multipart: `foto`, `tipo` = cara | cuerpo), `GET /api/looks`, `DELETE /api/looks/<id>`,
 `GET /relojes/foto/<id>`, `GET /api/estado`, `GET /api/opciones`, `POST /api/reanudar`,
 `GET /fotos/<id>/original|catalogo|espalda-original|espalda|recorte`, `GET /salud`. Estados: `en_cola` → `procesando` →
 `pendiente` → `aprobada`; `error`. Espalda (campo `espalda`): vacío → `en_cola` → `procesando` → `lista`; `error`.
