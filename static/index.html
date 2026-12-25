@@ -149,6 +149,8 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 .figura .arriba img { width: 70%; }
 .figura .arriba.doble img { width: 50%; }
 .figura .arriba.doble img + img { margin-left: -6%; }
+.figura .arriba.triple img { width: 40%; }
+.figura .arriba.triple img + img { margin-left: -9%; }
 .figura .medio { position: relative; width: 100%; display: flex; justify-content: center; margin-top: -3%; z-index: 1; }
 .figura .abajo { width: 44%; }
 .figura .conjunto { width: 62%; }
@@ -625,9 +627,9 @@ function verFigura(tanda, n) {
   const ps = l.prendas.map(id => prendas.find(p => p.id === id)).filter(Boolean);
   const de = cat => ps.filter(p => p.ficha.categoria === cat);
   const img = (p, clase = "") => `<img class="${clase}" src="/fotos/${p.id}/recorte?v=${encodeURIComponent(p.actualizada)}" alt="${esc(p.ficha.nombre)}">`;
-  const [conjunto] = de("conjunto"), arriba = [...de("capa").slice(0, 1), ...de("arriba").slice(0, 1)];
+  const [conjunto] = de("conjunto"), arriba = [...de("capa").slice(0, 2), ...de("arriba").slice(0, 1)];
   const cuerpo = conjunto ? img(conjunto, "conjunto")
-    : `${arriba.length ? `<div class="arriba ${arriba.length > 1 ? "doble" : ""}">${arriba.map(p => img(p)).join("")}</div>` : ""}
+    : `${arriba.length ? `<div class="arriba ${["", "", "doble", "triple"][arriba.length]}">${arriba.map(p => img(p)).join("")}</div>` : ""}
        ${de("abajo").slice(0, 1).map(p => img(p, "abajo")).join("")}`;
   // El reloj y los accesorios van al lado de la parte de abajo (o del conjunto), donde siempre queda hueco
   const lado = (l.reloj?.foto ? `<img class="esfera" src="/relojes/foto/${esc(l.reloj.foto)}" alt=""><small>${esc(l.reloj.nombre)}</small>` : "")
