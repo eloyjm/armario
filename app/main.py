@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 
 import httpx
 
-from . import fotos, ia, looks, perfil, proceso
+from . import compras, fotos, ia, looks, perfil, proceso
 from .datos import ESTADOS, FOTOS, Armario
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -236,6 +236,26 @@ async def montar_looks(request: Request):
     except ia.IAError as e:
         raise HTTPException(502, str(e))
     return _armario(request).guardar_look(peticion, prenda, resultado)
+
+
+@app.get("/api/compras")
+def ver_compras(request: Request):
+    """El último análisis de «Qué te falta» (o null si no se ha hecho)."""
+    return {"compras": compras.leer(_armario(request))}
+
+
+@app.post("/api/compras")
+async def analizar_compras(request: Request):
+    """Qué le falta al armario, qué sobra y qué comprar en Zara, Pull&Bear y Bershka. Tarda alrededor de un minuto."""
+    armario = _armario(request)
+    try:
+        return {"compras": await compras.analizar(armario, perfil.texto(perfil.leer(armario)))}
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    except ia.Saturado as e:
+        raise HTTPException(503, f"{e} Prueba en un minuto.")
+    except ia.IAError as e:
+        raise HTTPException(502, str(e))
 
 
 @app.get("/api/perfil")
