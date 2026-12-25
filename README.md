@@ -64,9 +64,19 @@ el análisis de Claude con el valor, oculto hasta pulsar «Mostrar valores») y 
 (campo `ponible`): los que esperan al relojero se desmarcan y no entran en los looks. Arriba, cuántos están
 disponibles, el valor de la colección y por dónde empezar con el relojero.
 
-Fichas en la tabla `relojes` (un JSON por reloj, `app/relojes.py`) y fotos en `datos/relojes/<id de 32 hex>`. Desde la
-web no se dan de alta relojes ni se suben fotos: un reloj nuevo se mete a mano (foto en `datos/relojes/` y su ficha en la
-tabla).
+Fichas en la tabla `relojes` (un JSON por reloj, `app/relojes.py`) y fotos en `datos/relojes/<id de 32 hex>`.
+
+**Relojes nuevos**: en «Añadir», con el selector en «Reloj», todas las fotos que se suban son de un mismo reloj (la
+esfera de frente primero; la trasera o el movimiento ayudan). También desde Jarvis (`anadir_reloj`). Pasan por la cola
+como una prenda (campo `alta`: `en_cola` → `procesando` → `pendiente` → `aprobado`, o `error`): Claude pone derecha cada
+foto, lo identifica y lo valora con todas (`ia.identificar_reloj`: marca, modelo, época, tareas, valor… y la
+descripción para la imagen) y OpenAI saca la foto de catálogo (de frente, fondo blanco, limpia pero fiel). Eloy lo
+revisa en «Por revisar» (nombre, marca, modelo y si está disponible) y lo aprueba, repite la foto o lo descarta.
+
+**Foto de catálogo de los de la colección** (campo `foto`: `en_cola` → `procesando` → vacío, o `error`): botón en cada
+ficha (o repetirla, con lo que haya que corregir) y «Hacer las fotos de catálogo que faltan» arriba de la colección. Se
+saca de la foto original a resolución completa; si el reloj no tenía descripción para la imagen (los de pelucos),
+Claude la saca de la foto sin tocar el resto de la ficha. La original se sigue viendo en la ficha.
 
 ## Qué te falta
 
@@ -112,7 +122,9 @@ API: `GET /api/prendas[?estado=pendiente,aprobada]`, `GET|PATCH|DELETE /api/pren
 (multipart: `foto`, `nota`, `origen`), `POST /api/prendas/<id>/aprobar`, `POST /api/prendas/<id>/repetir`
 (`{"indicacion": …}`), `POST|DELETE /api/prendas/<id>/espalda` (multipart: `foto`), `POST /api/prendas/<id>/espalda/repetir`,
 `POST /api/looks` (`{"peticion": …, "prenda": <id opcional>}`), `POST /api/looks/propio` (`{"titulo", "prendas": [ids], "reloj", "opinar"}`), `GET /api/relojes` (la colección), `GET /api/relojes/ponibles`,
-`PATCH|DELETE /api/relojes/<id>` (p. ej. `{"ponible": false}`), `GET|POST /api/compras`, `GET|PUT /api/perfil`, `POST /api/perfil/foto`
+`PATCH|DELETE /api/relojes/<id>` (p. ej. `{"ponible": false}`), `POST /api/relojes` (multipart: `fotos` varias, `nota`,
+`origen`), `POST /api/relojes/<id>/aprobar|reintentar`, `POST /api/relojes/<id>/foto` (`{"indicacion"}` opcional),
+`POST /api/relojes/fotos-catalogo`, `GET|POST /api/compras`, `GET|PUT /api/perfil`, `POST /api/perfil/foto`
 (multipart: `foto`, `tipo` = cara | cuerpo), `GET /api/looks`, `DELETE /api/looks/<id>`,
 `GET /relojes/foto/<id>`, `GET /api/estado`, `GET /api/opciones`, `POST /api/reanudar`,
 `GET /fotos/<id>/original|catalogo|espalda-original|espalda|recorte`, `GET /salud`. Estados: `en_cola` → `procesando` →

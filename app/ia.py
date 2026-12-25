@@ -1,5 +1,5 @@
-"""Las dos IA del armario: Claude describe la prenda (con la suscripción, ver claude.py) y OpenAI la redibuja como
-foto de catálogo (de pago).
+"""Las dos IA del armario: Claude describe la prenda o identifica el reloj (con la suscripción, ver claude.py) y
+OpenAI lo redibuja como foto de catálogo (de pago).
 
 Claude mira la foto tal cual llega y devuelve la ficha: cuánto hay que girarla para que quede derecha, tipo, colores,
 corte, textos literales y una descripción en inglés de dónde está cada elemento. Esa descripción va dentro de las
@@ -24,6 +24,52 @@ INSTRUCCION_GIRO = """\
 Mira esta foto de una prenda (o calzado o accesorio). Devuelve SOLO un objeto JSON {"rotacion": N}, donde N son los \
 grados en sentido horario que hay que girar la foto para que la prenda quede derecha (cuello o cintura arriba; \
 calzado con la suela abajo): 0, 90, 180 o 270.\
+"""
+
+INSTRUCCION_GIRO_RELOJ = """\
+Mira esta foto de un reloj. Devuelve SOLO un objeto JSON {"rotacion": N}, donde N son los grados en sentido horario \
+que hay que girar la foto para que la esfera quede derecha (las 12 arriba): 0, 90, 180 o 270.\
+"""
+
+TIPOS_RELOJ = ["pulsera", "bolsillo", "sobremesa"]
+MOVIMIENTOS = ["manual", "automatico", "cuarzo", "desconocido"]
+CATEGORIAS_RELOJ = ["vestir", "deportivo", "cronografo", "buceo", "militar", "bolsillo", "joya", "sobremesa", "otro"]
+ESTADOS_RELOJ = ["parado", "mal", "anda", "sin_revisar"]
+DESTINOS_RELOJ = ["coleccion", "uso", "vender", "decidir"]
+INTERES = ["alto", "medio", "bajo"]
+
+INSTRUCCION_RELOJ = f"""\
+Eres un relojero tasador. Estas fotos son de un mismo reloj de la colección familiar de Eloy (la primera es la \
+principal; puede haber otras de la trasera, el movimiento o el cierre). Identifícalo y valóralo con lo que se ve, sin \
+inventar: si algo no se distingue, dilo. Devuelve SOLO un objeto JSON con estas claves:
+- "nombre": cómo reconocerlo en una lista, corto (p. ej. «Seiko Kinetic negro», «Omega dorado de cuerda»).
+- "marca", "modelo", "referencia", "calibre": lo que se lea o se deduzca (con «probable» si no es seguro; "" si no).
+- "tipo": uno de {json.dumps(TIPOS_RELOJ)}.
+- "movimiento": uno de {json.dumps(MOVIMIENTOS)}.
+- "anio": época o año aproximado (p. ej. «años 70», «actual»).
+- "material": la caja y la correa o brazalete (p. ej. «Acero con brazalete de acero»).
+- "categoria": una de {json.dumps(CATEGORIAS_RELOJ)}.
+- "interes": interés para un coleccionista, uno de {json.dumps(INTERES)}.
+- "estado": uno de {json.dumps(ESTADOS_RELOJ)} (desde una foto casi siempre «sin_revisar»; «anda» solo si es evidente).
+- "destino": uno de {json.dumps(DESTINOS_RELOJ)}: colección si tiene valor o historia, uso si es para diario, decidir \
+si no está claro.
+- "resumen": una o dos frases: qué es y qué lo hace especial.
+- "estado_visible": cómo se ve (esfera, cristal, caja, correa).
+- "razon_destino": una frase sobre el destino.
+- "valor_min", "valor_max": euros que vale hoy, tal como está, en el mercado de segunda mano en España (números).
+- "valor_revisado_min", "valor_revisado_max": lo que valdría revisado y a punto.
+- "coste_min", "coste_max": euros que costaría ponerlo a punto en un relojero.
+- "razon_valor": de dónde sale el valor (a qué precios se venden modelos así).
+- "tareas": lista de lo que hay que hacerle (pila, revisión, cristal, correa, limpieza…), cada una en una frase.
+- "alertas": lo que hay que comprobar antes de nada (autenticidad, no pulir la caja, oro o chapado…); lista, puede \
+estar vacía.
+- "pistas": en qué te basas para identificarlo (textos de la esfera, forma, calibre…).
+- "confianza": "alta", "media" o "baja".
+- "fotos_que_faltan": qué fotos ayudarían a afinar (p. ej. «Trasera», «Movimiento»); lista.
+- "textos": los textos de la esfera, copiados literalmente (marca, modelo, «AUTOMATIC», «SWISS MADE»…).
+- "descripcion_en": en inglés, una descripción precisa de la primera foto para que un modelo de imagen lo redibuje \
+sin inventar nada: forma y color de la caja y el bisel, color y acabado de la esfera, índices, agujas, ventanas de \
+fecha o subesferas, corona y pulsadores, y la correa o el brazalete (material, color, eslabones o costuras).\
 """
 
 INSTRUCCION_FICHA = f"""\
@@ -67,6 +113,9 @@ every detail. Do not add, remove or invent any text, logo or detail.\
 PRESENTACION_ROPA = "perfectly ironed and smooth, front view, flat lay"
 PRESENTACION_ESPALDA = "perfectly ironed and smooth, back view (the back of the item facing the camera), flat lay"
 PRESENTACION_OBJETO = "clean and neatly arranged, in the angle that shows it best (for shoes, the pair side by side)"
+PRESENTACION_RELOJ = ("front view of the watch, dial facing the camera and perfectly straight (12 o'clock at the top), "
+                      "the strap or bracelet closed and laid out symmetrically above and below the case; clean and well "
+                      "lit, without dust, smudges or reflections on the crystal, but keeping its real design and finish")
 
 
 class IAError(Exception):
@@ -127,22 +176,55 @@ def _limpiar_ficha(d: dict) -> dict:
     }
 
 
-async def _preguntar(foto: bytes | None, instruccion: str) -> dict:
+async def _preguntar(foto: bytes | list[bytes] | None, instruccion: str) -> dict:
     """Sin `foto`, la pregunta es solo de texto."""
     from . import claude
     return _json(await claude.preguntar(instruccion, foto))
 
 
-async def girar(foto: bytes) -> int:
-    """Grados en sentido horario para poner la prenda derecha. Va aparte de la ficha: describiendo una foto de lado,
-    la IA confundía la izquierda y la derecha de la prenda."""
-    rot = (await _preguntar(foto, INSTRUCCION_GIRO)).get("rotacion")
+async def girar(foto: bytes, reloj: bool = False) -> int:
+    """Grados en sentido horario para poner la prenda (o la esfera del reloj) derecha. Va aparte de la ficha:
+    describiendo una foto de lado, la IA confundía la izquierda y la derecha de la prenda."""
+    rot = (await _preguntar(foto, INSTRUCCION_GIRO_RELOJ if reloj else INSTRUCCION_GIRO)).get("rotacion")
     return rot if rot in (0, 90, 180, 270) else 0
 
 
 async def describir(foto: bytes) -> dict:
     """Ficha de la prenda (ver INSTRUCCION_FICHA). `foto`: ya derecha."""
     return _limpiar_ficha(await _preguntar(foto, INSTRUCCION_FICHA))
+
+
+def _limpiar_reloj(d: dict) -> dict:
+    """La ficha del reloj: lo de la colección arriba y el análisis entero en `ia` (como estaban los de pelucos)."""
+    texto = lambda k, n=200: str(d.get(k) or "").strip()[:n]
+    lista = lambda k: [str(x).strip()[:300] for x in d.get(k) or [] if str(x).strip()][:10] \
+        if isinstance(d.get(k), list) else []
+    def euros(k):
+        try:
+            v = round(float(d.get(k)))
+        except (TypeError, ValueError):
+            return None
+        return v if v >= 0 else None
+    de = lambda k, opciones, defecto: d.get(k) if d.get(k) in opciones else defecto
+    ficha = {"nombre": texto("nombre", 80) or "Reloj sin nombre", "marca": texto("marca", 60), "modelo": texto("modelo"),
+             "referencia": texto("referencia"), "calibre": texto("calibre", 80), "tipo": de("tipo", TIPOS_RELOJ, "pulsera"),
+             "movimiento": de("movimiento", MOVIMIENTOS, "desconocido"), "anio": texto("anio", 60),
+             "material": texto("material"), "categoria": de("categoria", CATEGORIAS_RELOJ, "otro"),
+             "interes": de("interes", INTERES, ""), "estado": de("estado", ESTADOS_RELOJ, "sin_revisar"),
+             "destino": de("destino", DESTINOS_RELOJ, "decidir")}
+    ia = {"resumen": texto("resumen", 400), "estado_visible": texto("estado_visible", 400),
+          "razon_destino": texto("razon_destino", 300), "razon_valor": texto("razon_valor", 400),
+          "alertas": lista("alertas"), "pistas": lista("pistas"), "fotos_que_faltan": lista("fotos_que_faltan"),
+          "confianza": de("confianza", ["alta", "media", "baja"], "baja"),
+          **{k: euros(k) for k in ("valor_min", "valor_max", "valor_revisado_min", "valor_revisado_max", "coste_min",
+                                   "coste_max")}}
+    return {**ficha, "ia": ia, "tareas": [{"t": t, "hecho": False} for t in lista("tareas")],
+            "textos": lista("textos"), "descripcion_en": texto("descripcion_en", 2000)}
+
+
+async def identificar_reloj(fotos: list[bytes]) -> dict:
+    """Ficha y análisis del reloj (ver INSTRUCCION_RELOJ). `fotos`: ya derechas, la principal primero."""
+    return _limpiar_reloj(await _preguntar(fotos, INSTRUCCION_RELOJ))
 
 
 def instrucciones(ficha: dict, indicacion: str = "", espalda: bool = False) -> str:
@@ -155,7 +237,8 @@ def instrucciones(ficha: dict, indicacion: str = "", espalda: bool = False) -> s
     if ficha.get("proporcion") and ficha.get("categoria") in ("arriba", "capa"):
         descripcion += (f" Proportions: the body (without sleeves) is {ficha['proporcion']} times as wide as it is long"
                         f"{', a cropped boxy fit' if ficha['proporcion'] >= 1 else ''}.")
-    presentacion = PRESENTACION_ESPALDA if espalda else PRESENTACION_OBJETO if objeto else PRESENTACION_ROPA
+    presentacion = (PRESENTACION_RELOJ if ficha.get("categoria") == "reloj" else PRESENTACION_ESPALDA if espalda
+                    else PRESENTACION_OBJETO if objeto else PRESENTACION_ROPA)
     texto = INSTRUCCION_IMAGEN.format(presentacion=presentacion,
                                       descripcion=descripcion,
                                       textos=linea_textos)
@@ -165,7 +248,7 @@ def instrucciones(ficha: dict, indicacion: str = "", espalda: bool = False) -> s
 
 
 def tamano(ficha: dict) -> str:
-    return "1024x1024" if ficha.get("categoria") in ("calzado", "accesorio") else "1024x1536"
+    return "1024x1024" if ficha.get("categoria") in ("calzado", "accesorio", "reloj") else "1024x1536"
 
 
 async def planchar(foto: bytes, ficha: dict, clave: str, indicacion: str = "",

@@ -1,5 +1,5 @@
 """La cola: recoge las fotos de la carpeta de entrada y saca la foto de catálogo de cada prenda (y de su espalda, si
-se ha añadido), de una en una.
+se ha añadido) y de cada reloj (los nuevos, además, se identifican), de uno en uno.
 
 Corre dentro de la propia app (una tarea de asyncio): cada 15 s mira la carpeta y la cola. Una prenda tarda ~30 s
 (Claude ~5 s, OpenAI ~25 s); el servidor solo gira y reduce fotos, el trabajo pesado lo hacen las IA. Sin saldo en
@@ -59,43 +59,50 @@ def reanudar(armario: Armario) -> None:
 
 
 async def procesar_una(armario: Armario, clave_openai: str, transport_openai=None) -> str:
-    """Procesa lo siguiente de la cola: antes las prendas nuevas, después las espaldas. Devuelve «nada», «hecha»,
-    «error», «saturado» o «pausa»."""
+    """Procesa lo siguiente de la cola: antes las prendas nuevas, después las espaldas y luego los relojes. Devuelve
+    «nada», «hecha», «error», «saturado» o «pausa»."""
     p = armario.siguiente()
     if p:
-        return await _con_errores(armario, p["id"], "estado", "error",
+        return await _con_errores(armario, lambda **c: armario.cambiar(p["id"], **c), "estado", "error",
                                   _prenda(armario, p, clave_openai, transport_openai))
     p = armario.siguiente_espalda()
     if p:
-        return await _con_errores(armario, p["id"], "espalda", "espalda_error",
+        return await _con_errores(armario, lambda **c: armario.cambiar(p["id"], **c), "espalda", "espalda_error",
                                   _espalda(armario, p, clave_openai, transport_openai))
+    siguiente = armario.siguiente_reloj()
+    if siguiente:
+        r, campo = siguiente
+        trabajo = _alta_reloj if campo == "alta" else _foto_reloj
+        return await _con_errores(armario, lambda **c: armario.cambiar_reloj(r["id"], **c), campo, "error",
+                                  trabajo(armario, r, clave_openai, transport_openai))
     return "nada"
 
 
-async def _con_errores(armario: Armario, id: str, campo: str, campo_error: str, trabajo) -> str:
-    """Corre `trabajo` y reparte los fallos: sin saldo pausa la cola, saturado vuelve a la cola, el resto «error»."""
+async def _con_errores(armario: Armario, poner, campo: str, campo_error: str, trabajo) -> str:
+    """Corre `trabajo` y reparte los fallos: sin saldo pausa la cola, saturado vuelve a la cola, el resto «error».
+    `poner(**campos)` cambia la prenda o el reloj."""
     try:
         await trabajo
         return "hecha"
     except ia.SinSaldo as e:
-        armario.cambiar(id, **{campo: "en_cola", campo_error: str(e)})
+        poner(**{campo: "en_cola", campo_error: str(e)})
         armario.poner_ajuste("pausa", str(e))
         armario.poner_ajuste("pausa_desde", datetime.now(timezone.utc).isoformat())
         log.warning("Cola en pausa: %s", e)
         return "pausa"
     except ia.Saturado as e:
-        armario.cambiar(id, **{campo: "en_cola", campo_error: str(e)})
-        log.warning("Prenda %s: %s (se reintenta)", id, e)
+        poner(**{campo: "en_cola", campo_error: str(e)})
+        log.warning("Cola: %s (se reintenta)", e)
         return "saturado"
     except (ia.IAError, fotos.FotoError, OSError) as e:
-        armario.cambiar(id, **{campo: "error", campo_error: str(e)})
-        log.warning("Prenda %s con error: %s", id, e)
+        poner(**{campo: "error", campo_error: str(e)})
+        log.warning("Cola, con error: %s", e)
         return "error"
 
 
-async def _derecha(original: bytes) -> tuple[bytes, int]:
+async def _derecha(original: bytes, reloj: bool = False) -> tuple[bytes, int]:
     """La foto lista para la IA, ya derecha, y el giro aplicado (ver ia.girar)."""
-    rotacion = await ia.girar(await asyncio.to_thread(fotos.para_ia, original))
+    rotacion = await ia.girar(await asyncio.to_thread(fotos.para_ia, original), reloj)
     return await asyncio.to_thread(fotos.para_ia, original, rotacion), rotacion
 
 
@@ -128,6 +135,50 @@ async def _espalda(armario: Armario, p: dict, clave_openai: str, to) -> None:
     armario.ruta(id, "espalda").write_bytes(await asyncio.to_thread(fotos.catalogo, png))
     armario.cambiar(id, espalda="lista", espalda_error="")
     log.info("Espalda de %s lista", id)
+
+
+async def _catalogo_reloj(armario: Armario, r: dict, derecha: bytes, clave_openai: str, to) -> str:
+    """Saca la foto de catálogo del reloj (a partir de su foto principal, ya derecha) y devuelve su id."""
+    ficha = {"categoria": "reloj", "nombre": r.get("nombre", ""), "descripcion_en": r.get("descripcion_en", ""),
+             "textos": r.get("textos") or []}
+    png, uso = await ia.planchar(derecha, ficha, clave_openai, r.get("indicacion", ""), transport=to)
+    nueva = armario.foto_reloj(await asyncio.to_thread(fotos.catalogo, png))
+    vieja = r.get("catalogo")
+    if isinstance(vieja, str) and len(vieja) == 32:
+        (armario.fotos_relojes / vieja).unlink(missing_ok=True)
+    return nueva
+
+
+async def _alta_reloj(armario: Armario, r: dict, clave_openai: str, to) -> None:
+    """Un reloj nuevo: se pone derecha cada foto, Claude lo identifica con todas y se saca la foto de catálogo."""
+    derechas = []
+    for i, id_foto in enumerate(r["fotos"]):
+        derecha, rotacion = await _derecha((armario.fotos_relojes / id_foto).read_bytes(), reloj=True)
+        derechas.append(derecha)
+        if i == 0:
+            primera = rotacion
+    ficha = await ia.identificar_reloj(derechas)
+    r = {**r, **ficha, "rotacion": primera}
+    catalogo = await _catalogo_reloj(armario, r, derechas[0], clave_openai, to)
+    ficha["ia"]["fecha"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    armario.cambiar_reloj(r["id"], **ficha, rotacion=primera, catalogo=catalogo, alta="pendiente", indicacion="", error="")
+    log.info("Reloj %s identificado: %s", r["id"], ficha["nombre"])
+
+
+async def _foto_reloj(armario: Armario, r: dict, clave_openai: str, to) -> None:
+    """La foto de catálogo de un reloj que ya tiene ficha (los que venían de pelucos o al repetirla). Si no tiene la
+    descripción para la imagen, Claude la saca de la foto (sin tocar el resto de la ficha)."""
+    original = (armario.fotos_relojes / (r.get("original") or r["fotos"][0])).read_bytes()
+    if r.get("descripcion_en"):
+        derecha = await asyncio.to_thread(fotos.para_ia, original, r.get("rotacion", 0))
+        extra = {}
+    else:
+        derecha, rotacion = await _derecha(original, reloj=True)
+        ficha = await ia.identificar_reloj([derecha])
+        extra = {"descripcion_en": ficha["descripcion_en"], "textos": ficha["textos"], "rotacion": rotacion}
+    catalogo = await _catalogo_reloj(armario, {**r, **extra}, derecha, clave_openai, to)
+    armario.cambiar_reloj(r["id"], **extra, catalogo=catalogo, foto="", indicacion="", error="")
+    log.info("Foto de catálogo del reloj %s lista", r["id"])
 
 
 async def bucle(armario: Armario, clave_openai: str) -> None:
