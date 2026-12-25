@@ -189,6 +189,11 @@ class Armario:
             filas = c.execute("SELECT * FROM looks ORDER BY creado DESC, rowid DESC LIMIT ?", (limite,)).fetchall()
         return [{**dict(f), "resultado": json.loads(f["resultado"])} for f in filas]
 
+    def cambiar_look(self, id: str, resultado: dict) -> None:
+        with closing(self._bd()) as c:
+            c.execute("UPDATE looks SET resultado = ? WHERE id = ?", (json.dumps(resultado, ensure_ascii=False), id))
+            c.commit()
+
     def borrar_look(self, id: str) -> bool:
         with closing(self._bd()) as c:
             n = c.execute("DELETE FROM looks WHERE id = ?", (id,)).rowcount

@@ -174,6 +174,51 @@ def instruccion_opinion(prendas: list[dict], relojes_: list[dict], titulo: str, 
         formato_reloj=formato)
 
 
+INSTRUCCION_RELOJES = """\
+Eres un estilista personal. Estos looks guardados llevan un reloj que ya no se puede poner. Para cada uno, elige el \
+reloj que mejor le vaya de los disponibles y reescribe su explicación con el reloj nuevo (lo demás, igual).
+{perfil}
+Relojes disponibles:
+{relojes}
+
+Looks:
+{looks}
+
+Devuelve SOLO este JSON, con un elemento por look (por su número):
+{{"looks": [{{"n": 1, "reloj": "r2", "porque": "la explicación del look con el reloj nuevo, una o dos frases"}}]}}\
+"""
+
+
+async def cambiar_relojes(prendas: list[dict], relojes_: list[dict], pendientes: list[dict],
+                          perfil: str = "") -> list[dict | None]:
+    """A cada look de `pendientes` (con su reloj ya no disponible), el reloj disponible que mejor le va y su
+    explicación reescrita: {"reloj", "porque"} por look, o None si Claude no da uno válido. Una sola pregunta."""
+    if not pendientes or not relojes_:
+        return [None] * len(pendientes)
+    por_id = {p["id"]: p for p in prendas}
+    texto = INSTRUCCION_RELOJES.format(
+        perfil=PERFIL.format(perfil) if perfil else "",
+        relojes="\n".join(_linea_reloj(f"r{i}", r) for i, r in enumerate(relojes_, 1)),
+        looks="\n\n".join(f"{n}. «{l.get('titulo', '')}» (antes con {(l.get('reloj') or {}).get('nombre', '')})\n"
+                           + "\n".join(_linea_prenda("", por_id[i]) for i in l.get("prendas", []) if i in por_id)
+                           + f"\nExplicación de antes: {l.get('porque', '')}" for n, l in enumerate(pendientes, 1)))
+    respuesta = await ia._preguntar(None, texto)
+    reloj_ref = {f"r{i}": r for i, r in enumerate(relojes_, 1)}
+    salida = [None] * len(pendientes)
+    for x in respuesta.get("looks") or []:
+        if not isinstance(x, dict):
+            continue
+        try:
+            n = int(x.get("n")) - 1
+        except (TypeError, ValueError):
+            continue
+        r = reloj_ref.get(str(x.get("reloj") or "").strip().lower())
+        if 0 <= n < len(pendientes) and r:
+            salida[n] = {"reloj": _foto_reloj(r), "porque": str(x.get("porque") or "").strip()[:600]
+                         or pendientes[n].get("porque", "")}
+    return salida
+
+
 def _foto_reloj(r: dict) -> dict:
     return {"id": r["id"], "nombre": r["nombre"], "foto": r["foto"]}
 
