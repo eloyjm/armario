@@ -57,9 +57,6 @@ h1, h2, h3 { margin: 0; }
 .reloj-chip img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
 #pie-crear .boton:not(.principal) { flex: none; padding: 0 26px; }
 .retocar { justify-self: start; border: 0; background: none; color: var(--tenue); font-size: 13px; text-decoration: underline; padding: 4px 2px; cursor: pointer; }
-.aviso.compras { background: var(--suave); }
-.aviso.compras .numero { background: var(--verde); }
-.aviso.compras small { color: var(--tenue); }
 .falta { display: grid; gap: 10px; border-top: 1px solid var(--linea); padding-top: 16px; }
 .falta h3 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
 .productos { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 4px; }
@@ -233,14 +230,9 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
       <input id="buscar" type="search" placeholder="Buscar en tu armario" aria-label="Buscar en tu armario">
     </label>
     <div class="chips" id="filtros"></div>
-    <button class="aviso ocre" id="aviso-revisar" data-ir="revisar" hidden>
+    <button class="aviso ocre" id="aviso-revisar" data-ir="subir" hidden>
       <span class="numero" id="aviso-n"></span>
       <span class="cuerpo"><strong>Prendas por revisar</strong><small>Fotos de catálogo listas para aprobar</small></span>
-      <span aria-hidden="true" style="font-size: 18px">→</span>
-    </button>
-    <button class="aviso compras" id="abrir-compras">
-      <span class="numero" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 8h14l-1 12H6z"></path><path d="M9 8a3 3 0 0 1 6 0"></path></svg></span>
-      <span class="cuerpo"><strong>¿Qué te falta?</strong><small id="compras-sub">Claude mira tu armario y busca en Zara, Pull&amp;Bear y Bershka</small></span>
       <span aria-hidden="true" style="font-size: 18px">→</span>
     </button>
     <div class="rejilla" id="rejilla"></div>
@@ -267,17 +259,7 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
     <div id="looks" style="display: grid; gap: 26px"></div>
   </section>
 
-  <section id="vista-revisar" hidden style="display: grid; gap: 16px">
-    <h2 class="seccion">Por revisar</h2>
-    <div id="pendientes" style="display: grid; gap: 16px"></div>
-    <div id="bloque-cola" hidden style="display: grid; gap: 10px; margin-top: 8px">
-      <h2 class="seccion">En proceso</h2>
-      <p class="nota">Cada prenda tarda alrededor de un minuto. La página se actualiza sola.</p>
-      <div id="cola" style="display: grid; gap: 8px"></div>
-    </div>
-  </section>
-
-  <section id="vista-subir" hidden>
+  <section id="vista-subir" hidden style="display: grid; gap: 26px">
     <form class="subir" id="form-subir">
       <h2 class="seccion">Añadir prendas</h2>
       <label class="zona">
@@ -288,10 +270,21 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
       </label>
       <input type="text" id="nota" placeholder="Nota opcional (p. ej. «la uso para trabajar»)" maxlength="500">
       <div class="acciones"><button class="boton principal" type="submit" id="boton-subir">Subir</button><span class="nota" id="progreso"></span></div>
-      <p class="nota">Se genera la foto de catálogo y la ficha, y la prenda queda en «Por revisar». Para subir muchas a la vez,
+      <p class="nota">Se genera la foto de catálogo y la ficha, y la prenda aparece aquí debajo, en «Por revisar». Para subir muchas a la vez,
         déjalas en <code id="carpeta"></code> desde FileBrowser: se recogen solas en menos de un minuto.</p>
     </form>
+    <div id="bloque-revisar" hidden style="display: grid; gap: 16px">
+      <h2 class="seccion">Por revisar</h2>
+      <div id="pendientes" style="display: grid; gap: 16px"></div>
+    </div>
+    <div id="bloque-cola" hidden style="display: grid; gap: 10px">
+      <h2 class="seccion">En proceso</h2>
+      <p class="nota">Cada prenda tarda alrededor de un minuto. La página se actualiza sola.</p>
+      <div id="cola" style="display: grid; gap: 8px"></div>
+    </div>
   </section>
+
+  <section id="vista-compras" hidden><div id="compras-contenido" style="display: grid; gap: 16px"></div></section>
 </main>
 
 <nav class="barra" role="tablist" aria-label="Secciones">
@@ -299,14 +292,13 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 4a2 2 0 0 1 2 2c0 1-1 1.5-2 2.2L3 15h18l-9-6.8"></path><path d="M3 15v1h18v-1"></path></svg>Armario</button>
   <button role="tab" data-vista="looks" aria-selected="false">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z"></path></svg>Looks</button>
-  <button role="tab" data-vista="revisar" aria-selected="false">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12l4 4 10-10"></path></svg>Revisar<span class="punto" id="n-revisar" hidden></span></button>
+  <button role="tab" data-vista="compras" aria-selected="false">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 8h14l-1 12H6z"></path><path d="M9 8a3 3 0 0 1 6 0"></path></svg>Compras</button>
   <button role="tab" data-vista="subir" aria-selected="false">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Subir</button>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Añadir<span class="punto" id="n-revisar" hidden></span></button>
 </nav>
 
 <dialog id="figura" aria-label="Look en vertical"><div class="hoja" id="figura-contenido"></div></dialog>
-<dialog id="compras" aria-label="Qué te falta"><div class="hoja" id="compras-contenido"></div></dialog>
 <dialog id="crear" aria-label="Crear tu conjunto"><div class="hoja" id="crear-contenido"></div></dialog>
 <dialog id="perfil" aria-label="Tu perfil"><div class="hoja" id="perfil-contenido"></div></dialog>
 <dialog id="hoja" aria-label="Ficha de la prenda"><div class="hoja" id="hoja-contenido"></div></dialog>
@@ -419,8 +411,8 @@ const bloqueCorregir = (nota) => `
 
 function pintarRevisar() {
   const pend = prendas.filter(p => p.estado === "pendiente");
-  const hayCola = estado.en_cola || estado.procesando || estado.error;
-  $("#pendientes").innerHTML = pend.length ? pend.map(p => `
+  $("#bloque-revisar").hidden = !pend.length;
+  $("#pendientes").innerHTML = pend.map(p => `
     <article class="revision" data-id="${p.id}">
       <div class="par">
         <figure><span class="foto"><img src="${foto(p, "catalogo")}" alt="Foto de catálogo"></span><figcaption>Foto de catálogo</figcaption></figure>
@@ -437,7 +429,7 @@ function pintarRevisar() {
         ${bloqueCorregir("Cada foto nueva cuesta unos céntimos.")}
         <p class="error" data-error></p>
       </div>
-    </article>`).join("") : (hayCola ? "" : `<div class="vacio">No hay prendas pendientes de revisión.</div>`);
+    </article>`).join("");
 
   const cola = prendas.filter(p => ["en_cola", "procesando", "error"].includes(p.estado));
   $("#bloque-cola").hidden = !cola.length;
@@ -576,18 +568,20 @@ document.addEventListener("change", e => {
   if (e.target.matches("[data-subir-espalda]") && e.target.files[0]) espalda($("#hoja-contenido").dataset.id, "subir", e.target.files[0]);
 });
 
-function irA(vista) {
+function irA(vista, desdeAviso = false) {
   document.querySelectorAll("nav.barra button").forEach(b => b.setAttribute("aria-selected", b.dataset.vista === vista));
-  ["armario", "looks", "revisar", "subir"].forEach(v => $(`#vista-${v}`).hidden = v !== vista);
+  ["armario", "looks", "compras", "subir"].forEach(v => $(`#vista-${v}`).hidden = v !== vista);
   if (vista === "looks") cargarLooks();
-  window.scrollTo(0, 0);
+  if (vista === "compras") pintarCompras();
+  if (vista === "subir" && desdeAviso) $("#bloque-revisar").scrollIntoView();
+  else window.scrollTo(0, 0);
 }
 
 document.addEventListener("click", e => {
   const t = e.target.closest("button");
   if (!t || t.id === "alternar") return;
   if (t.dataset.vista) irA(t.dataset.vista);
-  else if (t.dataset.ir) irA(t.dataset.ir);
+  else if (t.dataset.ir) irA(t.dataset.ir, true);
   else if (t.dataset.filtro !== undefined) { filtro = t.dataset.filtro; pintarArmario(); }
   else if (t.dataset.abrir) abrir(t.dataset.abrir);
   else if (t.dataset.cerrar !== undefined) $("#hoja").close();
@@ -705,12 +699,6 @@ let comprasDatos = null, analizando = false;
 const TIENDAS = { zara: "Zara", pullandbear: "Pull&Bear", bershka: "Bershka" };
 const euros = n => n == null ? "" : n.toLocaleString("es-ES", { style: "currency", currency: "EUR" });
 
-function subCompras() {
-  if (!comprasDatos) return;
-  const d = new Date(comprasDatos.fecha).toLocaleDateString("es-ES", { day: "numeric", month: "long" });
-  $("#compras-sub").textContent = `${comprasDatos.faltan.length} ideas de compra · ${d}`;
-}
-
 function pintarCompras(error = "") {
   const c = comprasDatos;
   const nombre = id => prendas.find(p => p.id === id)?.ficha.nombre;
@@ -728,10 +716,7 @@ function pintarCompras(error = "") {
         : `<p class="nota">No he encontrado nada que valga ahora en las tres tiendas.</p>`}
     </section>`;
   $("#compras-contenido").innerHTML = `
-    <div class="arriba-hoja" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-      <button class="boton redondo" data-cerrar-compras aria-label="Volver al armario">←</button>
-      <h2 style="font-size:19px;flex:1">¿Qué te falta?</h2>
-    </div>
+    <h2 class="seccion">¿Qué te falta?</h2>
     ${analizando ? `<div class="cargando"><i></i>Claude está mirando tu armario y buscando en Zara, Pull&amp;Bear y Bershka… (alrededor de un minuto)</div>` : ""}
     ${!c && !analizando ? `<p class="nota" style="font-size:14px">Claude mira tus prendas y tu perfil, te dice qué te falta y de qué tienes de más, y busca en Zara, Pull&amp;Bear y Bershka lo que mejor combina con lo que ya tienes.</p>` : ""}
     ${c ? `<p class="porque" style="font-size:15px">${esc(c.resumen)}</p>
@@ -739,7 +724,7 @@ function pintarCompras(error = "") {
       ${c.sobran.length ? `<section class="falta"><h3>De esto tienes de más</h3>${c.sobran.map(s => `<div class="sobra"><strong>${esc(s.que)}</strong><span>${esc(s.por_que)}</span></div>`).join("")}</section>` : ""}
       <p class="nota">Análisis del ${new Date(c.fecha).toLocaleString("es-ES", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. Precios y existencias de ese momento.</p>` : ""}
     <p class="error">${esc(error)}</p>
-    <div class="pie"><button class="boton principal" id="analizar-compras" ${analizando ? "disabled" : ""}>${c ? "Volver a analizar" : "Analizar mi armario"}</button></div>`;
+    <button class="boton ${c ? "" : "principal"}" id="analizar-compras" ${analizando ? "disabled" : ""}>${c ? "Volver a analizar" : "Analizar mi armario"}</button>`;
 }
 
 async function analizarCompras() {
@@ -747,20 +732,14 @@ async function analizarCompras() {
   analizando = true;
   pintarCompras();
   let error = "";
-  try { comprasDatos = (await api("/api/compras", json("POST"))).compras; subCompras(); }
+  try { comprasDatos = (await api("/api/compras", json("POST"))).compras; }
   catch (e) { error = e.message; }
   analizando = false;
-  if ($("#compras").open) pintarCompras(error);
+  pintarCompras(error);
 }
 
-$("#abrir-compras").onclick = () => { pintarCompras(); $("#compras").showModal(); $("#compras").scrollTop = 0; };
-document.addEventListener("click", e => {
-  const t = e.target.closest("button");
-  if (!t) return;
-  if (t.dataset.cerrarCompras !== undefined) $("#compras").close();
-  else if (t.id === "analizar-compras") analizarCompras();
-});
-api("/api/compras").then(r => { comprasDatos = r.compras; subCompras(); }).catch(() => {});
+document.addEventListener("click", e => { if (e.target.closest("#analizar-compras")) analizarCompras(); });
+api("/api/compras").then(r => { comprasDatos = r.compras; if (!$("#vista-compras").hidden) pintarCompras(); }).catch(() => {});
 
 // --- Crear tu conjunto: eliges las prendas (y el reloj) a mano; Claude opina si se lo pides ---------------------
 let seleccion = new Set(), relojElegido = "", relojesLista = null, guardandoPropio = false;
