@@ -30,6 +30,9 @@ la espalda tiene algo (estampado, número, logo); por defecto basta con la parte
 foto de atrás (sus textos, no los del delantero) y OpenAI la redibuja en vista trasera. No pasa por revisión: aparece
 en la ficha («Delante | Espalda») y se puede repetir, cambiar o quitar. En la cola van antes las prendas nuevas.
 
+Gemini es la clave gratuita de Jarvis, con un cupo diario por modelo: si el principal (`gemini-3.5-flash`) está
+saturado o sin cupo, se prueba con `gemini-3.5-flash-lite` y después con `gemini-3.1-flash-lite`.
+
 Una prenda tarda ~30 s; la cola va de una en una. Si OpenAI se queda sin saldo, la cola se pausa 30 min (o hasta
 pulsar «Reanudar la cola») en lugar de fallar prenda a prenda; si Gemini u OpenAI están saturados, se reintenta.
 

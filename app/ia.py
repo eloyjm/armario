@@ -11,7 +11,8 @@ import json
 import httpx
 
 MODELO_FICHA = "gemini-3.5-flash"
-MODELO_FICHA_RESERVA = "gemini-3.5-flash-lite"   # si el principal está saturado o sin cuota
+# Si el principal está saturado o sin cuota (la clave gratuita tiene un cupo diario por modelo), los de reserva
+MODELOS_RESERVA = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
 MODELO_IMAGEN = "gpt-image-2"
 URL_GEMINI = "https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
 URL_OPENAI = "https://api.openai.com/v1/images/edits"
@@ -151,13 +152,17 @@ async def _gemini(foto: bytes | None, instruccion: str, clave: str, modelo: str,
 
 
 async def _preguntar(foto: bytes | None, instruccion: str, clave: str, transport, temperatura: float = 0) -> dict:
-    """Con el modelo principal saturado, prueba con el de reserva. Sin `foto`, la pregunta es solo de texto."""
+    """Con el modelo principal saturado, prueba con los de reserva, en orden. Sin `foto`, la pregunta es solo de
+    texto."""
     if not clave:
         raise IAError("Falta la clave de Gemini (ARMARIO_GEMINI_CLAVE).")
-    try:
-        return await _gemini(foto, instruccion, clave, MODELO_FICHA, transport, temperatura)
-    except Saturado:
-        return await _gemini(foto, instruccion, clave, MODELO_FICHA_RESERVA, transport, temperatura)
+    modelos = [MODELO_FICHA, *MODELOS_RESERVA]
+    for modelo in modelos:
+        try:
+            return await _gemini(foto, instruccion, clave, modelo, transport, temperatura)
+        except Saturado:
+            if modelo == modelos[-1]:
+                raise
 
 
 async def girar(foto: bytes, clave: str, transport: httpx.AsyncBaseTransport | None = None) -> int:
