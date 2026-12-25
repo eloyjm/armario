@@ -59,6 +59,7 @@ no contesta, los looks salen sin reloj.
 | `app/datos.py` | SQLite (`datos/armario.db`) y las fotos (`datos/fotos/<id>-original.jpg`, `<id>-catalogo.jpg` y, si hay espalda, `<id>-espalda-original.jpg` y `<id>-espalda.jpg`) |
 | `app/looks.py` | Looks a partir de una petición, con los relojes de pelucos |
 | `static/index.html` | La web: Armario, Looks, Revisar y Subir |
+| `static/logo.svg`, `icono-*.png`, `manifest.webmanifest` | Logo (percha con el punto ocre), iconos para el móvil; servidos en `/estaticos/` |
 | `scripts/instalar.sh` | Instala o actualiza todo como eloy: clon en `~/armario`, claves, servicio, despliegue y `tailscale serve` |
 | `scripts/desplegar.sh` | Lo lanza `armario-github.timer` cada 5 min: tests → copia de la BD → avance → reinicio → `/salud` → vuelta atrás |
 

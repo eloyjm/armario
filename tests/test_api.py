@@ -122,3 +122,11 @@ def test_foto_recortada(cliente):
     r = cliente.get(f"/fotos/{id}/recorte")
     assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
     assert Image.open(io.BytesIO(r.content)).size[1] < 140
+
+
+def test_logo_iconos_y_manifest(cliente):
+    for ruta, tipo in [("logo.svg", "image/svg+xml"), ("icono-180.png", "image/png"), ("icono-512.png", "image/png"),
+                       ("manifest.webmanifest", "application/manifest+json")]:
+        r = cliente.get(f"/estaticos/{ruta}")
+        assert r.status_code == 200 and r.headers["content-type"].startswith(tipo), ruta
+    assert 'rel="apple-touch-icon"' in cliente.get("/").text

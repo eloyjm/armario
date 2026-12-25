@@ -13,6 +13,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
 
 import httpx
 
@@ -44,6 +45,7 @@ async def vida(app: FastAPI):
 
 
 app = FastAPI(title="Armario", docs_url=None, redoc_url=None, openapi_url=None, lifespan=vida)
+app.mount("/estaticos", StaticFiles(directory=ESTATICOS), name="estaticos")   # logo, iconos y manifest
 
 
 def _armario(request: Request) -> Armario:
