@@ -4,160 +4,203 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff">
 <title>Armario</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Instrument+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700;9..40,800&display=swap">
 <style>
-/* Catálogo de ropa: cabecera con el recuento, tres pestañas (Armario, Por revisar, Subir) y una ficha en una hoja
-   que se abre encima. Misma familia visual que pelucos. */
+/* Estilo «Casual» (propuesta B del lienzo de diseño): blanco, letra redonda, píldoras, tarjetas con esquinas suaves,
+   ocre para lo que pide atención y verde oscuro para la acción principal. */
 :root {
-  --bg: #f0f0ec; --surface: #fafaf7; --raised: #ffffff; --line: #d9d8d0; --line-soft: #e6e5de;
-  --fg: #1d201c; --muted: #676a61; --faint: #8b8e84;
-  --accent: #2c5f57; --accent-soft: #dde9e5; --warn: #9a5c17; --warn-soft: #f4e4cc; --bad: #9e392d; --bad-soft: #f3dad5;
-  --f-display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
-  --f-body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --shadow: 0 1px 2px rgb(25 30 20 / .05), 0 10px 30px rgb(25 30 20 / .07);
+  --fondo: #ffffff; --suave: #f4f2ed; --linea: #e6e3dc; --texto: #1f2a24; --tenue: #6d6a62;
+  --verde: #2f4a3b; --tinta: #1f2a24; --ocre: #c8892f; --ocre-suave: #f6ecdc; --ocre-texto: #6b5a3f;
+  --rojo: #a3392c; --rojo-suave: #f6e1dd;
+  --f: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) { :root {
-  --bg: #141614; --surface: #1b1e1b; --raised: #222622; --line: #343832; --line-soft: #2a2e29;
-  --fg: #ebebe5; --muted: #a2a699; --faint: #7d8177;
-  --accent: #79b8ac; --accent-soft: #213430; --warn: #e1a865; --warn-soft: #382a19; --bad: #e98f83; --bad-soft: #3b231f;
-  --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 10px 30px rgb(0 0 0 / .3); color-scheme: dark } }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.5; }
-.wrap { max-width: 1100px; margin: 0 auto; display: grid; gap: 24px;
-  padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 80px max(16px, env(safe-area-inset-left)); }
-h1, h2, h3 { margin: 0; font-weight: 400; text-wrap: balance; }
-h1 { font-family: var(--f-display); font-size: clamp(40px, 8vw, 64px); line-height: .95; }
-h2 { font-family: var(--f-display); font-size: 28px; line-height: 1.1; }
-h3 { font-size: 15px; font-weight: 600; }
-.eyebrow { font-size: 11.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); font-weight: 600; }
-.note { font-size: 13px; color: var(--muted); margin: 0; }
-.err { color: var(--bad); }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--fondo); color: var(--texto); font-family: var(--f); font-size: 15px; line-height: 1.45; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .5; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 img { display: block; max-width: 100%; }
 [hidden] { display: none !important; }
+h1, h2, h3 { margin: 0; }
 
-.btn { border: 1px solid var(--line); background: var(--surface); padding: 8px 16px; border-radius: 999px; font-weight: 500; font-size: 14px; }
-.btn:hover:not(:disabled) { border-color: var(--fg); }
-.btn.primary { background: var(--fg); border-color: var(--fg); color: var(--bg); }
-.btn.danger { color: var(--bad); }
-.btn.small { padding: 5px 12px; font-size: 13px; }
+.pagina { max-width: 1100px; margin: 0 auto; display: grid; gap: 14px;
+  padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 120px max(16px, env(safe-area-inset-left)); }
+.marca { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.marca h1 { font-size: 30px; font-weight: 800; letter-spacing: -.04em; }
+.marca h1 span { color: var(--ocre); }
+.marca p { margin: 0; font-size: 13px; color: var(--tenue); text-align: right; }
+.buscar { display: flex; align-items: center; gap: 10px; background: var(--suave); border-radius: 999px; padding: 0 16px; min-height: 46px; }
+.buscar input { border: 0; background: none; outline: none; flex: 1; min-width: 0; font-size: 15px; padding: 12px 0; }
+.chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; border: 1px solid var(--linea); background: var(--fondo); border-radius: 999px; padding: 8px 14px; font-size: 13.5px; white-space: nowrap; }
+.chip[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: #fff; font-weight: 500; }
+
+.aviso { display: flex; align-items: center; gap: 12px; border-radius: 16px; padding: 12px 14px; border: 0; width: 100%; text-align: left; }
+.aviso.ocre { background: var(--ocre-suave); color: var(--texto); }
+.aviso.rojo { background: var(--rojo-suave); color: var(--rojo); }
+.aviso .numero { width: 36px; height: 36px; flex: none; border-radius: 999px; background: var(--ocre); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.aviso .cuerpo { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.aviso strong { font-size: 14px; }
+.aviso small { font-size: 12.5px; color: var(--ocre-texto); }
+
+.rejilla { display: grid; gap: 14px 10px; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); }
+.tarjeta { border: 0; background: none; padding: 0; text-align: left; display: flex; flex-direction: column; gap: 8px; }
+.foto { position: relative; aspect-ratio: 4 / 5; background: var(--suave); border-radius: 14px; overflow: hidden; width: 100%; }
+.foto img { width: 100%; height: 100%; object-fit: cover; mix-blend-mode: multiply; }
+.etiqueta { position: absolute; top: 8px; left: 8px; background: #fff; border-radius: 999px; padding: 3px 9px; font-size: 11.5px; font-weight: 500; }
+.tarjeta .nombre { font-size: 14px; font-weight: 500; line-height: 1.3; padding: 0 2px; }
+.tarjeta .detalle { font-size: 12.5px; color: var(--tenue); padding: 0 2px; margin-top: -6px; }
+.vacio { grid-column: 1 / -1; padding: 36px 20px; text-align: center; color: var(--tenue); background: var(--suave); border-radius: 18px; }
+
+.boton { border: 1px solid var(--tinta); background: var(--fondo); border-radius: 999px; min-height: 46px; padding: 0 20px; font-weight: 700; font-size: 14.5px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.boton.principal { background: var(--verde); border-color: var(--verde); color: #fff; }
+.boton.peligro { border-color: transparent; color: var(--rojo); }
+.boton.pequeno { min-height: 38px; padding: 0 14px; font-size: 13.5px; }
+.boton.redondo { width: 46px; padding: 0; flex: none; }
 .acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nota { font-size: 13px; color: var(--tenue); margin: 0; }
+.error { color: var(--rojo); font-size: 13px; margin: 0; }
+h2.seccion { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
 
-header { display: grid; gap: 8px; }
-.resumen { color: var(--muted); }
-.aviso { background: var(--warn-soft); color: var(--warn); border-radius: 12px; padding: 12px 14px; display: flex; gap: 12px;
-  align-items: center; justify-content: space-between; flex-wrap: wrap; }
-nav { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; }
-nav button { border: 0; background: none; padding: 10px 14px; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent; white-space: nowrap; }
-nav button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--fg); }
-.contador { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--accent); color: var(--bg); font-size: 12px; }
-
-.chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.chip { border: 1px solid var(--line); background: var(--surface); padding: 5px 12px; border-radius: 999px; font-size: 13px; }
-.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-.rejilla { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-.prenda { border: 1px solid var(--line-soft); background: var(--raised); border-radius: 14px; overflow: hidden; text-align: left; padding: 0; box-shadow: var(--shadow); }
-.prenda img { width: 100%; aspect-ratio: 2 / 3; object-fit: contain; background: #fff; }
-.prenda span { display: block; padding: 8px 10px 10px; font-size: 13px; line-height: 1.3; }
-.vacio { padding: 32px 16px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 14px; }
-
-.revision { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); background: var(--surface); border: 1px solid var(--line-soft);
-  border-radius: 16px; padding: 14px; box-shadow: var(--shadow); }
-@media (min-width: 760px) { .revision { grid-template-columns: 320px minmax(0, 1fr); } }
-.fotos { display: grid; grid-template-columns: 1fr 88px; gap: 8px; align-items: start; }
-.fotos img { border-radius: 10px; background: #fff; width: 100%; }
-.fotos .catalogo { aspect-ratio: 2 / 3; object-fit: contain; }
-.fotos figure { margin: 0; display: grid; gap: 4px; }
-.fotos figcaption { font-size: 11.5px; color: var(--muted); }
-.cola { display: grid; gap: 8px; }
-.fila { display: flex; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--line-soft); border-radius: 12px; padding: 8px; }
-.fila img { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; }
-.fila .texto { flex: 1; min-width: 0; }
+.revision { display: grid; gap: 16px; border: 1px solid var(--linea); border-radius: 22px; padding: 14px; }
+@media (min-width: 760px) { .revision { grid-template-columns: 300px minmax(0, 1fr); } }
+.par { display: grid; grid-template-columns: 1fr 84px; gap: 8px; align-items: start; }
+.par .original { aspect-ratio: 3 / 4; border-radius: 12px; object-fit: cover; width: 100%; }
+.par figure { margin: 0; display: grid; gap: 4px; }
+.par figcaption { font-size: 11.5px; color: var(--tenue); text-align: center; }
 
 form.ficha { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
-form.ficha label { display: grid; gap: 3px; font-size: 12.5px; color: var(--muted); }
+form.ficha label { display: grid; gap: 4px; font-size: 12.5px; color: var(--tenue); }
 form.ficha .ancho { grid-column: 1 / -1; }
-form.ficha input, form.ficha select, form.ficha textarea { border: 1px solid var(--line); background: var(--raised); border-radius: 8px; padding: 7px 9px; font-size: 14px; color: var(--fg); width: 100%; }
-form.ficha textarea { resize: vertical; min-height: 60px; }
-
-.subir { display: grid; gap: 14px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: 16px; padding: 18px; }
-.subir input[type=file] { padding: 18px; border: 1px dashed var(--line); border-radius: 12px; background: var(--raised); width: 100%; }
-.subir input[type=text] { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--raised); width: 100%; }
-code { font-size: 13px; background: var(--line-soft); padding: 1px 5px; border-radius: 4px; word-break: break-all; }
-
-dialog { border: 0; padding: 0; border-radius: 18px; width: min(720px, 100vw - 24px); max-height: calc(100dvh - 24px); background: var(--surface); color: var(--fg); box-shadow: var(--shadow); }
-dialog::backdrop { background: rgb(0 0 0 / .45); }
-.hoja { display: grid; gap: 16px; padding: 18px; }
-.hoja .cabecera { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
-.hoja .grande { background: #fff; border-radius: 12px; max-height: 60dvh; margin: 0 auto; object-fit: contain; }
+form.ficha input, form.ficha select, form.ficha textarea, .corregir textarea, .subir input[type=text] {
+  border: 1px solid var(--linea); background: var(--fondo); border-radius: 12px; padding: 10px 12px; font-size: 15px; color: var(--texto); width: 100%; }
+form.ficha textarea, .corregir textarea { resize: vertical; min-height: 64px; }
 .corregir { display: grid; gap: 8px; }
-.corregir textarea { border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--raised); min-height: 60px; color: var(--fg); }
+
+.fila { display: flex; gap: 12px; align-items: center; border: 1px solid var(--linea); border-radius: 16px; padding: 8px; }
+.fila img { width: 54px; height: 54px; object-fit: cover; border-radius: 10px; flex: none; }
+.fila .texto { flex: 1; min-width: 0; }
+.fila h3 { font-size: 14px; font-weight: 500; }
+
+.subir { display: grid; gap: 14px; border: 1px solid var(--linea); border-radius: 22px; padding: 18px; }
+.zona { display: grid; place-items: center; gap: 6px; text-align: center; background: var(--suave); border-radius: 18px; padding: 28px 16px; cursor: pointer; }
+.zona input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.zona strong { font-size: 15px; }
+code { font-size: 12.5px; background: var(--suave); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
+
+nav.barra { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(14px, env(safe-area-inset-bottom)); width: min(420px, calc(100% - 24px));
+  background: var(--tinta); border-radius: 22px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 6px; z-index: 5; box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
+nav.barra button { border: 0; background: none; color: #b8c2bb; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; font-size: 11.5px; border-radius: 16px; position: relative; }
+nav.barra button[aria-selected="true"] { color: #fff; font-weight: 700; }
+nav.barra .punto { position: absolute; top: 4px; left: calc(50% + 8px); min-width: 18px; height: 18px; border-radius: 999px; background: var(--ocre); color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0 5px; }
+
+dialog { border: 0; padding: 0; margin: 0 auto; width: 100%; max-width: 560px; height: 100dvh; max-height: 100dvh; background: var(--fondo); color: var(--texto); }
+@media (min-width: 620px) { dialog { margin: auto; height: auto; max-height: calc(100dvh - 40px); border-radius: 24px; } }
+dialog::backdrop { background: rgb(0 0 0 / .4); }
+.hoja { display: grid; gap: 16px; padding: max(14px, env(safe-area-inset-top)) 16px 110px; }
+.hoja .arriba { display: flex; justify-content: space-between; align-items: center; }
+.hoja .foto { border-radius: 22px; }
+.hoja .alternar { position: absolute; top: 12px; right: 12px; border: 0; background: #fff; border-radius: 999px; padding: 7px 12px; font-size: 12.5px; }
+.hoja h2 { font-size: 24px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
+.pastillas { display: flex; flex-wrap: wrap; gap: 8px; }
+.pastilla { background: var(--suave); border-radius: 999px; padding: 7px 12px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+.medidas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.medida { border: 1px solid var(--linea); border-radius: 14px; padding: 12px; display: grid; gap: 6px; }
+.medida span { font-size: 12.5px; color: var(--tenue); }
+.barras { display: flex; gap: 4px; }
+.barras i { flex: 1; height: 6px; border-radius: 3px; background: var(--linea); }
+.barras.verde i.on { background: var(--verde); }
+.barras.ocre i.on { background: var(--ocre); }
+.pie { position: sticky; bottom: 0; display: flex; gap: 10px; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--fondo) 30%); margin-bottom: -110px; }
+.pie .boton.principal { flex: 1; }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="eyebrow">Armario digital</div>
-    <h1>Armario</h1>
-    <p class="resumen" id="resumen">Cargando…</p>
+<main class="pagina">
+  <header class="marca">
+    <h1>armario<span>.</span></h1>
+    <p id="resumen">Cargando…</p>
   </header>
-  <div class="aviso" id="pausa" hidden>
-    <span id="pausa-texto"></span>
-    <button class="btn small" id="reanudar">Reanudar la cola</button>
-  </div>
-  <nav role="tablist">
-    <button role="tab" data-vista="armario" aria-selected="true">Armario</button>
-    <button role="tab" data-vista="revisar" aria-selected="false">Por revisar<span class="contador" id="n-revisar" hidden></span></button>
-    <button role="tab" data-vista="subir" aria-selected="false">Subir</button>
-  </nav>
 
-  <section id="vista-armario">
+  <button class="aviso rojo" id="pausa" hidden>
+    <span class="cuerpo"><strong>Cola en pausa</strong><small id="pausa-texto" style="color: inherit"></small></span>
+    <span class="boton pequeno" id="reanudar" style="border-color: currentColor">Reanudar</span>
+  </button>
+
+  <section id="vista-armario" style="display: grid; gap: 14px">
+    <label class="buscar">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6d6a62" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <input id="buscar" type="search" placeholder="Buscar en tu armario" aria-label="Buscar en tu armario">
+    </label>
     <div class="chips" id="filtros"></div>
-    <div class="rejilla" id="rejilla" style="margin-top:14px"></div>
+    <button class="aviso ocre" id="aviso-revisar" data-ir="revisar" hidden>
+      <span class="numero" id="aviso-n"></span>
+      <span class="cuerpo"><strong>Prendas por revisar</strong><small>Fotos de catálogo listas para aprobar</small></span>
+      <span aria-hidden="true" style="font-size: 18px">→</span>
+    </button>
+    <div class="rejilla" id="rejilla"></div>
   </section>
 
-  <section id="vista-revisar" hidden>
-    <div style="display:grid;gap:16px" id="pendientes"></div>
-    <div id="bloque-cola" hidden style="margin-top:24px;display:grid;gap:10px">
-      <h2>En proceso</h2>
-      <p class="note">Cada prenda tarda alrededor de medio minuto. La página se actualiza sola.</p>
-      <div class="cola" id="cola"></div>
+  <section id="vista-revisar" hidden style="display: grid; gap: 16px">
+    <h2 class="seccion">Por revisar</h2>
+    <div id="pendientes" style="display: grid; gap: 16px"></div>
+    <div id="bloque-cola" hidden style="display: grid; gap: 10px; margin-top: 8px">
+      <h2 class="seccion">En proceso</h2>
+      <p class="nota">Cada prenda tarda alrededor de un minuto. La página se actualiza sola.</p>
+      <div id="cola" style="display: grid; gap: 8px"></div>
     </div>
   </section>
 
   <section id="vista-subir" hidden>
     <form class="subir" id="form-subir">
-      <h2>Añadir prendas</h2>
-      <p class="note">Una foto por prenda, extendida o colgada y con buena luz. Se genera la foto de catálogo y la ficha,
-        y la prenda queda en «Por revisar».</p>
-      <input type="file" id="ficheros" accept="image/*" multiple required>
+      <h2 class="seccion">Añadir prendas</h2>
+      <label class="zona">
+        <input type="file" id="ficheros" accept="image/*" multiple>
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2f4a3b" stroke-width="1.8" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
+        <strong id="zona-texto">Elegir fotos o hacer una</strong>
+        <span class="nota">Una por prenda, extendida o colgada y con buena luz</span>
+      </label>
       <input type="text" id="nota" placeholder="Nota opcional (p. ej. «la uso para trabajar»)" maxlength="500">
-      <div class="acciones"><button class="btn primary" type="submit" id="boton-subir">Subir</button><span class="note" id="progreso"></span></div>
-      <p class="note">Para subir muchas a la vez, también se pueden dejar en la carpeta <code id="carpeta"></code>
-        (en FileBrowser): se recogen solas en menos de un minuto.</p>
+      <div class="acciones"><button class="boton principal" type="submit" id="boton-subir">Subir</button><span class="nota" id="progreso"></span></div>
+      <p class="nota">Se genera la foto de catálogo y la ficha, y la prenda queda en «Por revisar». Para subir muchas a la vez,
+        déjalas en <code id="carpeta"></code> desde FileBrowser: se recogen solas en menos de un minuto.</p>
     </form>
   </section>
-</div>
+</main>
 
-<dialog id="hoja"><div class="hoja" id="hoja-contenido"></div></dialog>
+<nav class="barra" role="tablist" aria-label="Secciones">
+  <button role="tab" data-vista="armario" aria-selected="true">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 4a2 2 0 0 1 2 2c0 1-1 1.5-2 2.2L3 15h18l-9-6.8"></path><path d="M3 15v1h18v-1"></path></svg>Armario</button>
+  <button role="tab" data-vista="revisar" aria-selected="false">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12l4 4 10-10"></path></svg>Revisar<span class="punto" id="n-revisar" hidden></span></button>
+  <button role="tab" data-vista="subir" aria-selected="false">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Subir</button>
+</nav>
+
+<dialog id="hoja" aria-label="Ficha de la prenda"><div class="hoja" id="hoja-contenido"></div></dialog>
 
 <script>
 const $ = (s, r = document) => r.querySelector(s);
-const NOMBRES_CATEGORIA = { arriba: "Arriba", abajo: "Abajo", capa: "Capas", calzado: "Calzado", accesorio: "Accesorios", conjunto: "Conjuntos" };
+const CATEGORIAS = { arriba: "Arriba", abajo: "Abajo", capa: "Capas", calzado: "Calzado", accesorio: "Accesorios", conjunto: "Conjuntos" };
+const FORMALIDAD = ["", "Deporte o casa", "Informal", "Arreglado informal", "Arreglado", "Formal"];
+const ABRIGO = ["", "Muy fresco", "Fresco", "Medio", "Abrigado", "Muy abrigado"];
 const ESTADO_COLA = { en_cola: "En cola", procesando: "Generando la foto de catálogo…", error: "Error" };
 let opciones = { tipos: [], categorias: [], temporadas: [] };
-let prendas = [], estado = {}, filtro = "", vista = "armario", temporizador = null;
+let prendas = [], estado = {}, filtro = "", busqueda = "", temporizador = null;
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const foto = (p, cual) => `/fotos/${p.id}/${cual}?v=${encodeURIComponent(p.actualizada)}`;
+const mayus = s => s ? s[0].toUpperCase() + s.slice(1) : "";
+const barras = (n, clase) => `<span class="barras ${clase}">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</span>`;
 
-async function api(ruta, opciones = {}) {
-  const r = await fetch(ruta, opciones);
+async function api(ruta, op = {}) {
+  const r = await fetch(ruta, op);
   if (!r.ok) {
     let detalle = `Error ${r.status}`;
     try { detalle = (await r.json()).detail || detalle; } catch {}
@@ -171,7 +214,7 @@ async function cargar() {
   try {
     [prendas, estado] = await Promise.all([api("/api/prendas"), api("/api/estado")]);
   } catch (e) {
-    $("#resumen").innerHTML = `<span class="err">No se ha podido cargar el armario: ${esc(e.message)}</span>`;
+    $("#resumen").innerHTML = `<span class="error">No se ha podido cargar el armario: ${esc(e.message)}</span>`;
     return;
   }
   pintar();
@@ -180,17 +223,15 @@ async function cargar() {
 }
 
 function pintar() {
-  const n = estado.aprobada, pend = estado.pendiente, cola = estado.en_cola + estado.procesando;
-  const partes = [`${n} ${n === 1 ? "prenda" : "prendas"}`];
-  if (pend) partes.push(`${pend} por revisar`);
-  if (cola) partes.push(`${cola} en proceso`);
-  if (estado.error) partes.push(`${estado.error} con error`);
-  $("#resumen").textContent = partes.join(" · ");
+  const n = estado.aprobada, cola = estado.en_cola + estado.procesando;
+  $("#resumen").textContent = `${n} ${n === 1 ? "prenda" : "prendas"}${cola ? ` · ${cola} en proceso` : ""}`;
   $("#pausa").hidden = !estado.pausa;
-  $("#pausa-texto").textContent = estado.pausa ? `Cola en pausa: ${estado.pausa}` : "";
-  const nRev = pend + cola + estado.error;
+  $("#pausa-texto").textContent = estado.pausa || "";
+  const nRev = estado.pendiente + cola + estado.error;
   $("#n-revisar").hidden = !nRev;
   $("#n-revisar").textContent = nRev;
+  $("#aviso-revisar").hidden = !estado.pendiente;
+  $("#aviso-n").textContent = estado.pendiente;
   $("#carpeta").textContent = estado.carpeta_entrada || "";
   pintarArmario();
   pintarRevisar();
@@ -200,64 +241,75 @@ function pintarArmario() {
   const aprobadas = prendas.filter(p => p.estado === "aprobada");
   const presentes = opciones.categorias.filter(c => aprobadas.some(p => p.ficha.categoria === c));
   if (filtro && !presentes.includes(filtro)) filtro = "";
-  $("#filtros").innerHTML = aprobadas.length ? [["", "Todas"], ...presentes.map(c => [c, NOMBRES_CATEGORIA[c] || c])]
-    .map(([c, t]) => `<button class="chip" data-filtro="${c}" aria-pressed="${filtro === c}">${esc(t)}</button>`).join("") : "";
-  const visibles = aprobadas.filter(p => !filtro || p.ficha.categoria === filtro)
+  $("#filtros").innerHTML = aprobadas.length ? [["", "Todo", aprobadas.length], ...presentes.map(c => [c, CATEGORIAS[c] || c, aprobadas.filter(p => p.ficha.categoria === c).length])]
+    .map(([c, t, k]) => `<button class="chip" data-filtro="${c}" aria-pressed="${filtro === c}">${esc(t)} · ${k}</button>`).join("") : "";
+  const q = busqueda.trim().toLowerCase();
+  const visibles = aprobadas
+    .filter(p => !filtro || p.ficha.categoria === filtro)
+    .filter(p => !q || [p.ficha.nombre, p.ficha.tipo, p.ficha.color_principal, p.ficha.tejido].join(" ").toLowerCase().includes(q))
     .sort((a, b) => (a.ficha.categoria || "").localeCompare(b.ficha.categoria || "") || a.ficha.nombre.localeCompare(b.ficha.nombre));
+  let vacio = "Todavía no hay prendas en el armario. Añádelas desde «Subir».";
+  if (aprobadas.length) vacio = "Ninguna prenda coincide con la búsqueda.";
+  else if (prendas.length) vacio = "Todavía no hay prendas aprobadas. Revísalas en «Revisar».";
   $("#rejilla").innerHTML = visibles.length ? visibles.map(p => `
-    <button class="prenda" data-abrir="${p.id}"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"><span>${esc(p.ficha.nombre)}</span></button>`).join("")
-    : `<div class="vacio" style="grid-column:1/-1">${prendas.length ? "Todavía no hay prendas aprobadas. Revísalas en «Por revisar»." : "El armario está vacío. Añade prendas desde «Subir»."}</div>`;
+    <button class="tarjeta" data-abrir="${p.id}">
+      <span class="foto"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"><span class="etiqueta">${esc(mayus(p.ficha.tipo))}</span></span>
+      <span class="nombre">${esc(p.ficha.nombre)}</span>
+      <span class="detalle">${esc(mayus(p.ficha.color_principal))}${p.ficha.temporada ? ` · ${esc(p.ficha.temporada)}` : ""}</span>
+    </button>`).join("") : `<div class="vacio">${vacio}</div>`;
 }
 
 function campos(f) {
-  const sel = (nombre, lista, valor) => `<select name="${nombre}">${lista.map(v => `<option ${v === valor ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>`;
-  const escala = (nombre, valor) => `<select name="${nombre}">${[1, 2, 3, 4, 5].map(v => `<option ${v === valor ? "selected" : ""}>${v}</option>`).join("")}</select>`;
+  const sel = (nombre, lista, valor, nombres) => `<select name="${nombre}">${lista.map((v, i) => `<option value="${esc(v)}" ${v === valor ? "selected" : ""}>${esc(nombres ? nombres[i] : mayus(v))}</option>`).join("")}</select>`;
+  const escala = (nombre, valor, nombres) => sel(nombre, ["1", "2", "3", "4", "5"], String(valor), [1, 2, 3, 4, 5].map(i => `${i} · ${nombres[i]}`));
   return `
     <label class="ancho">Nombre<input name="nombre" value="${esc(f.nombre)}" required maxlength="80"></label>
     <label>Tipo${sel("tipo", opciones.tipos, f.tipo)}</label>
-    <label>Categoría${sel("categoria", opciones.categorias, f.categoria)}</label>
+    <label>Categoría${sel("categoria", opciones.categorias, f.categoria, opciones.categorias.map(c => CATEGORIAS[c] || c))}</label>
     <label>Color principal<input name="color_principal" value="${esc(f.color_principal)}"></label>
     <label>Estampado<input name="estampado" value="${esc(f.estampado)}"></label>
     <label>Tejido<input name="tejido" value="${esc(f.tejido)}"></label>
-    <label>Corte<input name="corte" value="${esc(f.corte)}"></label>
-    <label>Formalidad (1 deporte · 5 traje)${escala("formalidad", f.formalidad)}</label>
-    <label>Abrigo (1 fresco · 5 muy abrigado)${escala("abrigo", f.abrigo)}</label>
     <label>Temporada${sel("temporada", opciones.temporadas, f.temporada)}</label>
+    <label>Formalidad${escala("formalidad", f.formalidad, FORMALIDAD)}</label>
+    <label>Abrigo${escala("abrigo", f.abrigo, ABRIGO)}</label>
+    <label class="ancho">Corte<input name="corte" value="${esc(f.corte)}"></label>
     <label class="ancho">Textos que lleva (uno por línea)<textarea name="textos">${esc((f.textos || []).join("\n"))}</textarea></label>`;
 }
 
 function leerFicha(form) {
-  const d = new FormData(form), f = {};
-  for (const [k, v] of d.entries()) f[k] = v;
+  const f = Object.fromEntries(new FormData(form).entries());
   f.formalidad = +f.formalidad; f.abrigo = +f.abrigo;
   f.textos = (f.textos || "").split("\n").map(t => t.trim()).filter(Boolean);
   return f;
 }
 
+const bloqueCorregir = (nota) => `
+  <div class="corregir" hidden>
+    <textarea placeholder="Qué hay que corregir (opcional): «la franja va al revés», «el logo es más pequeño»…" maxlength="500"></textarea>
+    <div class="acciones"><button class="boton principal pequeno" data-accion="repetir">Generar otra foto</button><span class="nota">${nota}</span></div>
+  </div>`;
+
 function pintarRevisar() {
   const pend = prendas.filter(p => p.estado === "pendiente");
+  const hayCola = estado.en_cola || estado.procesando || estado.error;
   $("#pendientes").innerHTML = pend.length ? pend.map(p => `
     <article class="revision" data-id="${p.id}">
-      <div class="fotos">
-        <figure><img class="catalogo" src="${foto(p, "catalogo")}" alt="Foto de catálogo"><figcaption>Foto de catálogo</figcaption></figure>
-        <figure><img src="${foto(p, "original")}" alt="Foto original"><figcaption>Original</figcaption></figure>
+      <div class="par">
+        <figure><span class="foto"><img src="${foto(p, "catalogo")}" alt="Foto de catálogo"></span><figcaption>Foto de catálogo</figcaption></figure>
+        <figure><img class="original" src="${foto(p, "original")}" alt="Foto original"><figcaption>Original</figcaption></figure>
       </div>
-      <div style="display:grid;gap:12px;align-content:start">
-        ${p.nota ? `<p class="note">Nota: ${esc(p.nota)}</p>` : ""}
+      <div style="display: grid; gap: 12px; align-content: start">
+        ${p.nota ? `<p class="nota">Nota: ${esc(p.nota)}</p>` : ""}
         <form class="ficha">${campos(p.ficha)}</form>
         <div class="acciones">
-          <button class="btn primary" data-accion="aprobar">Aprobar</button>
-          <button class="btn" data-accion="corregir">Repetir la foto</button>
-          <button class="btn danger" data-accion="descartar">Descartar</button>
+          <button class="boton principal" data-accion="aprobar">Aprobar</button>
+          <button class="boton" data-accion="corregir">Repetir la foto</button>
+          <button class="boton peligro" data-accion="descartar">Descartar</button>
         </div>
-        <div class="corregir" hidden>
-          <textarea placeholder="Qué hay que corregir (opcional): «la franja va al revés», «el logo es más pequeño»…" maxlength="500"></textarea>
-          <div class="acciones"><button class="btn primary small" data-accion="repetir">Generar otra foto</button>
-            <span class="note">Cada foto nueva tiene un coste de unos céntimos.</span></div>
-        </div>
-        <p class="note err" data-error></p>
+        ${bloqueCorregir("Cada foto nueva cuesta unos céntimos.")}
+        <p class="error" data-error></p>
       </div>
-    </article>`).join("") : (estado.en_cola || estado.procesando || estado.error ? "" : `<div class="vacio">No hay prendas pendientes de revisión.</div>`);
+    </article>`).join("") : (hayCola ? "" : `<div class="vacio">No hay prendas pendientes de revisión.</div>`);
 
   const cola = prendas.filter(p => ["en_cola", "procesando", "error"].includes(p.estado));
   $("#bloque-cola").hidden = !cola.length;
@@ -265,34 +317,40 @@ function pintarRevisar() {
     <div class="fila" data-id="${p.id}">
       <img src="${foto(p, "original")}" alt="">
       <div class="texto"><h3>${esc(p.ficha.nombre || "Prenda nueva")}</h3>
-        <p class="note ${p.estado === "error" ? "err" : ""}">${esc(ESTADO_COLA[p.estado])}${p.error ? ` · ${esc(p.error)}` : ""}</p></div>
-      ${p.estado === "error" ? `<button class="btn small" data-accion="reintentar">Reintentar</button>` : ""}
-      ${p.estado !== "procesando" ? `<button class="btn small danger" data-accion="descartar">Descartar</button>` : ""}
+        <p class="${p.estado === "error" ? "error" : "nota"}">${esc(ESTADO_COLA[p.estado])}${p.error ? ` · ${esc(p.error)}` : ""}</p></div>
+      ${p.estado === "error" ? `<button class="boton pequeno" data-accion="reintentar">Reintentar</button>` : ""}
+      ${p.estado !== "procesando" ? `<button class="boton peligro pequeno" data-accion="descartar">Descartar</button>` : ""}
     </div>`).join("");
 }
 
-async function accion(id, que, contenedor) {
-  const error = contenedor?.querySelector("[data-error]");
+async function accion(id, que, cont) {
+  const error = cont?.querySelector("[data-error]");
   if (error) error.textContent = "";
   try {
     if (que === "aprobar") {
-      await api(`/api/prendas/${id}`, json("PATCH", { ficha: leerFicha(contenedor.querySelector("form")) }));
+      await api(`/api/prendas/${id}`, json("PATCH", { ficha: leerFicha(cont.querySelector("form")) }));
       await api(`/api/prendas/${id}/aprobar`, { method: "POST" });
     } else if (que === "corregir") {
-      contenedor.querySelector(".corregir").hidden = false;
-      contenedor.querySelector(".corregir textarea").focus();
+      cont.querySelector(".corregir").hidden = false;
+      cont.querySelector(".corregir textarea").focus();
+      return;
+    } else if (que === "editar") {
+      cont.querySelector(".vista-ficha").hidden = true;
+      cont.querySelector(".edicion").hidden = false;
+      cont.querySelector("[data-accion=editar]").hidden = true;
+      cont.querySelector("[data-accion=guardar]").hidden = false;
       return;
     } else if (que === "repetir" || que === "reintentar") {
-      const form = contenedor?.querySelector("form");
-      if (form) await api(`/api/prendas/${id}`, json("PATCH", { ficha: leerFicha(form) }));
-      await api(`/api/prendas/${id}/repetir`, json("POST", { indicacion: contenedor?.querySelector(".corregir textarea")?.value || "" }));
+      const form = cont?.querySelector("form");
+      if (form && !form.closest("[hidden]")) await api(`/api/prendas/${id}`, json("PATCH", { ficha: leerFicha(form) }));
+      await api(`/api/prendas/${id}/repetir`, json("POST", { indicacion: cont?.querySelector(".corregir textarea")?.value || "" }));
     } else if (que === "descartar" || que === "eliminar") {
       if (!confirm(que === "eliminar" ? "¿Eliminar esta prenda del armario?" : "¿Descartar esta prenda?")) return;
       await api(`/api/prendas/${id}`, { method: "DELETE" });
     } else if (que === "guardar") {
-      await api(`/api/prendas/${id}`, json("PATCH", { ficha: leerFicha(contenedor.querySelector("form")) }));
+      await api(`/api/prendas/${id}`, json("PATCH", { ficha: leerFicha(cont.querySelector("form")) }));
     }
-    if (contenedor?.closest("dialog")) $("#hoja").close();
+    if (cont?.closest("dialog")) $("#hoja").close();
     await cargar();
   } catch (e) {
     if (error) error.textContent = e.message; else alert(e.message);
@@ -302,62 +360,83 @@ async function accion(id, que, contenedor) {
 function abrir(id) {
   const p = prendas.find(x => x.id === id);
   if (!p) return;
+  const f = p.ficha;
+  const pastillas = [f.color_principal && mayus(f.color_principal), f.temporada && mayus(f.temporada), f.tejido && mayus(f.tejido), f.estampado && mayus(f.estampado)]
+    .filter(Boolean).map(t => `<span class="pastilla">${esc(t)}</span>`).join("");
   $("#hoja-contenido").innerHTML = `
-    <div class="cabecera"><div><div class="eyebrow">${esc(NOMBRES_CATEGORIA[p.ficha.categoria] || "")}</div><h2>${esc(p.ficha.nombre)}</h2></div>
-      <button class="btn small" data-cerrar>Cerrar</button></div>
-    <img class="grande" id="foto-grande" src="${foto(p, "catalogo")}" alt="">
-    <div class="acciones"><button class="btn small" id="alternar">Ver la original</button></div>
-    <form class="ficha">${campos(p.ficha)}</form>
-    <div class="acciones">
-      <button class="btn primary" data-accion="guardar">Guardar cambios</button>
-      <button class="btn" data-accion="corregir">Repetir la foto</button>
-      <button class="btn danger" data-accion="eliminar">Eliminar</button>
+    <div class="arriba">
+      <button class="boton redondo" data-cerrar aria-label="Volver al armario">←</button>
+      <span class="nota">${esc(CATEGORIAS[f.categoria] || "")} · ${esc(mayus(f.tipo))}</span>
+      <button class="boton redondo peligro" data-accion="eliminar" aria-label="Eliminar prenda">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg></button>
     </div>
-    <div class="corregir" hidden>
-      <textarea placeholder="Qué hay que corregir (opcional)" maxlength="500"></textarea>
-      <div class="acciones"><button class="btn primary small" data-accion="repetir">Generar otra foto</button>
-        <span class="note">Volverá a «Por revisar» hasta que la apruebes.</span></div>
+    <span class="foto"><img id="foto-grande" src="${foto(p, "catalogo")}" alt="Foto de catálogo de ${esc(f.nombre)}"><button class="alternar" id="alternar">Ver original</button></span>
+    <div class="vista-ficha" style="display: grid; gap: 14px">
+      <h2>${esc(f.nombre)}</h2>
+      ${f.corte ? `<p class="nota" style="font-size: 14px; color: #4c4a44">${esc(mayus(f.corte))}</p>` : ""}
+      <div class="pastillas">${pastillas}</div>
+      <div class="medidas">
+        <div class="medida"><span>Formalidad · ${esc(FORMALIDAD[f.formalidad] || "")}</span>${barras(f.formalidad, "verde")}</div>
+        <div class="medida"><span>Abrigo · ${esc(ABRIGO[f.abrigo] || "")}</span>${barras(f.abrigo, "ocre")}</div>
+      </div>
+      ${(f.textos || []).length ? `<p class="nota">Textos: ${esc(f.textos.join(" · "))}</p>` : ""}
     </div>
-    <p class="note err" data-error></p>`;
+    <form class="ficha edicion" hidden>${campos(f)}</form>
+    ${bloqueCorregir("Volverá a «Revisar» hasta que la apruebes.")}
+    <p class="error" data-error></p>
+    <div class="pie">
+      <button class="boton redondo" data-accion="corregir" aria-label="Repetir la foto de catálogo">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"></path></svg></button>
+      <button class="boton principal" data-accion="editar">Editar ficha</button>
+      <button class="boton principal" data-accion="guardar" hidden>Guardar cambios</button>
+    </div>`;
   const hoja = $("#hoja-contenido");
   hoja.dataset.id = id;
   let original = false;
   $("#alternar").onclick = () => {
     original = !original;
     $("#foto-grande").src = foto(p, original ? "original" : "catalogo");
-    $("#alternar").textContent = original ? "Ver la foto de catálogo" : "Ver la original";
+    $("#alternar").textContent = original ? "Ver catálogo" : "Ver original";
   };
   $("#hoja").showModal();
+  hoja.scrollTop = 0;
+}
+
+function irA(vista) {
+  document.querySelectorAll("nav.barra button").forEach(b => b.setAttribute("aria-selected", b.dataset.vista === vista));
+  ["armario", "revisar", "subir"].forEach(v => $(`#vista-${v}`).hidden = v !== vista);
+  window.scrollTo(0, 0);
 }
 
 document.addEventListener("click", e => {
   const t = e.target.closest("button");
-  if (!t) return;
-  if (t.dataset.vista) {
-    vista = t.dataset.vista;
-    document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b === t));
-    ["armario", "revisar", "subir"].forEach(v => $(`#vista-${v}`).hidden = v !== vista);
-  } else if (t.dataset.filtro !== undefined) {
-    filtro = t.dataset.filtro; pintarArmario();
-  } else if (t.dataset.abrir) {
-    abrir(t.dataset.abrir);
-  } else if (t.dataset.cerrar !== undefined) {
-    $("#hoja").close();
-  } else if (t.dataset.accion) {
+  if (!t || t.id === "alternar") return;
+  if (t.dataset.vista) irA(t.dataset.vista);
+  else if (t.dataset.ir) irA(t.dataset.ir);
+  else if (t.dataset.filtro !== undefined) { filtro = t.dataset.filtro; pintarArmario(); }
+  else if (t.dataset.abrir) abrir(t.dataset.abrir);
+  else if (t.dataset.cerrar !== undefined) $("#hoja").close();
+  else if (t.id === "pausa") reanudar();
+  else if (t.dataset.accion) {
     e.preventDefault();
     const cont = t.closest("[data-id]");
     accion(cont.dataset.id, t.dataset.accion, cont);
   }
 });
 
-$("#reanudar").onclick = async () => { await api("/api/reanudar", { method: "POST" }); cargar(); };
+async function reanudar() { await api("/api/reanudar", { method: "POST" }); cargar(); }
+$("#buscar").addEventListener("input", e => { busqueda = e.target.value; pintarArmario(); });
+$("#ficheros").addEventListener("change", e => {
+  const n = e.target.files.length;
+  $("#zona-texto").textContent = n ? `${n} ${n === 1 ? "foto elegida" : "fotos elegidas"}` : "Elegir fotos o hacer una";
+});
 
 $("#form-subir").onsubmit = async e => {
   e.preventDefault();
   const ficheros = [...$("#ficheros").files];
-  if (!ficheros.length) return;
+  if (!ficheros.length) { $("#progreso").textContent = "Elige al menos una foto."; return; }
   $("#boton-subir").disabled = true;
-  let hechas = 0, fallos = [];
+  let hechas = 0; const fallos = [];
   for (const f of ficheros) {
     $("#progreso").textContent = `Subiendo ${hechas + 1} de ${ficheros.length}…`;
     const datos = new FormData();
@@ -366,8 +445,9 @@ $("#form-subir").onsubmit = async e => {
     catch (err) { fallos.push(`${f.name}: ${err.message}`); }
   }
   $("#boton-subir").disabled = false;
-  $("#progreso").innerHTML = `${hechas} ${hechas === 1 ? "foto subida" : "fotos subidas"}.` + (fallos.length ? ` <span class="err">${esc(fallos.join(" · "))}</span>` : "");
+  $("#progreso").innerHTML = `${hechas} ${hechas === 1 ? "foto subida" : "fotos subidas"}.` + (fallos.length ? ` <span class="error">${esc(fallos.join(" · "))}</span>` : "");
   $("#form-subir").reset();
+  $("#zona-texto").textContent = "Elegir fotos o hacer una";
   await cargar();
 };
 
