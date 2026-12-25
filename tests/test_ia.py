@@ -23,10 +23,24 @@ def test_girar_y_describir_por_separado():
     assert cuerpo["generationConfig"]["responseMimeType"] == "application/json"
 
 
-def test_describir_con_el_principal_saturado_usa_la_reserva():
+def _modelos(vistas):
+    return [v.url.path.split("/")[-1].split(":")[0] for v in vistas]
+
+
+def test_describir_con_el_principal_saturado_usa_las_reservas_en_orden():
     vistas = []
     asyncio.run(ia.describir(b"foto", "c", transport=gemini(vistas, codigos=[503])))
-    assert [v.url.path.split("/")[-1].split(":")[0] for v in vistas] == [ia.MODELO_FICHA, ia.MODELO_FICHA_RESERVA]
+    assert _modelos(vistas) == [ia.MODELO_FICHA, ia.MODELOS_RESERVA[0]]
+    vistas = []
+    asyncio.run(ia.describir(b"foto", "c", transport=gemini(vistas, codigos=[429, 503])))
+    assert _modelos(vistas) == [ia.MODELO_FICHA, *ia.MODELOS_RESERVA]
+
+
+def test_todos_saturados_es_saturado():
+    vistas = []
+    with pytest.raises(ia.Saturado):
+        asyncio.run(ia.describir(b"foto", "c", transport=gemini(vistas, codigos=[503, 429, 503])))
+    assert len(vistas) == 1 + len(ia.MODELOS_RESERVA)
 
 
 def test_la_ficha_se_limpia():
