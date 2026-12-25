@@ -214,8 +214,8 @@ async def cambiar_relojes(prendas: list[dict], relojes_: list[dict], pendientes:
             continue
         r = reloj_ref.get(str(x.get("reloj") or "").strip().lower())
         if 0 <= n < len(pendientes) and r:
-            salida[n] = {"reloj": _foto_reloj(r), "porque": str(x.get("porque") or "").strip()[:600]
-                         or pendientes[n].get("porque", "")}
+            antes = pendientes[n].get("porque", "")   # sin explicación (un conjunto propio sin opinión): sigue sin ella
+            salida[n] = {"reloj": _foto_reloj(r), "porque": (str(x.get("porque") or "").strip()[:600] or antes) if antes else ""}
     return salida
 
 
