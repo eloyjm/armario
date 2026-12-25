@@ -135,5 +135,5 @@ def test_api_alta_revision_y_fotos(cliente):
 
 def test_los_de_bolsillo_sin_correa():
     texto = ia.instrucciones({"categoria": "reloj", "tipo": "bolsillo", "descripcion_en": "Gold pocket watch."})
-    assert "pocket watch" in texto and "do not add one" in texto and "bracelet laid out" not in texto
-    assert "bracelet laid out" in ia.instrucciones({"categoria": "reloj", "tipo": "pulsera"})
+    assert "pocket watch" in texto and "do not add one" in texto and "laid out symmetrically" not in texto
+    assert "laid out symmetrically" in ia.instrucciones({"categoria": "reloj", "tipo": "pulsera"})
