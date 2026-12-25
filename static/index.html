@@ -77,11 +77,16 @@ h1, h2, h3 { margin: 0; }
 .tarjeta-reloj { gap: 5px; }
 .tarjeta-reloj .foto { aspect-ratio: 1; border-radius: 12px; }
 .tarjeta-reloj .foto img { mix-blend-mode: normal; }
-.tarjeta-reloj .foto img.catalogo { object-fit: contain; mix-blend-mode: multiply; padding: 6%; filter: brightness(1.06) contrast(1.06); }
+.tarjeta-reloj .foto img.catalogo { object-fit: contain; mix-blend-mode: multiply; padding: 6%; }
 .tarjeta-reloj .nombre { font-size: 12px; line-height: 1.25; color: var(--tenue); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tarjeta-reloj.no-ponible .foto img { opacity: .5; }
 .tarjeta-reloj .equis { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .9); color: var(--tenue); font-size: 11px; line-height: 1; }
-.coleccion { grid-column: 1 / -1; display: grid; gap: 12px; background: var(--suave); border-radius: 18px; padding: 14px; }
+.coleccion { grid-column: 1 / -1; display: grid; gap: 12px; background: var(--suave); border-radius: 14px; padding: 10px 14px; }
+.coleccion summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; cursor: pointer; }
+.coleccion summary::-webkit-details-marker { display: none; }
+.coleccion:not([open]) { gap: 0; }
+.coleccion summary .nota::after { content: " ▾"; }
+.coleccion[open] summary .nota::after { content: " ▴"; }
 .coleccion .fila-valor { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .coleccion .grande { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
 .coleccion ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; }
@@ -753,6 +758,7 @@ $("#ficheros").addEventListener("change", e => {
   e.target.value = "";   // para poder volver a elegir (también la misma)
   pintarElegidas();
 });
+document.addEventListener("toggle", e => { if (e.target.id === "resumen-relojes") resumenAbierto = e.target.open; }, true);
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-quitar-elegida]");
   if (b) { elegidas.splice(+b.dataset.quitarElegida, 1); pintarElegidas(); }
@@ -942,7 +948,7 @@ const CAMPOS_RELOJ = [["nombre", "Nombre con el que lo reconoces", "ancho"], ["m
   ["categoria", "Categoría", "", RL.categoria], ["interes", "Interés para coleccionista", "", RL.interes], ["estado", "Cómo está", "", RL.estado],
   ["destino", "Para qué lo quiero", "", RL.destino], ["fase", "Puesta a punto", "", RL.fase], ["relojero", "Relojero"], ["presupuesto", "Presupuesto (€)", "num"],
   ["valor", "Valor que le doy (€)", "num"], ["notas", "Notas: historia, de quién era, lo que dijo el relojero…", "texto"]];
-let verValor = false, relojAbierto = null, fotoReloj = 0, editandoReloj = null;
+let verValor = false, resumenAbierto = false, relojAbierto = null, fotoReloj = 0, editandoReloj = null;
 const eur0 = n => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(n || 0);
 const numero = v => typeof v === "number" && isFinite(v) && v >= 0 ? Math.round(v) : null;
 const rango = (a, b) => a != null && b != null ? (a === b ? eur0(a) : `${eur0(a)} – ${eur0(b)}`) : null;
@@ -969,15 +975,15 @@ function pintarRelojes(q) {
   let vmin = 0, vmax = 0;
   for (const r of cuentan) { const v = valorReloj(r); if (v) { vmin += v[0]; vmax += v[1]; } }
   const empezar = relojes.filter(r => r.fase !== "listo" && (r.interes === "alto" || r.interes === "medio")).sort((a, b) => medioReloj(b) - medioReloj(a)).slice(0, 3);
-  const cabecera = q ? "" : `<section class="coleccion">
-      <div class="fila-valor"><div><span class="nota">Disponibles para ponerte</span><div class="grande">${ponibles.length} de ${pulsera.length}</div></div>
-        <div style="text-align:right"><span class="nota">Valor de la colección</span><div class="grande">${verValor ? (vmax ? rango(vmin, vmax) : "—") : "•••••"}</div></div></div>
-      <button class="boton pequeno" data-ver-valor>${verValor ? "Ocultar valores" : "Mostrar valores"}</button>
-      ${sinCatalogo ? `<button class="boton pequeno" data-fotos-todas>Hacer las fotos de catálogo que faltan (${sinCatalogo})</button>
-        <p class="nota" style="margin-top:-6px">Fondo blanco, como las prendas; unos céntimos cada una. Tus fotos se siguen viendo en su ficha.</p>` : ""}
+  // el resumen va plegado: no es algo que mirar cada vez que se entra en los relojes
+  const cabecera = q ? "" : `<details class="coleccion" id="resumen-relojes"${resumenAbierto ? " open" : ""}>
+      <summary><span>${ponibles.length} de ${pulsera.length} disponibles para ponerte</span><span class="nota">Valor y relojero</span></summary>
+      <div class="fila-valor"><div><span class="nota">Valor de la colección</span><div class="grande">${verValor ? (vmax ? rango(vmin, vmax) : "—") : "•••••"}</div></div>
+        <button class="boton pequeno" data-ver-valor>${verValor ? "Ocultar" : "Mostrar"}</button></div>
+      ${sinCatalogo ? `<button class="boton pequeno" data-fotos-todas>Hacer las fotos de catálogo que faltan (${sinCatalogo})</button>` : ""}
       ${empezar.length ? `<div class="bloque"><h3>Por dónde empezar con el relojero</h3><ol>${empezar.map(r => `<li><button data-reloj-abrir="${esc(r.id)}">${esc(nombreReloj(r))}
         <small>${esc(r.ia?.alertas?.[0] || (r.tareas || []).find(t => !t.hecho)?.t || "Llevarlo a revisar")}</small></button></li>`).join("")}</ol></div>` : ""}
-    </section>`;
+    </details>`;
   $("#rejilla").innerHTML = cabecera + (lista.length ? lista.map(r => {
     const f = fotoPrincipal(r);
     // solo se marcan los que no te puedes poner; los demás, tal cual
