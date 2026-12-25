@@ -25,6 +25,11 @@ la copia diaria del servidor (`copia-servidor`).
 4. Queda **por revisar**: Eloy la aprueba (y pasa al armario), corrige la ficha, pide otra foto diciendo qué
    corregir («la franja va al revés») o la descarta.
 
+**Espalda (opcional)**: desde la ficha de una prenda, «Añadir espalda» sube la foto de atrás. Solo merece la pena si
+la espalda tiene algo (estampado, número, logo); por defecto basta con la parte de delante. Gemini describe la propia
+foto de atrás (sus textos, no los del delantero) y OpenAI la redibuja en vista trasera. No pasa por revisión: aparece
+en la ficha («Delante | Espalda») y se puede repetir, cambiar o quitar. En la cola van antes las prendas nuevas.
+
 Una prenda tarda ~30 s; la cola va de una en una. Si OpenAI se queda sin saldo, la cola se pausa 30 min (o hasta
 pulsar «Reanudar la cola») en lugar de fallar prenda a prenda; si Gemini u OpenAI están saturados, se reintenta.
 
@@ -36,7 +41,7 @@ pulsar «Reanudar la cola») en lugar de fallar prenda a prenda; si Gemini u Ope
 | `app/proceso.py` | La cola: recoge la carpeta de entrada y procesa la siguiente prenda |
 | `app/ia.py` | Gemini (ficha) y OpenAI (foto de catálogo), con sus instrucciones |
 | `app/fotos.py` | Pillow: abrir (también HEIC), girar, reducir y guardar en JPEG |
-| `app/datos.py` | SQLite (`datos/armario.db`) y las fotos (`datos/fotos/<id>-original.jpg`, `<id>-catalogo.jpg`) |
+| `app/datos.py` | SQLite (`datos/armario.db`) y las fotos (`datos/fotos/<id>-original.jpg`, `<id>-catalogo.jpg` y, si hay espalda, `<id>-espalda-original.jpg` y `<id>-espalda.jpg`) |
 | `static/index.html` | La web: Armario, Por revisar y Subir |
 | `scripts/instalar.sh` | Instala o actualiza todo como eloy: clon en `~/armario`, claves, servicio, despliegue y `tailscale serve` |
 | `scripts/desplegar.sh` | Lo lanza `armario-github.timer` cada 5 min: tests → copia de la BD → avance → reinicio → `/salud` → vuelta atrás |
@@ -46,8 +51,10 @@ Jarvis si falta).
 
 API: `GET /api/prendas[?estado=pendiente,aprobada]`, `GET|PATCH|DELETE /api/prendas/<id>`, `POST /api/prendas`
 (multipart: `foto`, `nota`, `origen`), `POST /api/prendas/<id>/aprobar`, `POST /api/prendas/<id>/repetir`
-(`{"indicacion": …}`), `GET /api/estado`, `GET /api/opciones`, `POST /api/reanudar`, `GET /fotos/<id>/original|catalogo`,
-`GET /salud`. Estados: `en_cola` → `procesando` → `pendiente` → `aprobada`; `error`.
+(`{"indicacion": …}`), `POST|DELETE /api/prendas/<id>/espalda` (multipart: `foto`), `POST /api/prendas/<id>/espalda/repetir`,
+`GET /api/estado`, `GET /api/opciones`, `POST /api/reanudar`,
+`GET /fotos/<id>/original|catalogo|espalda-original|espalda`, `GET /salud`. Estados: `en_cola` → `procesando` →
+`pendiente` → `aprobada`; `error`. Espalda (campo `espalda`): vacío → `en_cola` → `procesando` → `lista`; `error`.
 
 ## Desplegar
 

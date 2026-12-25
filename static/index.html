@@ -107,6 +107,10 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 .hoja .arriba { display: flex; justify-content: space-between; align-items: center; }
 .hoja .foto { border-radius: 22px; }
 .hoja .alternar { position: absolute; top: 12px; right: 12px; border: 0; background: #fff; border-radius: 999px; padding: 7px 12px; font-size: 12.5px; }
+.lados { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: -4px; }
+.lados .chip { min-height: 38px; }
+.lados label.chip { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.lados .enlace { border: 0; background: none; color: var(--tenue); font-size: 13px; text-decoration: underline; padding: 8px 2px; cursor: pointer; }
 .hoja h2 { font-size: 24px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
 .pastillas { display: flex; flex-wrap: wrap; gap: 8px; }
 .pastilla { background: var(--suave); border-radius: 999px; padding: 7px 12px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
@@ -218,8 +222,10 @@ async function cargar() {
     return;
   }
   pintar();
+  const abierta = $("#hoja").open && prendas.find(p => p.id === $("#hoja-contenido").dataset.id);
+  if (abierta && abierta.espalda !== $("#hoja-contenido").dataset.espalda) abrir(abierta.id, false);
   clearTimeout(temporizador);
-  if (estado.en_cola || estado.procesando) temporizador = setTimeout(cargar, 8000);
+  if (estado.en_cola || estado.procesando || estado.espaldas_en_proceso) temporizador = setTimeout(cargar, 8000);
 }
 
 function pintar() {
@@ -357,9 +363,26 @@ async function accion(id, que, cont) {
   }
 }
 
-function abrir(id) {
+// La espalda es opcional: «Añadir espalda» en la ficha; su foto de catálogo sale en la cola y no pasa por revisión.
+const ESTADO_ESPALDA = { en_cola: "Espalda en cola…", procesando: "Generando la espalda…" };
+let lado = "delante";
+
+function bloqueEspalda(p) {
+  const subir = (texto, clase) => `<label class="${clase}">${texto}<input type="file" accept="image/*" data-subir-espalda hidden></label>`;
+  if (!p.espalda) return subir("+ Añadir espalda", "chip");
+  if (ESTADO_ESPALDA[p.espalda]) return `<span class="pastilla">${ESTADO_ESPALDA[p.espalda]}</span>`;
+  if (p.espalda === "error") return `<span class="error">La espalda ha fallado: ${esc(p.espalda_error)}</span>
+    <button class="chip" data-espalda-accion="repetir">Reintentar</button><button class="enlace" data-espalda-accion="quitar">Quitar</button>`;
+  const opcion = (l, t) => `<button class="chip" data-lado="${l}" aria-pressed="${lado === l}">${t}</button>`;
+  return opcion("delante", "Delante") + opcion("espalda", "Espalda") + (lado === "espalda"
+    ? `<button class="enlace" data-espalda-accion="repetir">Repetir</button>${subir("Cambiar", "enlace")}<button class="enlace" data-espalda-accion="quitar">Quitar</button>`
+    : "");
+}
+
+function abrir(id, nueva = true) {
   const p = prendas.find(x => x.id === id);
   if (!p) return;
+  if (nueva || p.espalda !== "lista") lado = "delante";
   const f = p.ficha;
   const pastillas = [f.color_principal && mayus(f.color_principal), f.temporada && mayus(f.temporada), f.tejido && mayus(f.tejido), f.estampado && mayus(f.estampado)]
     .filter(Boolean).map(t => `<span class="pastilla">${esc(t)}</span>`).join("");
@@ -370,7 +393,8 @@ function abrir(id) {
       <button class="boton redondo peligro" data-accion="eliminar" aria-label="Eliminar prenda">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg></button>
     </div>
-    <span class="foto"><img id="foto-grande" src="${foto(p, "catalogo")}" alt="Foto de catálogo de ${esc(f.nombre)}"><button class="alternar" id="alternar">Ver original</button></span>
+    <span class="foto"><img id="foto-grande" src="${foto(p, lado === "espalda" ? "espalda" : "catalogo")}" alt="Foto de catálogo de ${esc(f.nombre)}"><button class="alternar" id="alternar">Ver original</button></span>
+    <div class="lados">${bloqueEspalda(p)}</div>
     <div class="vista-ficha" style="display: grid; gap: 14px">
       <h2>${esc(f.nombre)}</h2>
       ${f.corte ? `<p class="nota" style="font-size: 14px; color: #4c4a44">${esc(mayus(f.corte))}</p>` : ""}
@@ -392,15 +416,42 @@ function abrir(id) {
     </div>`;
   const hoja = $("#hoja-contenido");
   hoja.dataset.id = id;
+  hoja.dataset.espalda = p.espalda;
   let original = false;
   $("#alternar").onclick = () => {
     original = !original;
-    $("#foto-grande").src = foto(p, original ? "original" : "catalogo");
+    const cual = lado === "espalda" ? (original ? "espalda-original" : "espalda") : (original ? "original" : "catalogo");
+    $("#foto-grande").src = foto(p, cual);
     $("#alternar").textContent = original ? "Ver catálogo" : "Ver original";
   };
-  $("#hoja").showModal();
-  hoja.scrollTop = 0;
+  if (nueva) { $("#hoja").showModal(); hoja.scrollTop = 0; }
 }
+
+async function espalda(id, que, fichero) {
+  const error = $("#hoja-contenido [data-error]");
+  error.textContent = "";
+  try {
+    if (que === "subir") {
+      const datos = new FormData();
+      datos.append("foto", fichero);
+      await api(`/api/prendas/${id}/espalda`, { method: "POST", body: datos });
+    } else if (que === "repetir") {
+      if (!confirm("¿Generar otra foto de catálogo de la espalda? Cuesta unos céntimos.")) return;
+      await api(`/api/prendas/${id}/espalda/repetir`, { method: "POST" });
+    } else if (que === "quitar") {
+      if (!confirm("¿Quitar la espalda de esta prenda?")) return;
+      await api(`/api/prendas/${id}/espalda`, { method: "DELETE" });
+    }
+    await cargar();
+    abrir(id, false);
+  } catch (e) {
+    error.textContent = e.message;
+  }
+}
+
+document.addEventListener("change", e => {
+  if (e.target.matches("[data-subir-espalda]") && e.target.files[0]) espalda($("#hoja-contenido").dataset.id, "subir", e.target.files[0]);
+});
 
 function irA(vista) {
   document.querySelectorAll("nav.barra button").forEach(b => b.setAttribute("aria-selected", b.dataset.vista === vista));
@@ -416,6 +467,8 @@ document.addEventListener("click", e => {
   else if (t.dataset.filtro !== undefined) { filtro = t.dataset.filtro; pintarArmario(); }
   else if (t.dataset.abrir) abrir(t.dataset.abrir);
   else if (t.dataset.cerrar !== undefined) $("#hoja").close();
+  else if (t.dataset.lado) { lado = t.dataset.lado; abrir($("#hoja-contenido").dataset.id, false); }
+  else if (t.dataset.espaldaAccion) espalda($("#hoja-contenido").dataset.id, t.dataset.espaldaAccion);
   else if (t.id === "pausa") reanudar();
   else if (t.dataset.accion) {
     e.preventDefault();

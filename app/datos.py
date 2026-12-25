@@ -1,5 +1,6 @@
 """Las prendas, en SQLite (`datos/armario.db`), y sus fotos como ficheros (`datos/fotos/<id>-original.jpg` y
-`<id>-catalogo.jpg`). La app es la única que escribe aquí; Jarvis y el resto pasan por la API."""
+`<id>-catalogo.jpg`, y si tiene espalda `<id>-espalda-original.jpg` y `<id>-espalda.jpg`). La app es la única que escribe
+aquí; Jarvis y el resto pasan por la API."""
 import json
 import secrets
 import sqlite3
@@ -9,6 +10,9 @@ from pathlib import Path
 
 # en_cola → procesando → pendiente (la revisa Eloy) → aprobada. «Repetir» vuelve a en_cola; un fallo deja «error».
 ESTADOS = ("en_cola", "procesando", "pendiente", "aprobada", "error")
+# La espalda es opcional y no pasa por revisión: '' (sin espalda) → en_cola → procesando → lista (o error).
+ESTADOS_ESPALDA = ("", "en_cola", "procesando", "lista", "error")
+FOTOS = ("original", "catalogo", "espalda-original", "espalda")
 ESQUEMA = """
 CREATE TABLE IF NOT EXISTS prendas (
     id TEXT PRIMARY KEY,
@@ -20,6 +24,8 @@ CREATE TABLE IF NOT EXISTS prendas (
     origen TEXT NOT NULL DEFAULT 'web',     -- web, carpeta o jarvis
     intentos INTEGER NOT NULL DEFAULT 0,    -- fotos de catálogo generadas (cada una cuesta)
     tokens_imagen INTEGER NOT NULL DEFAULT 0,
+    espalda TEXT NOT NULL DEFAULT '',       -- ver ESTADOS_ESPALDA
+    espalda_error TEXT NOT NULL DEFAULT '',
     creada TEXT NOT NULL,
     actualizada TEXT NOT NULL
 );
@@ -42,6 +48,7 @@ class Armario:
             c.executescript(ESQUEMA)
             # Lo que se quedó a medias al reiniciar vuelve a la cola
             c.execute("UPDATE prendas SET estado = 'en_cola' WHERE estado = 'procesando'")
+            c.execute("UPDATE prendas SET espalda = 'en_cola' WHERE espalda = 'procesando'")
             c.commit()
 
     def _bd(self) -> sqlite3.Connection:
@@ -111,11 +118,22 @@ class Armario:
             c.commit()
         return {**self._prenda(f), "estado": "procesando"}
 
+    def siguiente_espalda(self) -> dict | None:
+        """La prenda más antigua con la espalda en cola, ya marcada como «procesando»."""
+        with closing(self._bd()) as c:
+            f = c.execute("SELECT * FROM prendas WHERE espalda = 'en_cola' ORDER BY actualizada, id LIMIT 1").fetchone()
+            if not f:
+                return None
+            c.execute("UPDATE prendas SET espalda = 'procesando', espalda_error = '', actualizada = ? WHERE id = ?",
+                      (ahora(), f["id"]))
+            c.commit()
+        return {**self._prenda(f), "espalda": "procesando"}
+
     def borrar(self, id: str) -> bool:
         with closing(self._bd()) as c:
             n = c.execute("DELETE FROM prendas WHERE id = ?", (id,)).rowcount
             c.commit()
-        for cual in ("original", "catalogo"):
+        for cual in FOTOS:
             self.ruta(id, cual).unlink(missing_ok=True)
         return bool(n)
 
@@ -126,6 +144,9 @@ class Armario:
         r.update({f[0]: f[1] for f in filas})
         r["imagenes_generadas"] = sum(f[2] or 0 for f in filas)
         r["tokens_imagen"] = sum(f[3] or 0 for f in filas)
+        with closing(self._bd()) as c:
+            r["espaldas_en_proceso"] = c.execute(
+                "SELECT COUNT(*) FROM prendas WHERE espalda IN ('en_cola', 'procesando')").fetchone()[0]
         return r
 
     # --- ajustes (p. ej. la cola en pausa por falta de saldo) ---------------------

@@ -90,3 +90,21 @@ def test_reanudar(cliente):
     assert cliente.get("/api/estado").json()["pausa"] == "Sin saldo"
     cliente.post("/api/reanudar")
     assert cliente.get("/api/estado").json()["pausa"] == ""
+
+
+def test_espalda(cliente):
+    id = _subir(cliente)
+    r = cliente.delete(f"/api/prendas/{id}/espalda")
+    assert r.status_code == 200 and r.json()["espalda"] == ""
+    assert cliente.post(f"/api/prendas/{id}/espalda/repetir").status_code == 409     # no hay espalda
+    r = cliente.post(f"/api/prendas/{id}/espalda", files={"foto": ("atras.jpg", jpeg(), "image/jpeg")})
+    assert r.status_code == 200 and r.json()["espalda"] == "en_cola"
+    assert cliente.get(f"/fotos/{id}/espalda-original").status_code == 200
+    assert cliente.get(f"/fotos/{id}/espalda").status_code == 404                    # aún no generada
+    assert cliente.post(f"/api/prendas/{id}/espalda", files={"foto": ("a.jpg", jpeg(), "image/jpeg")}).status_code == 409
+    assert cliente.get("/api/estado").json()["espaldas_en_proceso"] == 1
+    assert cliente.post(f"/api/prendas/{id}/espalda", files={"foto": ("x.jpg", b"nada", "image/jpeg")}).status_code in (400, 409)
+    r = cliente.delete(f"/api/prendas/{id}/espalda")
+    assert r.json()["espalda"] == "" and cliente.get(f"/fotos/{id}/espalda-original").status_code == 404
+    assert cliente.post(f"/api/prendas/{id}/espalda", files={"foto": ("x.jpg", b"nada", "image/jpeg")}).status_code == 400
+    assert cliente.get(f"/fotos/{id}/otra").status_code == 404
