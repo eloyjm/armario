@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Instala (o actualiza) armario en el servidor, como eloy: el código en ~/armario (clon de GitHub), las claves, el
 # servicio de usuario, el despliegue automático desde main de GitHub (armario-github.timer, cada 5 min) y la
-# publicación en la tailnet. Se puede repetir. Mismo esquema que pelucos.
+# publicación en la tailnet. Se puede repetir. Mismo esquema que jarvis.
 #
 #   scripts/instalar.sh [URL de GitHub]   (por defecto, la de origin de este repo)
 #

@@ -1,19 +1,28 @@
 import asyncio
 import json
+import tempfile
 from datetime import date
+from pathlib import Path
 
-import httpx
 import pytest
 
-from app import ia, looks
+from app import ia, looks, relojes
+from app.datos import Armario
 from conftest import FICHA, jpeg
 
-RELOJES_PELUCOS = [
+COLECCION = [
     {"id": "seiko-kinetic", "nombre": "Seiko Kinetic negro", "marca": "Seiko", "modelo": "Kinetic", "tipo": "pulsera",
-     "material": "Acero", "destino": "uso", "fotos": ["a" * 32], "ia": {"resumen": "Diario y sobrio."}},
-    {"id": "rolex", "nombre": "Rolex Oyster", "tipo": "pulsera", "destino": "coleccion", "fotos": []},
-    {"id": "cauny-bolsillo", "nombre": "Cauny de bolsillo", "tipo": "bolsillo", "fotos": ["b" * 32]},
+     "material": "Acero", "destino": "uso", "fotos": ["a" * 32], "ia": {"resumen": "Diario y sobrio."}, "ponible": True},
+    {"id": "rolex", "nombre": "Rolex Oyster", "tipo": "pulsera", "destino": "coleccion", "fotos": [], "ponible": True},
+    {"id": "poljot", "nombre": "Poljot de Luxe", "tipo": "pulsera", "fotos": [], "ponible": False},   # en el relojero
+    {"id": "cauny-bolsillo", "nombre": "Cauny de bolsillo", "tipo": "bolsillo", "fotos": ["b" * 32], "ponible": True},
 ]
+
+
+def con_coleccion(armario):
+    for r in COLECCION:
+        armario.poner_reloj(r["id"], r)
+    return armario
 
 
 def prenda(id, nombre, categoria, **extra):
@@ -24,15 +33,14 @@ def prenda(id, nombre, categoria, **extra):
 PRENDAS = [prenda("a", "Polo rojo", "arriba"), prenda("b", "Chino beige", "abajo"),
            prenda("c", "Zapatilla blanca", "calzado"), prenda("d", "Vaquero", "abajo"),
            prenda("e", "Sudadera verde", "capa"), prenda("f", "Plumífero negro", "capa")]
-RELOJES = asyncio.run(looks.relojes(httpx.MockTransport(lambda r: httpx.Response(200, json=RELOJES_PELUCOS))))
+# Para la instrucción, el Seiko primero (r1)
+RELOJES = sorted(relojes.para_looks(con_coleccion(Armario(Path(tempfile.mkdtemp())))), key=lambda r: r["id"] != "seiko-kinetic")
 
 
-def test_relojes_solo_de_pulsera_y_sin_pelucos_ninguno():
+def test_en_los_looks_solo_los_de_pulsera_ponibles():
     assert [r["id"] for r in RELOJES] == ["seiko-kinetic", "rolex"]
     assert RELOJES[0]["foto"] == "a" * 32 and RELOJES[1]["foto"] == ""
     assert RELOJES[0]["modelo"] == "Seiko Kinetic" and RELOJES[0]["resumen"] == "Diario y sobrio."
-    caido = httpx.MockTransport(lambda r: httpx.Response(500))
-    assert asyncio.run(looks.relojes(caido)) == []
 
 
 def test_instruccion_con_referencias_cortas_y_prenda_fija():
@@ -82,11 +90,8 @@ def cliente(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
     from app import main
     monkeypatch.setattr(main, "DATOS", tmp_path / "datos")
-
-    async def sin_pelucos():
-        return RELOJES
-    monkeypatch.setattr(looks, "relojes", sin_pelucos)
     with TestClient(main.app) as c:
+        con_coleccion(c.app.state.armario)
         yield c
 
 
@@ -178,4 +183,24 @@ def test_api_propio(cliente, claude):
     r = cliente.post("/api/looks/propio", json={"prendas": [polo, chino], "opinar": True})
     assert r.status_code == 503 and "sin opinión" in r.json()["detail"]
     assert len(cliente.get("/api/looks").json()) == 1                         # sin opinión no se guarda
-    assert [x["id"] for x in cliente.get("/api/relojes").json()] == ["seiko-kinetic", "rolex"]
+    assert [x["id"] for x in cliente.get("/api/relojes/ponibles").json()] == ["rolex", "seiko-kinetic"]
+
+
+def test_api_coleccion_y_ponible(cliente):
+    assert [x["nombre"] for x in cliente.get("/api/relojes").json()] == [
+        "Cauny de bolsillo", "Poljot de Luxe", "Rolex Oyster", "Seiko Kinetic negro"]
+    r = cliente.patch("/api/relojes/poljot", json={"ponible": True, "ia": {"resumen": "Listo"}, "id": "otro"})
+    assert r.status_code == 200 and r.json()["ponible"] is True and r.json()["id"] == "poljot"
+    assert "poljot" in [x["id"] for x in cliente.get("/api/relojes/ponibles").json()]
+    assert cliente.patch("/api/relojes/poljot", json={"ponible": "sí"}).status_code == 400
+    assert cliente.patch("/api/relojes/poljot", json={"nombre": ""}).status_code == 400
+    assert cliente.patch("/api/relojes/nada", json={"ponible": True}).status_code == 404
+    assert cliente.patch("/api/relojes/poljot", content=b"no").status_code == 400
+    assert cliente.delete("/api/relojes/poljot").status_code == 204
+    assert cliente.delete("/api/relojes/poljot").status_code == 404
+
+
+def test_foto_de_reloj(cliente):
+    cliente.app.state.armario.fotos_relojes.joinpath("c" * 32).write_bytes(jpeg())
+    r = cliente.get("/relojes/foto/" + "c" * 32)
+    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
