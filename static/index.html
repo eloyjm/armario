@@ -57,6 +57,22 @@ h1, h2, h3 { margin: 0; }
 .reloj-chip img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
 #pie-crear .boton:not(.principal) { flex: none; padding: 0 26px; }
 .retocar { justify-self: start; border: 0; background: none; color: var(--tenue); font-size: 13px; text-decoration: underline; padding: 4px 2px; cursor: pointer; }
+.aviso.compras { background: var(--suave); }
+.aviso.compras .numero { background: var(--verde); }
+.aviso.compras small { color: var(--tenue); }
+.falta { display: grid; gap: 10px; border-top: 1px solid var(--linea); padding-top: 16px; }
+.falta h3 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.productos { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 4px; }
+.productos::-webkit-scrollbar { display: none; }
+.producto { flex: none; width: 152px; display: grid; gap: 5px; align-content: start; color: inherit; text-decoration: none; }
+.producto img { width: 152px; height: 203px; object-fit: cover; border-radius: 14px; background: var(--suave); }
+.producto .tienda { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--tenue); }
+.producto .nombre { font-size: 13.5px; font-weight: 500; line-height: 1.25; }
+.producto .precio { font-size: 14px; font-weight: 700; }
+.producto small { font-size: 12px; color: var(--tenue); line-height: 1.35; }
+.sobra { background: var(--suave); border-radius: 14px; padding: 10px 12px; display: grid; gap: 2px; }
+.sobra strong { font-size: 14px; }
+.sobra span { font-size: 13px; color: var(--tenue); }
 .aviso-perfil { background: var(--ocre-suave); border-radius: 14px; padding: 10px 12px; font-size: 13.5px; margin: 0; }
 .buscar { display: flex; align-items: center; gap: 10px; background: var(--suave); border-radius: 999px; padding: 0 16px; min-height: 46px; }
 .buscar input { border: 0; background: none; outline: none; flex: 1; min-width: 0; font-size: 15px; padding: 12px 0; }
@@ -222,6 +238,11 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
       <span class="cuerpo"><strong>Prendas por revisar</strong><small>Fotos de catálogo listas para aprobar</small></span>
       <span aria-hidden="true" style="font-size: 18px">→</span>
     </button>
+    <button class="aviso compras" id="abrir-compras">
+      <span class="numero" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 8h14l-1 12H6z"></path><path d="M9 8a3 3 0 0 1 6 0"></path></svg></span>
+      <span class="cuerpo"><strong>¿Qué te falta?</strong><small id="compras-sub">Claude mira tu armario y busca en Zara, Pull&amp;Bear y Bershka</small></span>
+      <span aria-hidden="true" style="font-size: 18px">→</span>
+    </button>
     <div class="rejilla" id="rejilla"></div>
   </section>
 
@@ -285,6 +306,7 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 </nav>
 
 <dialog id="figura" aria-label="Look en vertical"><div class="hoja" id="figura-contenido"></div></dialog>
+<dialog id="compras" aria-label="Qué te falta"><div class="hoja" id="compras-contenido"></div></dialog>
 <dialog id="crear" aria-label="Crear tu conjunto"><div class="hoja" id="crear-contenido"></div></dialog>
 <dialog id="perfil" aria-label="Tu perfil"><div class="hoja" id="perfil-contenido"></div></dialog>
 <dialog id="hoja" aria-label="Ficha de la prenda"><div class="hoja" id="hoja-contenido"></div></dialog>
@@ -677,6 +699,68 @@ function verFigura(tanda, n) {
   $("#figura").showModal();
   $("#figura-contenido").scrollTop = 0;
 }
+
+// --- Qué te falta: análisis del armario y productos de Zara, Pull&Bear y Bershka (el último se guarda) ---------
+let comprasDatos = null, analizando = false;
+const TIENDAS = { zara: "Zara", pullandbear: "Pull&Bear", bershka: "Bershka" };
+const euros = n => n == null ? "" : n.toLocaleString("es-ES", { style: "currency", currency: "EUR" });
+
+function subCompras() {
+  if (!comprasDatos) return;
+  const d = new Date(comprasDatos.fecha).toLocaleDateString("es-ES", { day: "numeric", month: "long" });
+  $("#compras-sub").textContent = `${comprasDatos.faltan.length} ideas de compra · ${d}`;
+}
+
+function pintarCompras(error = "") {
+  const c = comprasDatos;
+  const nombre = id => prendas.find(p => p.id === id)?.ficha.nombre;
+  const producto = p => `<a class="producto" href="${esc(p.url)}" target="_blank" rel="noopener">
+      <img src="${esc(p.foto)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+      <span class="tienda">${esc(TIENDAS[p.tienda] || p.tienda)}</span>
+      <span class="nombre">${esc(p.nombre)}</span>
+      <span class="precio">${euros(p.precio)}</span>
+      ${p.por_que ? `<small>${esc(p.por_que)}</small>` : ""}</a>`;
+  const falta = f => `<section class="falta">
+      <h3>${esc(f.que)}</h3>
+      <p class="porque">${esc(f.por_que)}</p>
+      ${f.combina.length ? `<div class="pastillas">${f.combina.map(nombre).filter(Boolean).map(n => `<span class="pastilla">Con ${esc(n)}</span>`).join("")}</div>` : ""}
+      ${f.productos.length ? `<div class="productos">${f.productos.map(producto).join("")}</div>`
+        : `<p class="nota">No he encontrado nada que valga ahora en las tres tiendas.</p>`}
+    </section>`;
+  $("#compras-contenido").innerHTML = `
+    <div class="arriba-hoja" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <button class="boton redondo" data-cerrar-compras aria-label="Volver al armario">←</button>
+      <h2 style="font-size:19px;flex:1">¿Qué te falta?</h2>
+    </div>
+    ${analizando ? `<div class="cargando"><i></i>Claude está mirando tu armario y buscando en Zara, Pull&amp;Bear y Bershka… (alrededor de un minuto)</div>` : ""}
+    ${!c && !analizando ? `<p class="nota" style="font-size:14px">Claude mira tus prendas y tu perfil, te dice qué te falta y de qué tienes de más, y busca en Zara, Pull&amp;Bear y Bershka lo que mejor combina con lo que ya tienes.</p>` : ""}
+    ${c ? `<p class="porque" style="font-size:15px">${esc(c.resumen)}</p>
+      ${c.faltan.map(falta).join("")}
+      ${c.sobran.length ? `<section class="falta"><h3>De esto tienes de más</h3>${c.sobran.map(s => `<div class="sobra"><strong>${esc(s.que)}</strong><span>${esc(s.por_que)}</span></div>`).join("")}</section>` : ""}
+      <p class="nota">Análisis del ${new Date(c.fecha).toLocaleString("es-ES", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. Precios y existencias de ese momento.</p>` : ""}
+    <p class="error">${esc(error)}</p>
+    <div class="pie"><button class="boton principal" id="analizar-compras" ${analizando ? "disabled" : ""}>${c ? "Volver a analizar" : "Analizar mi armario"}</button></div>`;
+}
+
+async function analizarCompras() {
+  if (analizando) return;
+  analizando = true;
+  pintarCompras();
+  let error = "";
+  try { comprasDatos = (await api("/api/compras", json("POST"))).compras; subCompras(); }
+  catch (e) { error = e.message; }
+  analizando = false;
+  if ($("#compras").open) pintarCompras(error);
+}
+
+$("#abrir-compras").onclick = () => { pintarCompras(); $("#compras").showModal(); $("#compras").scrollTop = 0; };
+document.addEventListener("click", e => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  if (t.dataset.cerrarCompras !== undefined) $("#compras").close();
+  else if (t.id === "analizar-compras") analizarCompras();
+});
+api("/api/compras").then(r => { comprasDatos = r.compras; subCompras(); }).catch(() => {});
 
 // --- Crear tu conjunto: eliges las prendas (y el reloj) a mano; Claude opina si se lo pides ---------------------
 let seleccion = new Set(), relojElegido = "", relojesLista = null, guardandoPropio = false;

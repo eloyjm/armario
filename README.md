@@ -58,6 +58,16 @@ Los relojes se leen de la API de pelucos (`ARMARIO_PELUCOS_URL`, por defecto `ht
 dueña: solo lectura y solo los de pulsera; su foto se sirve a través del armario (`/relojes/foto/<id>`). Si pelucos
 no contesta, los looks salen sin reloj.
 
+## Qué te falta
+
+En la vista Armario, «¿Qué te falta?»: Claude mira las prendas aprobadas y el perfil y dice qué falta (hasta 5, con
+las prendas suyas con las que combinaría) y de qué hay de más; cada falta se busca en Zara, Pull&Bear y Bershka
+(`app/tiendas.py`, ropa de hombre de la tienda de España) y Claude elige hasta 3 productos que combinen con lo que ya
+tiene, con precio, foto y enlace. Tarda ~30-60 s; el último análisis se guarda (`ajustes`, clave `compras`).
+
+Las tiendas no tienen API pública: se usa la misma búsqueda que sus webs (Inditex, `itxrest`). Si una tienda cambia
+su web o la bloquea, sale vacía y las otras siguen. La foto del producto es la de su primer color.
+
 ## Perfil
 
 El botón de la cabecera abre «Tu perfil»: lo que Eloy cuenta de sí mismo (altura, complexión, tallas, estilo, colores
@@ -77,6 +87,7 @@ corregir. El perfil se guarda en `ajustes` (clave `perfil`) y va en cada petici�
 | `app/fotos.py` | Pillow: abrir (también HEIC), girar, reducir y guardar en JPEG |
 | `app/datos.py` | SQLite (`datos/armario.db`) y las fotos (`datos/fotos/<id>-original.jpg`, `<id>-catalogo.jpg` y, si hay espalda, `<id>-espalda-original.jpg` y `<id>-espalda.jpg`) |
 | `app/looks.py` | Looks a partir de una petición, con los relojes de pelucos y el perfil |
+| `app/compras.py`, `app/tiendas.py` | «Qué te falta»: el análisis con Claude y la búsqueda en Zara, Pull&Bear y Bershka |
 | `app/perfil.py` | El perfil: campos, análisis de las fotos de cara y cuerpo con Claude y el texto para los looks |
 | `static/index.html` | La web: Armario, Looks, Revisar y Subir |
 | `static/logo.svg`, `icono-*.png`, `manifest.webmanifest` | Logo (percha con el punto ocre), iconos para el móvil; servidos en `/estaticos/` |
@@ -89,7 +100,7 @@ del chat de finanzas si falta; si no, `claude setup-token`).
 API: `GET /api/prendas[?estado=pendiente,aprobada]`, `GET|PATCH|DELETE /api/prendas/<id>`, `POST /api/prendas`
 (multipart: `foto`, `nota`, `origen`), `POST /api/prendas/<id>/aprobar`, `POST /api/prendas/<id>/repetir`
 (`{"indicacion": …}`), `POST|DELETE /api/prendas/<id>/espalda` (multipart: `foto`), `POST /api/prendas/<id>/espalda/repetir`,
-`POST /api/looks` (`{"peticion": …, "prenda": <id opcional>}`), `POST /api/looks/propio` (`{"titulo", "prendas": [ids], "reloj", "opinar"}`), `GET /api/relojes`, `GET|PUT /api/perfil`, `POST /api/perfil/foto`
+`POST /api/looks` (`{"peticion": …, "prenda": <id opcional>}`), `POST /api/looks/propio` (`{"titulo", "prendas": [ids], "reloj", "opinar"}`), `GET /api/relojes`, `GET|POST /api/compras`, `GET|PUT /api/perfil`, `POST /api/perfil/foto`
 (multipart: `foto`, `tipo` = cara | cuerpo), `GET /api/looks`, `DELETE /api/looks/<id>`,
 `GET /relojes/foto/<id>`, `GET /api/estado`, `GET /api/opciones`, `POST /api/reanudar`,
 `GET /fotos/<id>/original|catalogo|espalda-original|espalda|recorte`, `GET /salud`. Estados: `en_cola` → `procesando` →
