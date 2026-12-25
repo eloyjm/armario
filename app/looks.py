@@ -1,0 +1,139 @@
+"""Looks a partir de una petición («cena un poco formal») con las prendas aprobadas y un reloj de pelucos.
+
+Una sola pregunta de texto a Gemini (gratis): no se genera ninguna imagen, el look se enseña con las fotos de
+catálogo que ya hay. A Gemini se le pasan las prendas y los relojes con referencias cortas (p1, r1…) y lo que
+devuelve se comprueba: solo vale lo que existe. Los relojes se leen de la API de pelucos (es su dueña), solo los de
+pulsera; si pelucos no contesta, los looks salen sin reloj.
+"""
+import logging
+import os
+import re
+from datetime import date
+
+import httpx
+
+from . import ia
+
+log = logging.getLogger("armario")
+PELUCOS_URL = os.environ.get("ARMARIO_PELUCOS_URL", "http://127.0.0.1:8100")
+MAX_LOOKS = 3
+ID_FOTO_RELOJ = re.compile(r"^[0-9a-f]{32}$")
+DESTINOS = {"uso": "de diario", "coleccion": "de colección (para ocasiones)", "decidir": "por decidir"}
+
+INSTRUCCION = """\
+Eres un estilista personal. Monta looks con las prendas de este armario (y solo con ellas) para esta petición:
+«{peticion}»
+{fija}Hoy es {hoy} ({temporada}); si la petición no dice otra cosa, viste para esta época.
+
+Prendas (referencia: nombre · tipo · categoría · color · estampado · tejido · corte · formalidad 1-5 · abrigo 1-5 · \
+temporada):
+{prendas}
+
+Relojes:
+{relojes}
+
+Reglas:
+- Hasta {maximo} looks, distintos entre sí de verdad (no cambies solo una prenda). Si el armario no da para tantos \
+buenos, devuelve menos.
+- Cada look: una prenda de arriba (o un conjunto) y una de abajo, calzado si hay alguno que encaje, una capa si hace \
+falta por el frío o el estilo, y accesorios solo si suman. Nunca dos prendas de abajo ni dos calzados.
+- Ajusta la formalidad y el abrigo a la ocasión y a la época; cuida que los colores combinen.
+- Reloj: el que mejor vaya con cada look (referencia r…), o null si no hay relojes. Los de colección, solo para \
+ocasiones que lo merezcan.
+- «porque»: una o dos frases concretas en español (colores, formalidad, por qué el reloj), sin adornos.
+- «aviso»: si al armario le falta algo para esta petición (p. ej. no hay calzado formal), dilo en una frase; si no, "".
+
+Devuelve SOLO este JSON:
+{{"looks": [{{"titulo": "2 a 4 palabras", "prendas": ["p1", "p7"], "reloj": "r2", "porque": "…"}}], "aviso": ""}}\
+"""
+
+
+def temporada(hoy: date) -> str:
+    return {12: "invierno", 1: "invierno", 2: "invierno", 6: "verano", 7: "verano", 8: "verano",
+            9: "verano"}.get(hoy.month, "entretiempo")
+
+
+async def relojes(transport: httpx.AsyncBaseTransport | None = None) -> list[dict]:
+    """Los relojes de pulsera de pelucos, con lo justo para elegir y enseñarlos. Vacío si pelucos no contesta."""
+    try:
+        async with httpx.AsyncClient(timeout=10, transport=transport) as c:
+            r = await c.get(f"{PELUCOS_URL}/api/relojes")
+            r.raise_for_status()
+            datos = r.json()
+    except (httpx.HTTPError, ValueError) as e:
+        log.warning("Pelucos no contesta (%s): looks sin reloj", type(e).__name__)
+        return []
+    salida = []
+    for x in datos if isinstance(datos, list) else []:
+        if not isinstance(x, dict) or x.get("tipo") != "pulsera" or not x.get("id"):
+            continue
+        fotos = [f for f in x.get("fotos") or [] if isinstance(f, str) and ID_FOTO_RELOJ.match(f)]
+        salida.append({"id": str(x["id"]), "nombre": str(x.get("nombre") or x.get("modelo") or x["id"]),
+                       "modelo": " ".join(str(x.get(k) or "") for k in ("marca", "modelo")).strip(),
+                       "material": str(x.get("material") or ""), "destino": str(x.get("destino") or ""),
+                       "resumen": str((x.get("ia") or {}).get("resumen") or ""), "foto": fotos[0] if fotos else ""})
+    return salida
+
+
+def _linea_prenda(ref: str, p: dict) -> str:
+    f = p["ficha"]
+    color = f.get("color_principal", "")
+    if f.get("colores_secundarios"):
+        color += f" ({', '.join(f['colores_secundarios'])})"
+    partes = [f.get("nombre", ""), f.get("tipo", ""), f.get("categoria", ""), color, f.get("estampado", ""),
+              f.get("tejido", ""), f.get("corte", ""), f"formalidad {f.get('formalidad', '?')}",
+              f"abrigo {f.get('abrigo', '?')}", f.get("temporada", "")]
+    return f"{ref}: " + " · ".join(x for x in partes if x)
+
+
+def _linea_reloj(ref: str, r: dict) -> str:
+    partes = [r["nombre"], r["modelo"], r["material"], DESTINOS.get(r["destino"], ""), r["resumen"]]
+    return f"{ref}: " + " · ".join(x for x in partes if x)
+
+
+def instruccion(prendas: list[dict], relojes_: list[dict], peticion: str, fija: dict | None, hoy: date) -> str:
+    return INSTRUCCION.format(
+        peticion=peticion or "un look que vaya bien con la prenda indicada",
+        fija=f"Todos los looks tienen que llevar esta prenda: {fija['ficha'].get('nombre')} "
+             f"(referencia p{prendas.index(fija) + 1}).\n" if fija else "",
+        hoy=hoy.isoformat(), temporada=temporada(hoy),
+        prendas="\n".join(_linea_prenda(f"p{i}", p) for i, p in enumerate(prendas, 1)),
+        relojes="\n".join(_linea_reloj(f"r{i}", r) for i, r in enumerate(relojes_, 1)) or "(ninguno)",
+        maximo=MAX_LOOKS)
+
+
+def limpiar(respuesta: dict, prendas: list[dict], relojes_: list[dict], fija: dict | None) -> dict:
+    """Solo lo que existe: prendas y relojes por su referencia, sin repetir; la prenda fija siempre dentro; un look
+    con menos de dos prendas no vale. Ninguno válido es un error."""
+    por_ref = {f"p{i}": p for i, p in enumerate(prendas, 1)}
+    reloj_ref = {f"r{i}": r for i, r in enumerate(relojes_, 1)}
+    looks = []
+    for l in respuesta.get("looks") or []:
+        if not isinstance(l, dict):
+            continue
+        ids = []
+        for ref in l.get("prendas") or []:
+            p = por_ref.get(str(ref).strip().lower())
+            if p and p["id"] not in ids:
+                ids.append(p["id"])
+        if fija and fija["id"] not in ids:
+            ids.insert(0, fija["id"])
+        if len(ids) < 2:
+            continue
+        r = reloj_ref.get(str(l.get("reloj") or "").strip().lower())
+        looks.append({"titulo": str(l.get("titulo") or "Look").strip()[:60], "prendas": ids,
+                      "reloj": {"id": r["id"], "nombre": r["nombre"], "foto": r["foto"]} if r else None,
+                      "porque": str(l.get("porque") or "").strip()[:500]})
+        if len(looks) == MAX_LOOKS:
+            break
+    if not looks:
+        raise ia.IAError("Gemini no ha devuelto ningún look que se pueda montar con tu armario. Prueba otra vez.")
+    return {"looks": looks, "aviso": str(respuesta.get("aviso") or "").strip()[:300]}
+
+
+async def montar(prendas: list[dict], relojes_: list[dict], peticion: str, fija: dict | None, clave: str,
+                 hoy: date | None = None, transport: httpx.AsyncBaseTransport | None = None) -> dict:
+    """Los looks para la petición. `prendas`: las aprobadas; `fija`: una de ellas que tiene que ir en todos."""
+    texto = instruccion(prendas, relojes_, peticion, fija, hoy or date.today())
+    respuesta = await ia._preguntar(None, texto, clave, transport, temperatura=0.7)
+    return limpiar(respuesta, prendas, relojes_, fija)

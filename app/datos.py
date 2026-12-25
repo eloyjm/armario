@@ -29,6 +29,13 @@ CREATE TABLE IF NOT EXISTS prendas (
     creada TEXT NOT NULL,
     actualizada TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS looks (
+    id TEXT PRIMARY KEY,
+    peticion TEXT NOT NULL DEFAULT '',      -- lo que pidió Eloy («cena un poco formal»)
+    prenda TEXT NOT NULL DEFAULT '',        -- la prenda con la que tenía que ir, si la había
+    resultado TEXT NOT NULL,                -- JSON: looks (prendas, reloj, porqué) y aviso
+    creado TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL);
 """
 
@@ -148,6 +155,27 @@ class Armario:
             r["espaldas_en_proceso"] = c.execute(
                 "SELECT COUNT(*) FROM prendas WHERE espalda IN ('en_cola', 'procesando')").fetchone()[0]
         return r
+
+    # --- looks ------------------------------------------------------------------
+    def guardar_look(self, peticion: str, prenda: str, resultado: dict) -> dict:
+        look = {"id": secrets.token_hex(16), "peticion": peticion, "prenda": prenda, "resultado": resultado,
+                "creado": ahora()}
+        with closing(self._bd()) as c:
+            c.execute("INSERT INTO looks (id, peticion, prenda, resultado, creado) VALUES (?, ?, ?, ?, ?)",
+                      (look["id"], peticion, prenda, json.dumps(resultado, ensure_ascii=False), look["creado"]))
+            c.commit()
+        return look
+
+    def listar_looks(self, limite: int = 30) -> list[dict]:
+        with closing(self._bd()) as c:
+            filas = c.execute("SELECT * FROM looks ORDER BY creado DESC, rowid DESC LIMIT ?", (limite,)).fetchall()
+        return [{**dict(f), "resultado": json.loads(f["resultado"])} for f in filas]
+
+    def borrar_look(self, id: str) -> bool:
+        with closing(self._bd()) as c:
+            n = c.execute("DELETE FROM looks WHERE id = ?", (id,)).rowcount
+            c.commit()
+        return bool(n)
 
     # --- ajustes (p. ej. la cola en pausa por falta de saldo) ---------------------
     def ajuste(self, clave: str, defecto: str = "") -> str:

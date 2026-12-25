@@ -33,6 +33,19 @@ en la ficha («Delante | Espalda») y se puede repetir, cambiar o quitar. En la 
 Una prenda tarda ~30 s; la cola va de una en una. Si OpenAI se queda sin saldo, la cola se pausa 30 min (o hasta
 pulsar «Reanudar la cola») en lugar de fallar prenda a prenda; si Gemini u OpenAI están saturados, se reintenta.
 
+## Looks
+
+En la pestaña «Looks» se escribe para qué es («cena un poco formal», «oficina con frío») y Gemini monta hasta tres
+looks con las prendas aprobadas, cada uno con un reloj de [pelucos](https://github.com/eloyjm/pelucos) y una o dos
+frases de por qué; si al armario le falta algo para esa ocasión, lo avisa. Desde la ficha de una prenda, «Montar un
+look con esta prenda» hace que vaya en todos. Es una sola pregunta de texto a Gemini (gratis): no se genera ninguna
+imagen, se enseñan las fotos de catálogo. Lo que devuelve se comprueba (solo prendas y relojes que existen) y se
+guarda para volver a verlo.
+
+Los relojes se leen de la API de pelucos (`ARMARIO_PELUCOS_URL`, por defecto `http://127.0.0.1:8100`), que es su
+dueña: solo lectura y solo los de pulsera; su foto se sirve a través del armario (`/relojes/foto/<id>`). Si pelucos
+no contesta, los looks salen sin reloj.
+
 ## Cómo está hecho
 
 | Fichero | Qué hace |
@@ -42,7 +55,8 @@ pulsar «Reanudar la cola») en lugar de fallar prenda a prenda; si Gemini u Ope
 | `app/ia.py` | Gemini (ficha) y OpenAI (foto de catálogo), con sus instrucciones |
 | `app/fotos.py` | Pillow: abrir (también HEIC), girar, reducir y guardar en JPEG |
 | `app/datos.py` | SQLite (`datos/armario.db`) y las fotos (`datos/fotos/<id>-original.jpg`, `<id>-catalogo.jpg` y, si hay espalda, `<id>-espalda-original.jpg` y `<id>-espalda.jpg`) |
-| `static/index.html` | La web: Armario, Por revisar y Subir |
+| `app/looks.py` | Looks a partir de una petición, con los relojes de pelucos |
+| `static/index.html` | La web: Armario, Looks, Revisar y Subir |
 | `scripts/instalar.sh` | Instala o actualiza todo como eloy: clon en `~/armario`, claves, servicio, despliegue y `tailscale serve` |
 | `scripts/desplegar.sh` | Lo lanza `armario-github.timer` cada 5 min: tests → copia de la BD → avance → reinicio → `/salud` → vuelta atrás |
 
@@ -52,7 +66,8 @@ Jarvis si falta).
 API: `GET /api/prendas[?estado=pendiente,aprobada]`, `GET|PATCH|DELETE /api/prendas/<id>`, `POST /api/prendas`
 (multipart: `foto`, `nota`, `origen`), `POST /api/prendas/<id>/aprobar`, `POST /api/prendas/<id>/repetir`
 (`{"indicacion": …}`), `POST|DELETE /api/prendas/<id>/espalda` (multipart: `foto`), `POST /api/prendas/<id>/espalda/repetir`,
-`GET /api/estado`, `GET /api/opciones`, `POST /api/reanudar`,
+`POST /api/looks` (`{"peticion": …, "prenda": <id opcional>}`), `GET /api/looks`, `DELETE /api/looks/<id>`,
+`GET /relojes/foto/<id>`, `GET /api/estado`, `GET /api/opciones`, `POST /api/reanudar`,
 `GET /fotos/<id>/original|catalogo|espalda-original|espalda`, `GET /salud`. Estados: `en_cola` → `procesando` →
 `pendiente` → `aprobada`; `error`. Espalda (campo `espalda`): vacío → `en_cola` → `procesando` → `lista`; `error`.
 
