@@ -271,6 +271,32 @@ async def foto_perfil(request: Request, foto: UploadFile = File(...), tipo: str 
     return {"perfil": perfil.guardar(armario, {**perfil.leer(armario), **campos}), "aviso": aviso}
 
 
+@app.post("/api/looks/propio")
+async def conjunto_propio(request: Request):
+    """Un conjunto montado a mano: {titulo, prendas: [ids], reloj: id de pelucos o null, opinar}. Con «opinar»,
+    Claude da su opinión (y propone reloj si no hay); si no puede ahora, no se guarda y se puede guardar sin ella."""
+    datos = await _json(request)
+    ids = datos.get("prendas") if isinstance(datos.get("prendas"), list) else []
+    armario = _armario(request)
+    try:
+        resultado = await looks.propio(armario.listar(("aprobada",)), await looks.relojes(), str(datos.get("titulo") or ""),
+                                       [str(i) for i in ids], str(datos.get("reloj") or "") or None,
+                                       bool(datos.get("opinar")), perfil=perfil.texto(perfil.leer(armario)))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except ia.Saturado as e:
+        raise HTTPException(503, f"{e} Prueba en un minuto o guárdalo sin opinión.")
+    except ia.IAError as e:
+        raise HTTPException(502, str(e))
+    return armario.guardar_look("Creado por ti", "", resultado)
+
+
+@app.get("/api/relojes")
+async def ver_relojes():
+    """Los relojes de pulsera de pelucos, para elegir uno al crear un conjunto."""
+    return await looks.relojes()
+
+
 @app.get("/api/looks")
 def listar_looks(request: Request):
     return _armario(request).listar_looks()

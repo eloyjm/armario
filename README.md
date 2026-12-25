@@ -49,6 +49,11 @@ guarda para volver a verlo. Cada look tiene «Ver en vertical»: las prendas mon
 (capa y parte de arriba, debajo la de abajo y el calzado; el reloj y los accesorios al lado), a escala aproximada,
 con las fotos de catálogo recortadas (`/fotos/<id>/recorte`: sin el blanco de alrededor y con el fondo en blanco puro).
 
+**Crear el tuyo**: «+ Crear el mío con tus prendas» abre el armario por categorías para elegir prendas (y un reloj).
+Se guarda en el mismo historial («Creado por ti») con su vista en vertical. «Guardar y que opine Claude» le pide una
+opinión sincera (con las mismas reglas de siluetas y el perfil) y, si no has elegido reloj, que proponga uno. Cada look
+tiene «Retocar este look» (o «Editar» en los tuyos), que abre el editor con esas prendas para cambiar alguna.
+
 Los relojes se leen de la API de pelucos (`ARMARIO_PELUCOS_URL`, por defecto `http://127.0.0.1:8100`), que es su
 dueña: solo lectura y solo los de pulsera; su foto se sirve a través del armario (`/relojes/foto/<id>`). Si pelucos
 no contesta, los looks salen sin reloj.
@@ -84,7 +89,7 @@ del chat de finanzas si falta; si no, `claude setup-token`).
 API: `GET /api/prendas[?estado=pendiente,aprobada]`, `GET|PATCH|DELETE /api/prendas/<id>`, `POST /api/prendas`
 (multipart: `foto`, `nota`, `origen`), `POST /api/prendas/<id>/aprobar`, `POST /api/prendas/<id>/repetir`
 (`{"indicacion": …}`), `POST|DELETE /api/prendas/<id>/espalda` (multipart: `foto`), `POST /api/prendas/<id>/espalda/repetir`,
-`POST /api/looks` (`{"peticion": …, "prenda": <id opcional>}`), `GET|PUT /api/perfil`, `POST /api/perfil/foto`
+`POST /api/looks` (`{"peticion": …, "prenda": <id opcional>}`), `POST /api/looks/propio` (`{"titulo", "prendas": [ids], "reloj", "opinar"}`), `GET /api/relojes`, `GET|PUT /api/perfil`, `POST /api/perfil/foto`
 (multipart: `foto`, `tipo` = cara | cuerpo), `GET /api/looks`, `DELETE /api/looks/<id>`,
 `GET /relojes/foto/<id>`, `GET /api/estado`, `GET /api/opciones`, `POST /api/reanudar`,
 `GET /fotos/<id>/original|catalogo|espalda-original|espalda|recorte`, `GET /salud`. Estados: `en_cola` → `procesando` →

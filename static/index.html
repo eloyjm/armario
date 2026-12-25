@@ -47,6 +47,16 @@ h1, h2, h3 { margin: 0; }
 .bloque-perfil h3 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
 .bloque-perfil .subir-foto { justify-self: start; cursor: pointer; display: inline-flex; color: var(--texto); font-size: 13.5px; }
 .bloque-perfil .subir-foto input { display: none; }
+.elegir .tarjeta .foto { position: relative; }
+.elegir .tarjeta[aria-pressed="true"] .foto { box-shadow: inset 0 0 0 3px var(--verde); }
+.elegir .tarjeta[aria-pressed="true"] .foto::after { content: "✓"; position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; background: var(--verde); color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.elegir .tarjeta[aria-pressed="true"] .nombre { font-weight: 700; }
+.grupo-elegir { display: grid; gap: 10px; }
+.grupo-elegir h3 { font-size: 15px; font-weight: 700; }
+.reloj-chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; }
+.reloj-chip img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
+#pie-crear .boton:not(.principal) { flex: none; padding: 0 26px; }
+.retocar { justify-self: start; border: 0; background: none; color: var(--tenue); font-size: 13px; text-decoration: underline; padding: 4px 2px; cursor: pointer; }
 .aviso-perfil { background: var(--ocre-suave); border-radius: 14px; padding: 10px 12px; font-size: 13.5px; margin: 0; }
 .buscar { display: flex; align-items: center; gap: 10px; background: var(--suave); border-radius: 999px; padding: 0 16px; min-height: 46px; }
 .buscar input { border: 0; background: none; outline: none; flex: 1; min-width: 0; font-size: 15px; padding: 12px 0; }
@@ -231,6 +241,7 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
         <button type="button" class="chip" data-sugerencia="Boda de día">Boda de día</button>
       </div>
       <p class="error" id="error-look"></p>
+      <button type="button" class="boton pequeno" id="crear-propio" style="justify-self: start">+ Crear el mío con tus prendas</button>
     </form>
     <div id="looks" style="display: grid; gap: 26px"></div>
   </section>
@@ -274,6 +285,7 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 </nav>
 
 <dialog id="figura" aria-label="Look en vertical"><div class="hoja" id="figura-contenido"></div></dialog>
+<dialog id="crear" aria-label="Crear tu conjunto"><div class="hoja" id="crear-contenido"></div></dialog>
 <dialog id="perfil" aria-label="Tu perfil"><div class="hoja" id="perfil-contenido"></div></dialog>
 <dialog id="hoja" aria-label="Ficha de la prenda"><div class="hoja" id="hoja-contenido"></div></dialog>
 
@@ -612,7 +624,8 @@ function pintarLook(l, tanda, i) {
     <div class="collage">${l.prendas.map(tarjetaPrenda).join("")}</div>
     ${l.reloj ? `<div class="reloj">${l.reloj.foto ? `<img src="/relojes/foto/${esc(l.reloj.foto)}" alt="" loading="lazy">` : ""}
       <span><small>Reloj</small>${esc(l.reloj.nombre)}</span></div>` : ""}
-    ${l.porque ? `<p class="porque">${esc(l.porque)}</p>` : ""}
+    ${l.porque ? `<p class="porque">${l.propio ? "<strong>Claude:</strong> " : ""}${esc(l.porque)}</p>` : ""}
+    <button class="retocar" data-retocar="${tanda}" data-n="${i}">${l.propio ? "Editar" : "Retocar este look"}</button>
   </article>`;
 }
 
@@ -664,6 +677,91 @@ function verFigura(tanda, n) {
   $("#figura").showModal();
   $("#figura-contenido").scrollTop = 0;
 }
+
+// --- Crear tu conjunto: eliges las prendas (y el reloj) a mano; Claude opina si se lo pides ---------------------
+let seleccion = new Set(), relojElegido = "", relojesLista = null, guardandoPropio = false;
+
+async function abrirCrear(base) {
+  seleccion = new Set((base?.prendas || []).filter(id => prendas.some(p => p.id === id && p.estado === "aprobada")));
+  relojElegido = base?.reloj?.id || "";
+  if (!relojesLista) relojesLista = await api("/api/relojes").catch(() => []);
+  pintarCrear(base ? (base.propio ? base.titulo : `${base.titulo} (retocado)`) : "");
+  $("#crear").showModal();
+  $("#crear").scrollTop = 0;
+}
+
+function pintarCrear(titulo) {
+  const aprobadas = prendas.filter(p => p.estado === "aprobada");
+  const grupos = Object.keys(CATEGORIAS).map(c => [c, aprobadas.filter(p => p.ficha.categoria === c)]).filter(([, l]) => l.length);
+  const tarjeta = p => `<button class="tarjeta" data-elegir="${p.id}" aria-pressed="${seleccion.has(p.id)}"><span class="foto"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></span>
+    <span class="nombre">${esc(p.ficha.nombre)}</span></button>`;
+  const chipReloj = r => `<button class="chip reloj-chip" data-reloj="${esc(r.id)}" aria-pressed="${relojElegido === r.id}">${r.foto ? `<img src="/relojes/foto/${esc(r.foto)}" alt="">` : ""}${esc(r.nombre)}</button>`;
+  $("#crear-contenido").innerHTML = `
+    <div class="arriba-hoja" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <button class="boton redondo" data-cerrar-crear aria-label="Volver a los looks">←</button>
+      <h2 style="font-size:19px;flex:1">Tu conjunto</h2>
+      <span class="nota" id="crear-n"></span>
+    </div>
+    <form class="ficha" style="grid-template-columns:1fr" onsubmit="return false">
+      <label>Nombre<input id="crear-titulo" value="${esc(titulo)}" placeholder="Mi conjunto" maxlength="60"></label>
+    </form>
+    ${grupos.map(([c, l]) => `<section class="grupo-elegir"><h3>${CATEGORIAS[c]}</h3><div class="collage elegir">${l.map(tarjeta).join("")}</div></section>`).join("")}
+    <section class="grupo-elegir"><h3>Reloj</h3>
+      <div class="chips" style="flex-wrap:wrap"><button class="chip" data-reloj="" aria-pressed="${!relojElegido}">${relojesLista.length ? "Que elija Claude / ninguno" : "Sin reloj"}</button>${relojesLista.map(chipReloj).join("")}</div>
+    </section>
+    <p class="error" id="error-crear"></p>
+    <div class="pie" id="pie-crear">
+      <button class="boton" data-guardar-propio="0">Guardar</button>
+      <button class="boton principal" data-guardar-propio="1">Guardar y que opine Claude</button>
+    </div>`;
+  contarCrear();
+}
+
+function contarCrear() {
+  const n = seleccion.size;
+  $("#crear-n").textContent = n ? `${n} ${n === 1 ? "prenda" : "prendas"}` : "";
+}
+
+async function guardarPropio(opinar) {
+  if (guardandoPropio) return;
+  $("#error-crear").textContent = "";
+  if (seleccion.size < 2) { $("#error-crear").textContent = "Elige al menos dos prendas."; return; }
+  guardandoPropio = true;
+  const pie = $("#pie-crear"), antes = pie.innerHTML;
+  if (opinar) pie.innerHTML = `<div class="cargando" style="flex:1"><i></i>Claude está mirando tu conjunto…</div>`;
+  try {
+    // En el orden del armario: capas, arriba, abajo, calzado… (así se ven igual que los de Claude)
+    const orden = Object.keys(CATEGORIAS);
+    const ids = [...seleccion].sort((a, b) => orden.indexOf(prendas.find(p => p.id === a)?.ficha.categoria) - orden.indexOf(prendas.find(p => p.id === b)?.ficha.categoria));
+    await api("/api/looks/propio", json("POST", { titulo: $("#crear-titulo").value, prendas: ids, reloj: relojElegido || null, opinar }));
+    $("#crear").close();
+    irA("looks");
+  } catch (e) {
+    pie.innerHTML = antes;
+    $("#error-crear").textContent = e.message;
+  } finally {
+    guardandoPropio = false;
+  }
+}
+
+$("#crear-propio").onclick = () => abrirCrear(null);
+document.addEventListener("click", e => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  if (t.dataset.elegir) {
+    seleccion.has(t.dataset.elegir) ? seleccion.delete(t.dataset.elegir) : seleccion.add(t.dataset.elegir);
+    t.setAttribute("aria-pressed", seleccion.has(t.dataset.elegir));
+    contarCrear();
+  } else if (t.dataset.reloj !== undefined) {
+    relojElegido = t.dataset.reloj;
+    document.querySelectorAll("#crear [data-reloj]").forEach(b => b.setAttribute("aria-pressed", b.dataset.reloj === relojElegido));
+  } else if (t.dataset.cerrarCrear !== undefined) $("#crear").close();
+  else if (t.dataset.guardarPropio) guardarPropio(t.dataset.guardarPropio === "1");
+  else if (t.dataset.retocar) {
+    const l = historial.find(h => h.id === t.dataset.retocar)?.resultado.looks[+t.dataset.n];
+    if (l) abrirCrear(l);
+  }
+});
 
 // --- Perfil: lo que cuentas de ti y lo que Claude saca de tus fotos; va en cada petición de looks -------------
 let perfilDatos = null;

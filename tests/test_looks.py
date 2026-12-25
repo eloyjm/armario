@@ -141,3 +141,41 @@ def test_api_looks_con_claude_saturado_o_mal(cliente, monkeypatch):
 def test_foto_de_reloj_solo_con_id_valido(cliente):
     assert cliente.get("/relojes/foto/..%2Fsecreto").status_code == 404
     assert cliente.get("/relojes/foto/xyz").status_code == 404
+
+
+def test_propio_sin_opinion_y_con_opinion(claude):
+    ids = [PRENDAS[0]["id"], PRENDAS[3]["id"], PRENDAS[0]["id"]]
+    r = asyncio.run(looks.propio(PRENDAS, RELOJES, "  ", ids, "rolex", False))
+    l = r["looks"][0]
+    assert l == {"titulo": "Mi conjunto", "prendas": [PRENDAS[0]["id"], PRENDAS[3]["id"]],
+                 "reloj": {"id": "rolex", "nombre": "Rolex Oyster", "foto": ""}, "porque": "", "propio": True}
+    assert claude.vistas == []
+    claude.respuestas = [{"opinion": "Bien, pero el chino iría mejor.", "reloj": "r1"}]
+    l = asyncio.run(looks.propio(PRENDAS, RELOJES, "Cena", ids, None, True, date(2026, 12, 25), "- Altura: 1,80"))["looks"][0]
+    assert l["porque"] == "Bien, pero el chino iría mejor." and l["reloj"]["id"] == "seiko-kinetic"
+    texto = claude.vistas[0][0]
+    assert "«Cena»" in texto and "- Polo rojo" in texto and "Chino beige" in texto and "Quién lo lleva" in texto
+    assert "r1: Seiko Kinetic" in texto and "Siluetas que casen" in texto
+    claude.respuestas = [{"opinion": "Vale.", "reloj": "r2"}]                    # con reloj elegido no lo cambia
+    l = asyncio.run(looks.propio(PRENDAS, RELOJES, "Cena", ids, "seiko-kinetic", True))["looks"][0]
+    assert l["reloj"]["id"] == "seiko-kinetic" and "Reloj: Seiko Kinetic negro." in claude.vistas[-1][0]
+
+
+@pytest.mark.parametrize("ids, reloj", [([], None), (["a" * 32], None), (["a" * 32, "z" * 32], None),
+                                        (["a" * 32, "b" * 32], "no-existe")])
+def test_propio_invalido(ids, reloj):
+    with pytest.raises(ValueError):
+        asyncio.run(looks.propio(PRENDAS, RELOJES, "", ids, reloj, False))
+
+
+def test_api_propio(cliente, claude):
+    polo, chino = _aprobar(cliente, "Polo", "arriba"), _aprobar(cliente, "Chino", "abajo")
+    assert cliente.post("/api/looks/propio", json={"prendas": [polo]}).status_code == 400
+    r = cliente.post("/api/looks/propio", json={"titulo": "Domingo", "prendas": [polo, chino], "reloj": "seiko-kinetic"})
+    assert r.status_code == 200 and r.json()["peticion"] == "Creado por ti"
+    assert r.json()["resultado"]["looks"][0]["titulo"] == "Domingo"
+    claude.respuestas = [ia.Saturado("Claude no está disponible ahora mismo.")]
+    r = cliente.post("/api/looks/propio", json={"prendas": [polo, chino], "opinar": True})
+    assert r.status_code == 503 and "sin opinión" in r.json()["detail"]
+    assert len(cliente.get("/api/looks").json()) == 1                         # sin opinión no se guarda
+    assert [x["id"] for x in cliente.get("/api/relojes").json()] == ["seiko-kinetic", "rolex"]
