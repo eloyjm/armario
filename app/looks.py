@@ -178,7 +178,7 @@ juzgarlo:
 - Las sudaderas, los jerséis y las chaquetas son capas: debajo tiene que ir una prenda de arriba.
 {siluetas}- Que la formalidad, el abrigo y los colores casen entre sí y con la época.
 Explícalo con tus palabras (sin hablar de reglas) y con nombres de prenda cortos. Si propones un cambio, que sea \
-con algo de su armario:
+con algo de su armario (si cambias la prenda de arriba por una sudadera o un jersey, di qué llevar debajo):
 {armario}
 
 Devuelve SOLO este JSON:
