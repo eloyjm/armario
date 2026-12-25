@@ -9,7 +9,7 @@ import httpx
 import pytest
 from PIL import Image
 
-FICHA_GEMINI = {
+FICHA = {
     "rotacion": 90, "proporcion": 1.2, "nombre": "Polo rojo Brave Soul", "tipo": "polo", "categoria": "arriba",
     "color_principal": "rojo", "colores_secundarios": ["negro", "blanco"], "estampado": "letras", "tejido": "piqué",
     "corte": "corto y holgado", "formalidad": 2, "abrigo": 2, "temporada": "verano",
@@ -28,18 +28,27 @@ def png_catalogo() -> bytes:
     return jpeg(32, 48, "white", "PNG")
 
 
-def gemini(vistas=None, ficha=None, codigos=()):
-    """MockTransport de Gemini: responde los `codigos` dados en orden y después la ficha."""
-    cola = list(codigos)
+class ClaudeFalso:
+    """Ocupa el sitio de claude.preguntar: apunta cada pregunta (instrucción, foto) y contesta lo que haya en
+    `respuestas` (un dict, un texto o una excepción), y después la ficha."""
+    def __init__(self):
+        self.vistas, self.respuestas = [], []
 
-    def manejar(req):
-        if vistas is not None:
-            vistas.append(req)
-        if cola:
-            return httpx.Response(cola.pop(0), json={"error": {}})
-        texto = json.dumps(FICHA_GEMINI if ficha is None else ficha)
-        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": texto}]}}]})
-    return httpx.MockTransport(manejar)
+    async def __call__(self, instruccion, foto=None):
+        self.vistas.append((instruccion, foto))
+        r = self.respuestas.pop(0) if self.respuestas else FICHA
+        if isinstance(r, Exception):
+            raise r
+        return r if isinstance(r, str) else json.dumps(r)
+
+
+@pytest.fixture(autouse=True)
+def claude(monkeypatch):
+    """Ningún test habla con Claude de verdad."""
+    from app import claude as modulo
+    falso = ClaudeFalso()
+    monkeypatch.setattr(modulo, "preguntar", falso)
+    return falso
 
 
 def openai(vistas=None, codigo=200, error=None):

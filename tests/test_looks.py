@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from app import ia, looks
-from conftest import FICHA_GEMINI, gemini, jpeg
+from conftest import FICHA, jpeg
 
 RELOJES_PELUCOS = [
     {"id": "seiko-kinetic", "nombre": "Seiko Kinetic negro", "marca": "Seiko", "modelo": "Kinetic", "tipo": "pulsera",
@@ -17,7 +17,7 @@ RELOJES_PELUCOS = [
 
 
 def prenda(id, nombre, categoria, **extra):
-    return {"id": id * 32, "estado": "aprobada", "ficha": {**FICHA_GEMINI, "nombre": nombre, "categoria": categoria,
+    return {"id": id * 32, "estado": "aprobada", "ficha": {**FICHA, "nombre": nombre, "categoria": categoria,
                                                            **extra}}
 
 
@@ -61,18 +61,17 @@ def test_limpiar_deja_solo_lo_que_existe():
     assert r["looks"][1]["reloj"] is None and r["aviso"] == "No tienes zapatos formales."
     with pytest.raises(ia.IAError):
         looks.limpiar({"looks": [{"prendas": ["p1"]}]}, PRENDAS, RELOJES, None)
+    dentro = {"looks": [{"prendas": ["p1", "p2"], "aviso": ""}, {"prendas": ["p1", "p3"], "aviso": "Faltan botas."}]}
+    assert looks.limpiar(dentro, PRENDAS, RELOJES, None)["aviso"] == "Faltan botas."
 
 
-def test_montar_pregunta_solo_texto_y_con_temperatura():
-    vistas = []
-    respuesta = {"looks": [{"titulo": "Oficina", "prendas": ["p1", "p2", "p3"], "reloj": "r2", "porque": "Sobrio."}]}
-    r = asyncio.run(looks.montar(PRENDAS, RELOJES, "oficina", None, "clave", date(2026, 12, 25),
-                                 gemini(vistas, respuesta)))
+def test_montar_pregunta_solo_texto(claude):
+    claude.respuestas = [{"looks": [{"titulo": "Oficina", "prendas": ["p1", "p2", "p3"], "reloj": "r2",
+                                     "porque": "Sobrio."}]}]
+    r = asyncio.run(looks.montar(PRENDAS, RELOJES, "oficina", None, date(2026, 12, 25)))
     assert r["looks"][0]["reloj"]["id"] == "rolex" and len(r["looks"][0]["prendas"]) == 3
-    cuerpo = json.loads(vistas[0].content)
-    partes = cuerpo["contents"][0]["parts"]
-    assert len(partes) == 1 and "«oficina»" in partes[0]["text"]               # sin foto
-    assert cuerpo["generationConfig"]["temperature"] == looks.TEMPERATURA
+    instruccion, foto = claude.vistas[0]
+    assert foto is None and "«oficina»" in instruccion
 
 
 @pytest.fixture
@@ -91,7 +90,7 @@ def cliente(tmp_path, monkeypatch):
 def _aprobar(cliente, nombre, categoria):
     r = cliente.post("/api/prendas", files={"foto": ("p.jpg", jpeg(), "image/jpeg")})
     id = r.json()["id"]
-    cliente.app.state.armario.cambiar(id, estado="aprobada", ficha={**FICHA_GEMINI, "nombre": nombre,
+    cliente.app.state.armario.cambiar(id, estado="aprobada", ficha={**FICHA, "nombre": nombre,
                                                                      "categoria": categoria})
     return id
 
@@ -99,7 +98,7 @@ def _aprobar(cliente, nombre, categoria):
 def test_api_looks(cliente, monkeypatch):
     preguntas = []
 
-    async def falso(foto, texto, clave, transport, temperatura=0):
+    async def falso(foto, texto):
         preguntas.append(texto)
         return {"looks": [{"titulo": "Cena", "prendas": ["p1", "p2"], "reloj": "r1", "porque": "Va bien."}],
                 "aviso": ""}
@@ -120,11 +119,11 @@ def test_api_looks(cliente, monkeypatch):
     assert len(cliente.get("/api/looks").json()) == 1
 
 
-def test_api_looks_con_gemini_saturado_o_mal(cliente, monkeypatch):
+def test_api_looks_con_claude_saturado_o_mal(cliente, monkeypatch):
     _aprobar(cliente, "Polo", "arriba"), _aprobar(cliente, "Chino", "abajo")
 
     async def saturado(*a, **k):
-        raise ia.Saturado("Gemini no está disponible ahora mismo (503).")
+        raise ia.Saturado("Claude no está disponible ahora mismo.")
     monkeypatch.setattr(ia, "_preguntar", saturado)
     r = cliente.post("/api/looks", json={"peticion": "cena"})
     assert r.status_code == 503 and "Prueba en un minuto" in r.json()["detail"]

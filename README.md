@@ -16,7 +16,7 @@ la copia diaria del servidor (`copia-servidor`).
    - la carpeta `~/armario/datos/entrada` (`/home/eloy/armario/datos/entrada` en FileBrowser): para subir el armario
      entero de una vez; la app la mira cada 15 s y se lleva lo que encuentra (lo que no es una foto, a `no-validas`);
    - Jarvis, cuando Eloy le manda la foto de una prenda (`POST /api/prendas` con `origen=jarvis`).
-2. **Gemini** (`gemini-3.5-flash`, gratis; con la clave de Jarvis) la mira y rellena la ficha: cuánto hay que girarla
+2. **Claude** (Sonnet 5.5, con la suscripción del servidor, como el chat de finanzas) la mira y rellena la ficha: cuánto hay que girarla
    para que quede derecha, nombre, tipo, categoría, colores, corte, textos copiados literalmente y una descripción en
    inglés de dónde está cada elemento (franjas, logos, botones…).
 3. **OpenAI** (`gpt-image-2`, de pago, unos céntimos por foto) redibuja la foto ya derecha como foto de catálogo,
@@ -26,22 +26,24 @@ la copia diaria del servidor (`copia-servidor`).
    corregir («la franja va al revés») o la descarta.
 
 **Espalda (opcional)**: desde la ficha de una prenda, «Añadir espalda» sube la foto de atrás. Solo merece la pena si
-la espalda tiene algo (estampado, número, logo); por defecto basta con la parte de delante. Gemini describe la propia
+la espalda tiene algo (estampado, número, logo); por defecto basta con la parte de delante. Claude describe la propia
 foto de atrás (sus textos, no los del delantero) y OpenAI la redibuja en vista trasera. No pasa por revisión: aparece
 en la ficha («Delante | Espalda») y se puede repetir, cambiar o quitar. En la cola van antes las prendas nuevas.
 
-Gemini es la clave gratuita de Jarvis, con un cupo diario por modelo: si el principal (`gemini-3.5-flash`) está
-saturado o sin cupo, se prueba con `gemini-3.5-flash-lite` y después con `gemini-3.1-flash-lite`.
+Claude va con el Agent SDK (`app/claude.py`, `claude-agent-sdk`): sin API key ni coste aparte, con el token de la
+suscripción (`CLAUDE_CODE_OAUTH_TOKEN`). Cada pregunta es un turno sin herramientas (ni ficheros, ni web, ni MCP) que
+devuelve JSON. El proceso de Claude ocupa ~150 MB mientras contesta: va de una pregunta en una (la cola y los looks
+esperan su turno) y no arranca con menos de 350 MB libres. El modelo se cambia con `ARMARIO_CLAUDE_MODELO`.
 
 Una prenda tarda ~30 s; la cola va de una en una. Si OpenAI se queda sin saldo, la cola se pausa 30 min (o hasta
-pulsar «Reanudar la cola») en lugar de fallar prenda a prenda; si Gemini u OpenAI están saturados, se reintenta.
+pulsar «Reanudar la cola») en lugar de fallar prenda a prenda; si Claude u OpenAI no están disponibles, se reintenta.
 
 ## Looks
 
-En la pestaña «Looks» se escribe para qué es («cena un poco formal», «oficina con frío») y Gemini monta hasta tres
+En la pestaña «Looks» se escribe para qué es («cena un poco formal», «oficina con frío») y Claude monta hasta tres
 looks con las prendas aprobadas, cada uno con un reloj de [pelucos](https://github.com/eloyjm/pelucos) y una o dos
 frases de por qué; si al armario le falta algo para esa ocasión, lo avisa. Desde la ficha de una prenda, «Montar un
-look con esta prenda» hace que vaya en todos. Es una sola pregunta de texto a Gemini (gratis): no se genera ninguna
+look con esta prenda» hace que vaya en todos. Es una sola pregunta de texto a Claude (sin coste aparte): no se genera ninguna
 imagen, se enseñan las fotos de catálogo. Lo que devuelve se comprueba (solo prendas y relojes que existen) y se
 guarda para volver a verlo. Cada look tiene «Ver en vertical»: las prendas montadas como extendidas en la cama
 (capa y parte de arriba, debajo la de abajo y el calzado; el reloj y los accesorios al lado), a escala aproximada,
@@ -57,7 +59,8 @@ no contesta, los looks salen sin reloj.
 |---|---|
 | `app/main.py` | FastAPI: la página y la API; arranca la cola |
 | `app/proceso.py` | La cola: recoge la carpeta de entrada y procesa la siguiente prenda |
-| `app/ia.py` | Gemini (ficha) y OpenAI (foto de catálogo), con sus instrucciones |
+| `app/ia.py` | Ficha (con Claude) y foto de catálogo (OpenAI), con sus instrucciones |
+| `app/claude.py` | Claude con la suscripción (Agent SDK): una pregunta con foto o sin ella, sin herramientas |
 | `app/fotos.py` | Pillow: abrir (también HEIC), girar, reducir y guardar en JPEG |
 | `app/datos.py` | SQLite (`datos/armario.db`) y las fotos (`datos/fotos/<id>-original.jpg`, `<id>-catalogo.jpg` y, si hay espalda, `<id>-espalda-original.jpg` y `<id>-espalda.jpg`) |
 | `app/looks.py` | Looks a partir de una petición, con los relojes de pelucos |
@@ -66,8 +69,8 @@ no contesta, los looks salen sin reloj.
 | `scripts/instalar.sh` | Instala o actualiza todo como eloy: clon en `~/armario`, claves, servicio, despliegue y `tailscale serve` |
 | `scripts/desplegar.sh` | Lo lanza `armario-github.timer` cada 5 min: tests → copia de la BD → avance → reinicio → `/salud` → vuelta atrás |
 
-Claves en `~/.config/armario/armario.env`: `ARMARIO_OPENAI_CLAVE` y `ARMARIO_GEMINI_CLAVE` (el instalador copia la de
-Jarvis si falta).
+Claves en `~/.config/armario/armario.env`: `ARMARIO_OPENAI_CLAVE` y `CLAUDE_CODE_OAUTH_TOKEN` (el instalador copia el
+del chat de finanzas si falta; si no, `claude setup-token`).
 
 API: `GET /api/prendas[?estado=pendiente,aprobada]`, `GET|PATCH|DELETE /api/prendas/<id>`, `POST /api/prendas`
 (multipart: `foto`, `nota`, `origen`), `POST /api/prendas/<id>/aprobar`, `POST /api/prendas/<id>/repetir`

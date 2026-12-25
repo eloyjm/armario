@@ -2,7 +2,7 @@
 se ha añadido), de una en una.
 
 Corre dentro de la propia app (una tarea de asyncio): cada 15 s mira la carpeta y la cola. Una prenda tarda ~30 s
-(Gemini ~5 s, OpenAI ~25 s); el servidor solo gira y reduce fotos, el trabajo pesado lo hacen las IA. Sin saldo en
+(Claude ~5 s, OpenAI ~25 s); el servidor solo gira y reduce fotos, el trabajo pesado lo hacen las IA. Sin saldo en
 OpenAI la cola se pausa 30 min (o hasta que se reanuda desde la web) en vez de fallar prenda a prenda.
 """
 import asyncio
@@ -58,18 +58,17 @@ def reanudar(armario: Armario) -> None:
     armario.poner_ajuste("pausa_desde", "")
 
 
-async def procesar_una(armario: Armario, clave_gemini: str, clave_openai: str,
-                       transport_gemini=None, transport_openai=None) -> str:
+async def procesar_una(armario: Armario, clave_openai: str, transport_openai=None) -> str:
     """Procesa lo siguiente de la cola: antes las prendas nuevas, después las espaldas. Devuelve «nada», «hecha»,
     «error», «saturado» o «pausa»."""
     p = armario.siguiente()
     if p:
         return await _con_errores(armario, p["id"], "estado", "error",
-                                  _prenda(armario, p, clave_gemini, clave_openai, transport_gemini, transport_openai))
+                                  _prenda(armario, p, clave_openai, transport_openai))
     p = armario.siguiente_espalda()
     if p:
         return await _con_errores(armario, p["id"], "espalda", "espalda_error",
-                                  _espalda(armario, p, clave_gemini, clave_openai, transport_gemini, transport_openai))
+                                  _espalda(armario, p, clave_openai, transport_openai))
     return "nada"
 
 
@@ -94,20 +93,20 @@ async def _con_errores(armario: Armario, id: str, campo: str, campo_error: str, 
         return "error"
 
 
-async def _derecha(original: bytes, clave_gemini: str, transport) -> tuple[bytes, int]:
+async def _derecha(original: bytes) -> tuple[bytes, int]:
     """La foto lista para la IA, ya derecha, y el giro aplicado (ver ia.girar)."""
-    rotacion = await ia.girar(await asyncio.to_thread(fotos.para_ia, original), clave_gemini, transport=transport)
+    rotacion = await ia.girar(await asyncio.to_thread(fotos.para_ia, original))
     return await asyncio.to_thread(fotos.para_ia, original, rotacion), rotacion
 
 
-async def _prenda(armario: Armario, p: dict, clave_gemini: str, clave_openai: str, tg, to) -> None:
+async def _prenda(armario: Armario, p: dict, clave_openai: str, to) -> None:
     id = p["id"]
     original = armario.ruta(id, "original").read_bytes()
     ficha = p["ficha"]
     if not ficha.get("descripcion_en"):   # al repetir se aprovecha la ficha (con lo que haya corregido Eloy)
         # Primero el giro y después la ficha, con la foto ya derecha
-        derecha, rotacion = await _derecha(original, clave_gemini, tg)
-        ficha = {**await ia.describir(derecha, clave_gemini, transport=tg), "rotacion": rotacion}
+        derecha, rotacion = await _derecha(original)
+        ficha = {**await ia.describir(derecha), "rotacion": rotacion}
         armario.cambiar(id, ficha=ficha)
     else:
         derecha = await asyncio.to_thread(fotos.para_ia, original, ficha.get("rotacion", 0))
@@ -118,12 +117,12 @@ async def _prenda(armario: Armario, p: dict, clave_gemini: str, clave_openai: st
     log.info("Prenda %s lista: %s", id, ficha.get("nombre"))
 
 
-async def _espalda(armario: Armario, p: dict, clave_gemini: str, clave_openai: str, tg, to) -> None:
+async def _espalda(armario: Armario, p: dict, clave_openai: str, to) -> None:
     """La foto de catálogo de la espalda. Se describe la propia foto de atrás (sus textos y detalles, no los del
     delantero); de la ficha de la prenda solo se toma la categoría."""
     id = p["id"]
-    derecha, _ = await _derecha(armario.ruta(id, "espalda-original").read_bytes(), clave_gemini, tg)
-    atras = {**await ia.describir(derecha, clave_gemini, transport=tg), "categoria": p["ficha"].get("categoria")}
+    derecha, _ = await _derecha(armario.ruta(id, "espalda-original").read_bytes())
+    atras = {**await ia.describir(derecha), "categoria": p["ficha"].get("categoria")}
     png, uso = await ia.planchar(derecha, atras, clave_openai, transport=to, espalda=True)
     armario.sumar_intento(id, int(uso.get("total_tokens") or 0))
     armario.ruta(id, "espalda").write_bytes(await asyncio.to_thread(fotos.catalogo, png))
@@ -131,12 +130,12 @@ async def _espalda(armario: Armario, p: dict, clave_gemini: str, clave_openai: s
     log.info("Espalda de %s lista", id)
 
 
-async def bucle(armario: Armario, clave_gemini: str, clave_openai: str) -> None:
+async def bucle(armario: Armario, clave_openai: str) -> None:
     while True:
         try:
             importar_entrada(armario)
             while not en_pausa(armario):
-                r = await procesar_una(armario, clave_gemini, clave_openai)
+                r = await procesar_una(armario, clave_openai)
                 if r == "saturado":
                     await asyncio.sleep(ESPERA_SATURADO)
                     break
