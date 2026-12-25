@@ -64,13 +64,15 @@ def _query(prompt, options):
     return query(prompt=prompt, options=options)
 
 
-def _contenido(instruccion: str, foto: bytes | None) -> list[dict]:
-    imagen = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
-                                           "data": base64.b64encode(foto).decode()}}] if foto else []
-    return [*imagen, {"type": "text", "text": instruccion}]
+def _contenido(instruccion: str, foto: bytes | list[bytes] | None) -> list[dict]:
+    """`foto`: una o varias (p. ej. la esfera y la trasera de un reloj)."""
+    fotos = foto if isinstance(foto, list) else [foto] if foto else []
+    imagenes = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                             "data": base64.b64encode(f).decode()}} for f in fotos]
+    return [*imagenes, {"type": "text", "text": instruccion}]
 
 
-async def preguntar(instruccion: str, foto: bytes | None = None) -> str:
+async def preguntar(instruccion: str, foto: bytes | list[bytes] | None = None) -> str:
     """El texto que contesta Claude. Saturado si no puede ahora (límite de uso, memoria, conexión): se reintenta."""
     from claude_agent_sdk import AssistantMessage, ClaudeSDKError, ResultMessage, TextBlock
 

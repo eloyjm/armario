@@ -160,6 +160,14 @@ form.ficha textarea, .corregir textarea { resize: vertical; min-height: 64px; }
 .fila h3 { font-size: 14px; font-weight: 500; }
 
 .subir { display: grid; gap: 14px; border: 1px solid var(--linea); border-radius: 22px; padding: 18px; }
+.previas { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.previa { position: relative; margin: 0; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--suave); }
+.previa img { width: 100%; height: 100%; object-fit: cover; }
+.previa button { position: absolute; top: 5px; right: 5px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgb(0 0 0 / .6); color: #fff; font-size: 16px; line-height: 1; }
+.previa .etiqueta { top: auto; bottom: 6px; left: 6px; font-size: 10.5px; }
+.segmento { display: grid; grid-template-columns: 1fr 1fr; background: var(--suave); border-radius: 999px; padding: 4px; }
+.segmento button { border: 0; background: none; border-radius: 999px; padding: 9px; font-weight: 500; font-size: 14px; color: var(--tenue); }
+.segmento button[aria-pressed="true"] { background: var(--fondo); color: var(--texto); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
 .zona { display: grid; place-items: center; gap: 6px; text-align: center; background: var(--suave); border-radius: 18px; padding: 28px 16px; cursor: pointer; }
 .zona input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .zona strong { font-size: 15px; }
@@ -295,17 +303,23 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 
   <section id="vista-subir" hidden style="display: grid; gap: 26px">
     <form class="subir" id="form-subir">
-      <h2 class="seccion">Añadir prendas</h2>
+      <h2 class="seccion">Añadir</h2>
+      <div class="segmento" role="group" aria-label="Qué añades">
+        <button type="button" data-que="prenda" aria-pressed="true">Prenda</button><button type="button" data-que="reloj" aria-pressed="false">Reloj</button>
+      </div>
       <label class="zona">
         <input type="file" id="ficheros" accept="image/*" multiple>
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2f4a3b" stroke-width="1.8" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
         <strong id="zona-texto">Elegir fotos o hacer una</strong>
-        <span class="nota">Una por prenda, extendida o colgada y con buena luz</span>
+        <span class="nota" id="zona-nota">Una por prenda, extendida o colgada y con buena luz</span>
       </label>
+      <div class="previas" id="previas" hidden></div>
       <input type="text" id="nota" placeholder="Nota opcional (p. ej. «la uso para trabajar»)" maxlength="500">
       <div class="acciones"><button class="boton principal" type="submit" id="boton-subir">Subir</button><span class="nota" id="progreso"></span></div>
-      <p class="nota">Se genera la foto de catálogo y la ficha, y la prenda aparece aquí debajo, en «Por revisar». Para subir muchas a la vez,
+      <p class="nota" id="ayuda-prenda">Se genera la foto de catálogo y la ficha, y la prenda aparece aquí debajo, en «Por revisar». Para subir muchas a la vez,
         déjalas en <code id="carpeta"></code> desde FileBrowser: se recogen solas en menos de un minuto.</p>
+      <p class="nota" id="ayuda-reloj" hidden>Todas las fotos que elijas son del mismo reloj: primero la esfera de frente y, si puedes, la trasera
+        (y el movimiento, si está abierto). Claude lo identifica y lo valora, se genera la foto de catálogo y aparece aquí debajo, en «Por revisar».</p>
     </form>
     <div id="bloque-revisar" hidden style="display: grid; gap: 16px">
       <h2 class="seccion">Por revisar</h2>
@@ -373,8 +387,9 @@ async function cargar() {
   pintar();
   const abierta = $("#hoja").open && prendas.find(p => p.id === $("#hoja-contenido").dataset.id);
   if (abierta && abierta.espalda !== $("#hoja-contenido").dataset.espalda) abrir(abierta.id, false);
+  if ($("#reloj").open && !editandoReloj) pintarReloj();
   clearTimeout(temporizador);
-  if (estado.en_cola || estado.procesando || estado.espaldas_en_proceso) temporizador = setTimeout(cargar, 8000);
+  if (estado.en_cola || estado.procesando || estado.espaldas_en_proceso || estado.relojes_en_proceso) temporizador = setTimeout(cargar, 8000);
 }
 
 function pintar() {
@@ -382,11 +397,13 @@ function pintar() {
   $("#resumen").textContent = `${n} ${n === 1 ? "prenda" : "prendas"}${cola ? ` · ${cola} en proceso` : ""}`;
   $("#pausa").hidden = !estado.pausa;
   $("#pausa-texto").textContent = estado.pausa || "";
-  const nRev = estado.pendiente + cola + estado.error;
+  const porRevisar = estado.pendiente + estado.relojes_pendientes;
+  const nRev = porRevisar + cola + estado.error + estado.relojes_en_proceso;
   $("#n-revisar").hidden = !nRev;
   $("#n-revisar").textContent = nRev;
-  $("#aviso-revisar").hidden = !estado.pendiente;
-  $("#aviso-n").textContent = estado.pendiente;
+  $("#aviso-revisar").hidden = !porRevisar;
+  $("#aviso-n").textContent = porRevisar;
+  $("#aviso-revisar strong").textContent = estado.pendiente ? "Prendas por revisar" : "Relojes por revisar";
   $("#carpeta").textContent = estado.carpeta_entrada || "";
   pintarArmario();
   pintarRevisar();
@@ -397,8 +414,9 @@ function pintarArmario() {
   const presentes = opciones.categorias.filter(c => aprobadas.some(p => p.ficha.categoria === c));
   if (filtro && filtro !== "relojes" && !presentes.includes(filtro)) filtro = "";
   const chips = [["", "Todo", aprobadas.length], ...presentes.map(c => [c, CATEGORIAS[c] || c, aprobadas.filter(p => p.ficha.categoria === c).length])];
-  if (relojes.length) chips.push(["relojes", "Relojes", relojes.length]);
-  $("#filtros").innerHTML = aprobadas.length || relojes.length
+  const enColeccion = coleccion().length;
+  if (enColeccion) chips.push(["relojes", "Relojes", enColeccion]);
+  $("#filtros").innerHTML = aprobadas.length || enColeccion
     ? chips.map(([c, t, k]) => `<button class="chip" data-filtro="${c}" aria-pressed="${filtro === c}">${esc(t)} · ${k}</button>`).join("") : "";
   const q = busqueda.trim().toLowerCase();
   if (filtro === "relojes") return pintarRelojes(q);
@@ -449,7 +467,8 @@ const bloqueCorregir = (nota) => `
 
 function pintarRevisar() {
   const pend = prendas.filter(p => p.estado === "pendiente");
-  $("#bloque-revisar").hidden = !pend.length;
+  const relojesPend = relojes.filter(r => r.alta === "pendiente");
+  $("#bloque-revisar").hidden = !pend.length && !relojesPend.length;
   $("#pendientes").innerHTML = pend.map(p => `
     <article class="revision" data-id="${p.id}">
       <div class="par">
@@ -467,10 +486,11 @@ function pintarRevisar() {
         ${bloqueCorregir("Cada foto nueva cuesta unos céntimos.")}
         <p class="error" data-error></p>
       </div>
-    </article>`).join("");
+    </article>`).join("") + relojesPend.map(revisionReloj).join("");
 
   const cola = prendas.filter(p => ["en_cola", "procesando", "error"].includes(p.estado));
-  $("#bloque-cola").hidden = !cola.length;
+  const colaRelojes = relojes.filter(r => ["en_cola", "procesando", "error"].includes(r.alta) || ["en_cola", "procesando", "error"].includes(r.foto));
+  $("#bloque-cola").hidden = !cola.length && !colaRelojes.length;
   $("#cola").innerHTML = cola.map(p => `
     <div class="fila" data-id="${p.id}">
       <img src="${foto(p, "original")}" alt="">
@@ -478,8 +498,78 @@ function pintarRevisar() {
         <p class="${p.estado === "error" ? "error" : "nota"}">${esc(ESTADO_COLA[p.estado])}${p.error ? ` · ${esc(p.error)}` : ""}</p></div>
       ${p.estado === "error" ? `<button class="boton pequeno" data-accion="reintentar">Reintentar</button>` : ""}
       ${p.estado !== "procesando" ? `<button class="boton peligro pequeno" data-accion="descartar">Descartar</button>` : ""}
-    </div>`).join("");
+    </div>`).join("") + colaRelojes.map(filaReloj).join("");
 }
+
+// Relojes en «Por revisar» y «En proceso» (la cola de relojes: datos.ALTAS_RELOJ)
+const TEXTO_COLA_RELOJ = { en_cola: "En cola", procesando: "Identificándolo y haciendo la foto de catálogo…", error: "Error" };
+function filaReloj(r) {
+  const alta = ["en_cola", "procesando", "error"].includes(r.alta);
+  const que = alta ? TEXTO_COLA_RELOJ[r.alta] : r.foto === "error" ? "Error en la foto de catálogo" : r.foto === "procesando" ? "Haciendo la foto de catálogo…" : "Foto de catálogo en cola";
+  const error = r.alta === "error" || r.foto === "error";
+  return `<div class="fila" data-reloj-id="${esc(r.id)}">
+      <img src="${fotoRelojUrl((r.fotos || [])[0])}" alt="">
+      <div class="texto"><h3>${esc(r.nombre || "Reloj nuevo")}</h3><p class="${error ? "error" : "nota"}">${esc(que)}${r.error ? ` · ${esc(r.error)}` : ""}</p></div>
+      ${error ? `<button class="boton pequeno" data-reloj-accion="reintentar">Reintentar</button>` : ""}
+      ${alta && r.alta !== "procesando" ? `<button class="boton peligro pequeno" data-reloj-accion="descartar">Descartar</button>` : ""}
+    </div>`;
+}
+
+function revisionReloj(r) {
+  const ia = r.ia || {}, enFoto = ["en_cola", "procesando"].includes(r.foto);
+  return `<article class="revision" data-reloj-id="${esc(r.id)}">
+      <div class="par">
+        <figure><span class="foto" style="aspect-ratio:1">${enFoto ? `<span class="cargando" style="padding:20px"><i></i>Haciendo la foto…</span>` : `<img src="${fotoRelojUrl(r.catalogo)}" alt="Foto de catálogo">`}</span><figcaption>Foto de catálogo</figcaption></figure>
+        <figure><img class="original" src="${fotoRelojUrl((r.fotos || [])[0])}" alt="Foto original"><figcaption>Original${(r.fotos || []).length > 1 ? ` (+${r.fotos.length - 1})` : ""}</figcaption></figure>
+      </div>
+      <div style="display: grid; gap: 12px; align-content: start">
+        ${ia.resumen ? `<p class="porque">${esc(ia.resumen)}</p>` : ""}
+        <div class="pastillas">${[RL.confianza[ia.confianza], r.anio, RL.movimiento[r.movimiento], rango(ia.valor_min, ia.valor_max) && `Vale ${rango(ia.valor_min, ia.valor_max)}`].filter(Boolean).map(t => `<span class="pastilla">${esc(t)}</span>`).join("")}</div>
+        <form class="ficha">
+          <label class="ancho">Nombre<input name="nombre" value="${esc(r.nombre)}" maxlength="80"></label>
+          <label>Marca<input name="marca" value="${esc(r.marca)}"></label>
+          <label>Modelo<input name="modelo" value="${esc(r.modelo)}"></label>
+        </form>
+        ${r.tipo === "pulsera" ? `<label class="ponible ${r.ponible ? "on" : ""}"><input type="checkbox" data-ponible-rev ${r.ponible ? "checked" : ""}>
+          <span><strong>Disponible para ponérmelo</strong><small>Márcalo si ya te lo puedes poner.</small></span></label>` : ""}
+        <p class="nota">El resto (tareas, valor, cómo se ha identificado…) lo verás y podrás cambiarlo en su ficha.</p>
+        <div class="acciones">
+          <button class="boton principal" data-reloj-accion="aprobar">Aprobar</button>
+          <button class="boton" data-reloj-accion="corregir" ${enFoto ? "disabled" : ""}>Repetir la foto</button>
+          <button class="boton peligro" data-reloj-accion="descartar">Descartar</button>
+        </div>
+        <div class="corregir" hidden>
+          <textarea placeholder="Qué corregir (opcional): «la correa es marrón», «más de frente»…" maxlength="500"></textarea>
+          <button class="boton pequeno" data-reloj-accion="repetir">Repetir la foto de catálogo</button>
+        </div>
+        <p class="error" data-error></p>
+      </div>
+    </article>`;
+}
+
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-reloj-accion]");
+  if (!t) return;
+  const cont = t.closest("[data-reloj-id]"), id = cont.dataset.relojId, que = t.dataset.relojAccion;
+  const error = cont.querySelector("[data-error]");
+  if (error) error.textContent = "";
+  const ruta = `/api/relojes/${encodeURIComponent(id)}`;
+  try {
+    if (que === "aprobar") {
+      const f = Object.fromEntries(new FormData(cont.querySelector("form")).entries());
+      const ponible = cont.querySelector("[data-ponible-rev]")?.checked ?? false;
+      await api(ruta, json("PATCH", { nombre: f.nombre.trim(), marca: f.marca.trim(), modelo: f.modelo.trim(), ponible }));
+      await api(`${ruta}/aprobar`, { method: "POST" });
+    } else if (que === "corregir") { cont.querySelector(".corregir").hidden = false; return; }
+    else if (que === "repetir") await api(`${ruta}/foto`, json("POST", { indicacion: cont.querySelector(".corregir textarea").value }));
+    else if (que === "reintentar") await api(`${ruta}/reintentar`, { method: "POST" });
+    else if (que === "descartar") {
+      if (!confirm("¿Descartar este reloj y sus fotos?")) return;
+      await api(ruta, { method: "DELETE" });
+    }
+    await cargar();
+  } catch (err) { if (error) error.textContent = err.message; else alert(err.message); }
+});
 
 async function accion(id, que, cont) {
   const error = cont?.querySelector("[data-error]");
@@ -635,15 +725,64 @@ document.addEventListener("click", e => {
 
 async function reanudar() { await api("/api/reanudar", { method: "POST" }); cargar(); }
 $("#buscar").addEventListener("input", e => { busqueda = e.target.value; pintarArmario(); });
+// Las fotos elegidas se ven antes de subirlas (y se puede quitar alguna); se pueden ir añadiendo en varias veces
+let elegidas = [];
+function pintarElegidas() {
+  document.querySelectorAll("#previas img").forEach(i => URL.revokeObjectURL(i.src));
+  const n = elegidas.length;
+  $("#zona-texto").textContent = n ? "Añadir más fotos" : "Elegir fotos o hacer una";
+  $("#previas").hidden = !n;
+  $("#previas").innerHTML = elegidas.map((f, i) => `<figure class="previa">
+      <img src="${URL.createObjectURL(f)}" alt="">
+      ${queSubir === "reloj" && i === 0 && n > 1 ? `<span class="etiqueta">Principal</span>` : ""}
+      <button type="button" data-quitar-elegida="${i}" aria-label="Quitar esta foto">×</button></figure>`).join("");
+  $("#boton-subir").textContent = !n ? "Subir" : queSubir === "reloj" ? `Subir el reloj (${n} ${n === 1 ? "foto" : "fotos"})`
+    : `Subir ${n === 1 ? "la prenda" : `${n} prendas`}`;
+}
+function vaciarElegidas() { elegidas = []; pintarElegidas(); }
 $("#ficheros").addEventListener("change", e => {
-  const n = e.target.files.length;
-  $("#zona-texto").textContent = n ? `${n} ${n === 1 ? "foto elegida" : "fotos elegidas"}` : "Elegir fotos o hacer una";
+  elegidas = [...elegidas, ...e.target.files];
+  e.target.value = "";   // para poder volver a elegir (también la misma)
+  pintarElegidas();
 });
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-quitar-elegida]");
+  if (b) { elegidas.splice(+b.dataset.quitarElegida, 1); pintarElegidas(); }
+});
+
+let queSubir = "prenda";
+const NOTA_ZONA = { prenda: "Una por prenda, extendida o colgada y con buena luz", reloj: "Del mismo reloj: la esfera de frente primero, con buena luz" };
+document.addEventListener("click", e => {
+  const b = e.target.closest(".segmento button");
+  if (!b) return;
+  queSubir = b.dataset.que;
+  document.querySelectorAll(".segmento button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  $("#zona-nota").textContent = NOTA_ZONA[queSubir];
+  $("#ayuda-prenda").hidden = queSubir !== "prenda";
+  $("#ayuda-reloj").hidden = queSubir !== "reloj";
+  pintarElegidas();
+  $("#nota").placeholder = queSubir === "reloj" ? "Nota opcional (p. ej. «era del abuelo»)" : "Nota opcional (p. ej. «la uso para trabajar»)";
+});
+
+async function subirReloj(ficheros) {
+  $("#boton-subir").disabled = true;
+  $("#progreso").textContent = `Subiendo ${ficheros.length === 1 ? "la foto" : `las ${ficheros.length} fotos`} del reloj…`;
+  const datos = new FormData();
+  ficheros.forEach(f => datos.append("fotos", f));
+  datos.append("nota", $("#nota").value); datos.append("origen", "web");
+  try { await api("/api/relojes", { method: "POST", body: datos }); $("#progreso").textContent = "Reloj subido: en un par de minutos lo tienes en «Por revisar»."; }
+  catch (err) { $("#progreso").innerHTML = `<span class="error">${esc(err.message)}</span>`; }
+  $("#boton-subir").disabled = false;
+  $("#form-subir").reset();
+  vaciarElegidas();
+  await cargar();
+}
 
 $("#form-subir").onsubmit = async e => {
   e.preventDefault();
-  const ficheros = [...$("#ficheros").files];
+  const ficheros = [...elegidas];
   if (!ficheros.length) { $("#progreso").textContent = "Elige al menos una foto."; return; }
+  if (queSubir === "reloj") return subirReloj(ficheros);
   $("#boton-subir").disabled = true;
   let hechas = 0; const fallos = [];
   for (const f of ficheros) {
@@ -656,7 +795,7 @@ $("#form-subir").onsubmit = async e => {
   $("#boton-subir").disabled = false;
   $("#progreso").innerHTML = `${hechas} ${hechas === 1 ? "foto subida" : "fotos subidas"}.` + (fallos.length ? ` <span class="error">${esc(fallos.join(" · "))}</span>` : "");
   $("#form-subir").reset();
-  $("#zona-texto").textContent = "Elegir fotos o hacer una";
+  vaciarElegidas();
   await cargar();
 };
 
@@ -809,7 +948,12 @@ function valorReloj(r) {
 }
 const medioReloj = r => { const v = valorReloj(r); return v ? (v[0] + v[1]) / 2 : 0; };
 
+const coleccion = () => relojes.filter(r => r.alta === "aprobado");
+const fotoPrincipal = r => fotoRelojUrl(r.catalogo) || fotoRelojUrl((r.fotos || [])[0]);
+
 function pintarRelojes(q) {
+  const relojes = coleccion();
+  const sinCatalogo = relojes.filter(r => !r.catalogo && !["en_cola", "procesando"].includes(r.foto)).length;
   const lista = relojes.filter(r => !q || [r.nombre, r.marca, r.modelo, r.material].join(" ").toLowerCase().includes(q))
     .sort((a, b) => (b.ponible === true) - (a.ponible === true) || nombreReloj(a).localeCompare(nombreReloj(b), "es"));
   const pulsera = relojes.filter(r => r.tipo === "pulsera"), ponibles = pulsera.filter(r => r.ponible === true);
@@ -821,15 +965,17 @@ function pintarRelojes(q) {
       <div class="fila-valor"><div><span class="nota">Disponibles para ponerte</span><div class="grande">${ponibles.length} de ${pulsera.length}</div></div>
         <div style="text-align:right"><span class="nota">Valor de la colección</span><div class="grande">${verValor ? (vmax ? rango(vmin, vmax) : "—") : "•••••"}</div></div></div>
       <button class="boton pequeno" data-ver-valor>${verValor ? "Ocultar valores" : "Mostrar valores"}</button>
+      ${sinCatalogo ? `<button class="boton pequeno" data-fotos-todas>Hacer las fotos de catálogo que faltan (${sinCatalogo})</button>
+        <p class="nota" style="margin-top:-6px">Fondo blanco, como las prendas; unos céntimos cada una. Tus fotos se siguen viendo en su ficha.</p>` : ""}
       ${empezar.length ? `<div class="bloque"><h3>Por dónde empezar con el relojero</h3><ol>${empezar.map(r => `<li><button data-reloj-abrir="${esc(r.id)}">${esc(nombreReloj(r))}
         <small>${esc(r.ia?.alertas?.[0] || (r.tareas || []).find(t => !t.hecho)?.t || "Llevarlo a revisar")}</small></button></li>`).join("")}</ol></div>` : ""}
     </section>`;
   $("#rejilla").innerHTML = cabecera + (lista.length ? lista.map(r => {
-    const f = fotoRelojUrl((r.fotos || [])[0]);
+    const f = fotoPrincipal(r);
     const etiqueta = r.tipo !== "pulsera" ? `<span class="etiqueta">${esc(RL.tipo[r.tipo] || "")}</span>`
       : r.ponible === true ? `<span class="etiqueta si">Disponible</span>` : `<span class="etiqueta no">No disponible</span>`;
     return `<button class="tarjeta tarjeta-reloj" data-reloj-abrir="${esc(r.id)}">
-      <span class="foto">${f ? `<img src="${f}" alt="" loading="lazy">` : ""}${etiqueta}</span>
+      <span class="foto">${f ? `<img src="${f}" alt="" loading="lazy" ${r.catalogo ? 'style="object-fit:contain"' : ""}>` : ""}${etiqueta}</span>
       <span class="nombre">${esc(nombreReloj(r))}</span>
       <span class="detalle">${esc([r.marca, r.fase && r.fase !== "pendiente" ? RL.fase[r.fase] : ""].filter(Boolean).join(" · "))}</span>
     </button>`;
@@ -838,7 +984,7 @@ function pintarRelojes(q) {
 
 function abrirReloj(id, nueva = true) {
   relojAbierto = id;
-  if (nueva) { fotoReloj = 0; editandoReloj = null; }
+  if (nueva) { fotoReloj = 0; editandoReloj = null; pidiendoFoto = false; }
   pintarReloj();
   if (!$("#reloj").open) { $("#reloj").showModal(); $("#reloj").scrollTop = 0; }
 }
@@ -847,7 +993,8 @@ function pintarReloj(error = "") {
   const r = relojes.find(x => x.id === relojAbierto);
   if (!r) { $("#reloj").close(); return; }
   const ia = r.ia || {}, tareas = Array.isArray(r.tareas) ? r.tareas : [];
-  const fotos = (r.fotos || []).filter(fotoRelojUrl).map(id => ({ url: fotoRelojUrl(id) }));
+  const fotos = [...(r.catalogo ? [{ url: fotoRelojUrl(r.catalogo) }] : []),
+    ...(r.fotos || []).filter(fotoRelojUrl).map(id => ({ url: fotoRelojUrl(id), tuya: !!r.catalogo }))];
   if (r.referenciaFoto && fotoRelojUrl(r.referenciaFoto.id)) fotos.push({ url: fotoRelojUrl(r.referenciaFoto.id), ref: r.referenciaFoto });
   fotoReloj = Math.min(fotoReloj, Math.max(fotos.length - 1, 0));
   const actual = fotos[fotoReloj];
@@ -861,12 +1008,14 @@ function pintarReloj(error = "") {
   $("#reloj-contenido").innerHTML = `${arriba}
     <span class="foto" style="aspect-ratio:1">${actual ? `<img src="${actual.url}" alt="" style="mix-blend-mode:normal">` : ""}</span>
     ${fotos.length > 1 ? `<div class="miniaturas">${fotos.map((x, i) => `<button data-foto-reloj="${i}" aria-current="${i === fotoReloj}"><img src="${x.url}" alt=""></button>`).join("")}</div>` : ""}
+    ${actual?.tuya ? `<p class="nota">Tu foto original.</p>` : ""}
     ${actual?.ref ? `<p class="nota">Foto de referencia de otro ejemplar del mismo modelo, no es el tuyo.${/^https:\/\//.test(actual.ref.fuente || "") ? ` <a href="${esc(actual.ref.fuente)}" target="_blank" rel="noopener">Origen</a>` : ""}</p>` : ""}
     <h2>${esc(nombreReloj(r))}</h2>
     <div class="pastillas">${[RL.destino[r.destino], RL.estado[r.estado], RL.fase[r.fase] || "Pendiente", r.interes ? `Interés ${RL.interes[r.interes].toLowerCase()}` : ""].filter(Boolean).map(t => `<span class="pastilla">${esc(t)}</span>`).join("")}</div>
     ${r.tipo === "pulsera" ? `<label class="ponible ${r.ponible === true ? "on" : ""}"><input type="checkbox" data-ponible ${r.ponible === true ? "checked" : ""}>
       <span><strong>Disponible para ponérmelo</strong><small>${r.ponible === true ? "Entra en los looks." : "No entra en los looks hasta que lo marques (p. ej. cuando vuelva del relojero)."}</small></span></label>`
       : `<p class="nota">Los relojes de ${esc((RL.tipo[r.tipo] || "").toLowerCase())} no entran en los looks.</p>`}
+    ${bloqueFotoReloj(r)}
     ${ia.resumen ? `<p class="porque">${esc(ia.resumen)}</p>` : ""}
     ${ia.alertas?.length ? `<div class="alerta-reloj"><strong>Antes de nada, comprueba</strong><ul>${ia.alertas.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}
     <section class="bloque"><h3>Qué hay que hacerle</h3>
@@ -890,6 +1039,15 @@ function pintarReloj(error = "") {
     ${r.notas ? `<section class="bloque"><h3>Notas</h3><p class="porque" style="white-space:pre-wrap">${esc(r.notas)}</p></section>` : ""}
     <p class="error">${esc(error)}</p>
     <div class="pie"><button class="boton principal" data-editar-reloj>Editar ficha</button></div>`;
+}
+
+let pidiendoFoto = false;
+function bloqueFotoReloj(r) {
+  if (["en_cola", "procesando"].includes(r.foto)) return `<div class="cargando"><i></i>${r.foto === "procesando" ? "Haciendo la foto de catálogo… (alrededor de un minuto)" : "Foto de catálogo en cola…"}</div>`;
+  const error = r.foto === "error" ? `<p class="error">La foto de catálogo ha fallado: ${esc(r.error || "")}</p>` : "";
+  if (pidiendoFoto) return `${error}<div class="corregir"><textarea id="indicacion-reloj" placeholder="Qué corregir (opcional): «la correa es marrón», «más de frente»…" maxlength="500"></textarea>
+      <div class="acciones"><button class="boton pequeno principal" data-pedir-foto>${r.catalogo ? "Repetir la foto" : "Hacer la foto"}</button><button class="boton pequeno" data-no-pedir-foto>Cancelar</button></div></div>`;
+  return `${error}<button class="boton pequeno" data-quiero-foto style="justify-self:start">${r.catalogo ? "Repetir la foto de catálogo" : "Hacer la foto de catálogo (fondo blanco)"}</button>`;
 }
 
 function pintarEdicionReloj(arriba, error) {
@@ -937,6 +1095,21 @@ document.addEventListener("click", async e => {
   else if (t.dataset.cerrarReloj !== undefined) $("#reloj").close();
   else if (t.dataset.verValor !== undefined) { verValor = !verValor; pintarArmario(); if ($("#reloj").open) pintarReloj(); }
   else if (t.dataset.fotoReloj) { fotoReloj = +t.dataset.fotoReloj; pintarReloj(); }
+  else if (t.dataset.quieroFoto !== undefined) { pidiendoFoto = true; pintarReloj(); }
+  else if (t.dataset.noPedirFoto !== undefined) { pidiendoFoto = false; pintarReloj(); }
+  else if (t.dataset.pedirFoto !== undefined) {
+    try {
+      const nuevo = await api(`/api/relojes/${encodeURIComponent(r.id)}/foto`, json("POST", { indicacion: $("#indicacion-reloj").value }));
+      relojes = relojes.map(x => x.id === r.id ? nuevo : x);
+      pidiendoFoto = false; fotoReloj = 0;
+      await cargar();
+    } catch (err) { pintarReloj(err.message); }
+  }
+  else if (t.dataset.fotosTodas !== undefined) {
+    t.disabled = true;
+    try { await api("/api/relojes/fotos-catalogo", { method: "POST" }); await cargar(); }
+    catch (err) { alert(err.message); t.disabled = false; }
+  }
   else if (t.dataset.editarReloj !== undefined) { editandoReloj = structuredClone(r); editandoReloj.tareas = editandoReloj.tareas || []; pintarReloj(); }
   else if (t.dataset.cancelarReloj !== undefined) { editandoReloj = null; pintarReloj(); }
   else if (t.dataset.quitarTarea) { leerFormReloj(); editandoReloj.tareas.splice(+t.dataset.quitarTarea, 1); pintarReloj(); }

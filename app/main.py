@@ -317,6 +317,64 @@ def ver_relojes(request: Request):
     return sorted(_armario(request).relojes(), key=lambda r: str(r.get("nombre") or r["id"]).lower())
 
 
+@app.post("/api/relojes", status_code=201)
+async def subir_reloj(request: Request, fotos_: list[UploadFile] = File(..., alias="fotos"), nota: str = Form(""),
+                      origen: str = Form("web")):
+    """Un reloj nuevo con una o varias fotos (la principal primero: la esfera; luego la trasera, el movimiento…)."""
+    if not 1 <= len(fotos_) <= relojes.MAX_FOTOS:
+        raise HTTPException(400, f"Entre 1 y {relojes.MAX_FOTOS} fotos por reloj")
+    normalizadas = []
+    for f in fotos_:
+        datos = await f.read(MAX_FOTO + 1)
+        if len(datos) > MAX_FOTO:
+            raise HTTPException(413, "Una foto pesa más de 30 MB")
+        try:
+            normalizadas.append(await asyncio.to_thread(fotos.normalizar, datos))
+        except fotos.FotoError as e:
+            raise HTTPException(400, str(e))
+    origen = origen if origen in ("web", "jarvis") else "web"
+    return {"id": _armario(request).crear_reloj(normalizadas, origen=origen, nota=nota)}
+
+
+@app.post("/api/relojes/fotos-catalogo")
+def fotos_catalogo_relojes(request: Request):
+    """La foto de catálogo de todos los relojes de la colección que aún no la tienen."""
+    return {"en_cola": relojes.pedir_todas(_armario(request))}
+
+
+@app.post("/api/relojes/{id}/aprobar")
+def aprobar_reloj(request: Request, id: str):
+    try:
+        return relojes.aprobar(_armario(request), id)
+    except KeyError:
+        raise HTTPException(404, "No hay ningún reloj pendiente con ese id")
+
+
+@app.post("/api/relojes/{id}/foto")
+async def foto_catalogo_reloj(request: Request, id: str):
+    """Pide (o repite) la foto de catálogo de un reloj: {"indicacion": "qué corregir"} opcional."""
+    try:
+        datos = await request.json()
+    except ValueError:
+        datos = {}
+    try:
+        return relojes.pedir_foto(_armario(request), id, str((datos or {}).get("indicacion") or ""))
+    except KeyError:
+        raise HTTPException(404, "Ese reloj no existe")
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+
+
+@app.post("/api/relojes/{id}/reintentar")
+def reintentar_reloj(request: Request, id: str):
+    try:
+        return relojes.reintentar(_armario(request), id)
+    except KeyError:
+        raise HTTPException(404, "Ese reloj no existe")
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+
+
 @app.get("/api/relojes/ponibles")
 def relojes_ponibles(request: Request):
     """Los de pulsera disponibles para ponérselos: los que entran en los looks."""

@@ -12,10 +12,14 @@ from conftest import FICHA, jpeg
 
 COLECCION = [
     {"id": "seiko-kinetic", "nombre": "Seiko Kinetic negro", "marca": "Seiko", "modelo": "Kinetic", "tipo": "pulsera",
-     "material": "Acero", "destino": "uso", "fotos": ["a" * 32], "ia": {"resumen": "Diario y sobrio."}, "ponible": True},
-    {"id": "rolex", "nombre": "Rolex Oyster", "tipo": "pulsera", "destino": "coleccion", "fotos": [], "ponible": True},
-    {"id": "poljot", "nombre": "Poljot de Luxe", "tipo": "pulsera", "fotos": [], "ponible": False},   # en el relojero
-    {"id": "cauny-bolsillo", "nombre": "Cauny de bolsillo", "tipo": "bolsillo", "fotos": ["b" * 32], "ponible": True},
+     "material": "Acero", "destino": "uso", "fotos": ["a" * 32], "ia": {"resumen": "Diario y sobrio."}, "ponible": True,
+     "alta": "aprobado"},
+    {"id": "rolex", "nombre": "Rolex Oyster", "tipo": "pulsera", "destino": "coleccion", "fotos": [], "ponible": True,
+     "alta": "aprobado"},
+    {"id": "nuevo", "nombre": "Sin revisar", "tipo": "pulsera", "fotos": [], "ponible": True, "alta": "pendiente"},
+    {"id": "poljot", "nombre": "Poljot de Luxe", "tipo": "pulsera", "fotos": [], "ponible": False, "alta": "aprobado"},
+    {"id": "cauny-bolsillo", "nombre": "Cauny de bolsillo", "tipo": "bolsillo", "fotos": ["b" * 32], "ponible": True,
+     "alta": "aprobado"},
 ]
 
 
@@ -188,7 +192,7 @@ def test_api_propio(cliente, claude):
 
 def test_api_coleccion_y_ponible(cliente):
     assert [x["nombre"] for x in cliente.get("/api/relojes").json()] == [
-        "Cauny de bolsillo", "Poljot de Luxe", "Rolex Oyster", "Seiko Kinetic negro"]
+        "Cauny de bolsillo", "Poljot de Luxe", "Rolex Oyster", "Seiko Kinetic negro", "Sin revisar"]
     r = cliente.patch("/api/relojes/poljot", json={"ponible": True, "ia": {"resumen": "Listo"}, "id": "otro"})
     assert r.status_code == 200 and r.json()["ponible"] is True and r.json()["id"] == "poljot"
     assert "poljot" in [x["id"] for x in cliente.get("/api/relojes/ponibles").json()]

@@ -11,6 +11,9 @@ from pathlib import Path
 
 # en_cola → procesando → pendiente (la revisa Eloy) → aprobada. «Repetir» vuelve a en_cola; un fallo deja «error».
 ESTADOS = ("en_cola", "procesando", "pendiente", "aprobada", "error")
+# Relojes (en su JSON): «alta» en_cola → procesando → pendiente (lo revisa Eloy) → aprobado (en la colección), o
+# error; «foto» (la foto de catálogo pedida para uno ya dado de alta): '' → en_cola → procesando → '' (o error).
+ALTAS_RELOJ = ("en_cola", "procesando", "pendiente", "aprobado", "error")
 # La espalda es opcional y no pasa por revisión: '' (sin espalda) → en_cola → procesando → lista (o error).
 ESTADOS_ESPALDA = ("", "en_cola", "procesando", "lista", "error")
 FOTOS = ("original", "catalogo", "espalda-original", "espalda")
@@ -64,6 +67,10 @@ class Armario:
             c.execute("UPDATE prendas SET estado = 'en_cola' WHERE estado = 'procesando'")
             c.execute("UPDATE prendas SET espalda = 'en_cola' WHERE espalda = 'procesando'")
             c.commit()
+        for r in self.relojes():
+            for campo in ("alta", "foto"):
+                if r.get(campo) == "procesando":
+                    self.cambiar_reloj(r["id"], **{campo: "en_cola"})
 
     def _bd(self) -> sqlite3.Connection:
         c = sqlite3.connect(self.carpeta / "armario.db", timeout=10)
@@ -161,6 +168,10 @@ class Armario:
         with closing(self._bd()) as c:
             r["espaldas_en_proceso"] = c.execute(
                 "SELECT COUNT(*) FROM prendas WHERE espalda IN ('en_cola', 'procesando')").fetchone()[0]
+        relojes = self.relojes()
+        r["relojes_pendientes"] = sum(x.get("alta") == "pendiente" for x in relojes)
+        r["relojes_en_proceso"] = sum(x.get("alta") in ("en_cola", "procesando") or x.get("foto") in ("en_cola", "procesando")
+                                      for x in relojes)
         return r
 
     # --- looks ------------------------------------------------------------------
@@ -216,8 +227,45 @@ class Armario:
                       (id, json.dumps(datos, ensure_ascii=False), ahora()))
             c.commit()
 
+    def cambiar_reloj(self, id: str, **campos) -> None:
+        r = self.reloj(id)
+        if r is not None:
+            self.poner_reloj(id, {**r, **campos})
+
+    def foto_reloj(self, datos: bytes) -> str:
+        """Guarda una foto de reloj y devuelve su id."""
+        id = secrets.token_hex(16)
+        (self.fotos_relojes / id).write_bytes(datos)
+        return id
+
+    def crear_reloj(self, fotos: list[bytes], origen: str = "web", nota: str = "") -> str:
+        """Un reloj nuevo, en cola para identificarlo y sacar su foto de catálogo. `fotos`: la principal primero."""
+        ids = [self.foto_reloj(f) for f in fotos]
+        id = f"reloj-{secrets.token_hex(4)}"
+        self.poner_reloj(id, {"alta": "en_cola", "fotos": ids, "original": ids[0], "notas": nota.strip()[:500],
+                              "origen": origen, "ponible": False, "creado": ahora()})
+        return id
+
+    def siguiente_reloj(self) -> tuple[dict, str] | None:
+        """El siguiente reloj en cola, ya marcado como «procesando»: antes las altas, después las fotos.
+        Devuelve (reloj, «alta» o «foto»)."""
+        relojes = sorted(self.relojes(), key=lambda r: str(r.get("actualizado") or r.get("creado") or ""))
+        for campo in ("alta", "foto"):
+            r = next((x for x in relojes if x.get(campo) == "en_cola"), None)
+            if r:
+                self.cambiar_reloj(r["id"], **{campo: "procesando", "error": ""})
+                return {**r, campo: "procesando"}, campo
+        return None
+
     def borrar_reloj(self, id: str) -> bool:
+        r = self.reloj(id)
+        if r is None:
+            return False
         with closing(self._bd()) as c:
-            n = c.execute("DELETE FROM relojes WHERE id = ?", (id,)).rowcount
+            c.execute("DELETE FROM relojes WHERE id = ?", (id,))
             c.commit()
-        return bool(n)
+        ref = (r.get("referenciaFoto") or {}).get("id")
+        for f in {*(r.get("fotos") or []), r.get("original"), r.get("catalogo"), ref}:
+            if isinstance(f, str) and len(f) == 32 and f.isalnum():
+                (self.fotos_relojes / f).unlink(missing_ok=True)
+        return True
