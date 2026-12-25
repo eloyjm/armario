@@ -6,6 +6,10 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffffff">
 <title>Armario</title>
+<link rel="icon" href="/estaticos/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/estaticos/icono-180.png">
+<link rel="manifest" href="/estaticos/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Armario">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700;9..40,800&display=swap">
 <style>
 /* Estilo «Casual» (propuesta B del lienzo de diseño): blanco, letra redonda, píldoras, tarjetas con esquinas suaves,
@@ -32,7 +36,9 @@ h1, h2, h3 { margin: 0; }
   padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 120px max(16px, env(safe-area-inset-left)); }
 .marca { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .marca h1 { font-size: 30px; font-weight: 800; letter-spacing: -.04em; }
-.marca h1 span { color: var(--ocre); }
+.marca h1 span span { color: var(--ocre); }
+.marca h1.logo { display: flex; align-items: center; gap: 10px; }
+.marca h1.logo img { width: 38px; height: 38px; flex: none; }
 .marca p { margin: 0; font-size: 13px; color: var(--tenue); text-align: right; }
 .buscar { display: flex; align-items: center; gap: 10px; background: var(--suave); border-radius: 999px; padding: 0 16px; min-height: 46px; }
 .buscar input { border: 0; background: none; outline: none; flex: 1; min-width: 0; font-size: 15px; padding: 12px 0; }
@@ -169,7 +175,7 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 <body>
 <main class="pagina">
   <header class="marca">
-    <h1>armario<span>.</span></h1>
+    <h1 class="logo"><img src="/estaticos/logo.svg" alt="" width="38" height="38"><span>armario<span>.</span></span></h1>
     <p id="resumen">Cargando…</p>
   </header>
 

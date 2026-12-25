@@ -1,0 +1,13 @@
+{
+  "name": "Armario",
+  "short_name": "Armario",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {"src": "/estaticos/icono-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/estaticos/icono-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "/estaticos/logo.svg", "sizes": "any", "type": "image/svg+xml"}
+  ]
+}
