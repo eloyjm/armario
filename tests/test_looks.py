@@ -208,3 +208,31 @@ def test_foto_de_reloj(cliente):
     cliente.app.state.armario.fotos_relojes.joinpath("c" * 32).write_bytes(jpeg())
     r = cliente.get("/relojes/foto/" + "c" * 32)
     assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
+
+
+def test_looks_antiguos_cambian_el_reloj_que_ya_no_esta(cliente, monkeypatch):
+    from app import main
+    armario = cliente.app.state.armario
+    polo, chino = _aprobar(cliente, "Polo", "arriba"), _aprobar(cliente, "Chino", "abajo")
+    seiko = {"id": "seiko-kinetic", "nombre": "Seiko Kinetic negro", "foto": "a" * 32}
+    rolex = {"id": "rolex", "nombre": "Rolex Oyster", "foto": ""}
+    viejo = armario.guardar_look("cena", "", {"looks": [
+        {"titulo": "Cena", "prendas": [polo, chino], "reloj": seiko, "porque": "El Seiko le da un aire sobrio."},
+        {"titulo": "Otro", "prendas": [polo, chino], "reloj": rolex, "porque": "Con el Rolex."}], "aviso": ""})
+    lanzados = []
+    monkeypatch.setattr(main, "_en_segundo_plano", lambda c: (lanzados.append(c), c.close()))
+    assert cliente.patch("/api/relojes/seiko-kinetic", json={"nombre": "Seiko"}).status_code == 200 and not lanzados
+    assert cliente.patch("/api/relojes/seiko-kinetic", json={"ponible": False}).status_code == 200 and len(lanzados) == 1
+    preguntas = []
+
+    async def falso(foto, texto):
+        preguntas.append(texto)
+        return {"looks": [{"n": 1, "reloj": "r9", "porque": "x"}, {"n": 1, "reloj": "r1", "porque": "El Rolex lo sube."}]}
+    monkeypatch.setattr(ia, "_preguntar", falso)
+    assert cliente.post("/api/looks/cambiar-relojes").json() == {"cambiados": 1}
+    texto = preguntas[0]
+    assert "«Cena» (antes con Seiko" in texto and "r1: Rolex Oyster" in texto and "Seiko Kinetic negro ·" not in texto
+    assert "«Otro»" not in texto   # el del Rolex sigue disponible: no se toca
+    look = next(g for g in armario.listar_looks() if g["id"] == viejo["id"])["resultado"]["looks"]
+    assert look[0]["reloj"]["id"] == "rolex" and look[0]["porque"] == "El Rolex lo sube." and look[1]["reloj"] == rolex
+    assert cliente.post("/api/looks/cambiar-relojes").json() == {"cambiados": 0} and len(preguntas) == 1

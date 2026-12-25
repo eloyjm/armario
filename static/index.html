@@ -217,6 +217,7 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 .reloj img { width: 48px; height: 48px; border-radius: 10px; object-fit: contain; mix-blend-mode: multiply; flex: none; }
 .reloj span { font-size: 13.5px; }
 .reloj small { display: block; color: var(--tenue); font-size: 12px; }
+.reloj.no-disponible { opacity: .6; }
 .porque { margin: 0; font-size: 14px; line-height: 1.5; color: #4c4a44; }
 .tanda { display: grid; gap: 12px; }
 .tanda .cabecera { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
@@ -848,8 +849,8 @@ function pintarLook(l, tanda, i) {
       <button class="boton pequeno" data-figura="${tanda}" data-n="${i}">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3h8l3 5-3 1v12H8V9L5 8z"></path></svg>Vertical</button></div>
     <div class="collage">${l.prendas.map(tarjetaPrenda).join("")}</div>
-    ${l.reloj ? `<div class="reloj">${fotoRelojLook(l) ? `<img src="${fotoRelojLook(l)}" alt="" loading="lazy">` : ""}
-      <span><small>Reloj</small>${esc(nombreRelojLook(l))}</span></div>` : ""}
+    ${l.reloj ? `<div class="reloj${relojLookDisponible(l) ? "" : " no-disponible"}">${fotoRelojLook(l) ? `<img src="${fotoRelojLook(l)}" alt="" loading="lazy">` : ""}
+      <span><small>${relojLookDisponible(l) ? "Reloj" : "Reloj · ahora no está disponible"}</small>${esc(nombreRelojLook(l))}</span></div>` : ""}
     ${l.porque ? `<p class="porque">${l.propio ? "<strong>Claude:</strong> " : ""}${esc(l.porque)}</p>` : ""}
     <button class="retocar" data-retocar="${tanda}" data-n="${i}">${l.propio ? "Editar" : "Retocar este look"}</button>
   </article>`;
@@ -886,7 +887,7 @@ function verFigura(tanda, n) {
     : `${arriba.length ? `<div class="arriba ${["", "", "doble", "triple"][arriba.length]}">${arriba.map(p => img(p)).join("")}</div>` : ""}
        ${de("abajo").slice(0, 1).map(p => img(p, "abajo")).join("")}`;
   // El reloj y los accesorios van al lado de la parte de abajo (o del conjunto), donde siempre queda hueco
-  const lado = (l.reloj && fotoRelojLook(l) ? `<img class="esfera" src="${fotoRelojLook(l)}" alt=""><small>${esc(nombreRelojLook(l))}</small>` : "")
+  const lado = (l.reloj && relojLookDisponible(l) && fotoRelojLook(l) ? `<img class="esfera" src="${fotoRelojLook(l)}" alt=""><small>${esc(nombreRelojLook(l))}</small>` : "")
     + de("accesorio").map(p => img(p)).join("");
   $("#figura-contenido").innerHTML = `
     <div class="arriba-hoja" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
@@ -986,6 +987,8 @@ const fotoPrincipal = r => fotoRelojUrl(r.catalogo) || fotoRelojUrl((r.fotos || 
 // Un look guarda el reloj como era al crearlo: la foto y el nombre se sacan del reloj tal como está ahora
 const relojDelLook = l => relojes.find(r => r.id === l.reloj?.id);
 const fotoRelojLook = l => { const r = relojDelLook(l); return r ? fotoPrincipal(r) : fotoRelojUrl(l.reloj?.foto); };
+// los looks de antes pueden llevar un reloj que ya no te puedes poner
+const relojLookDisponible = l => { const r = relojDelLook(l); return !!r && r.alta === "aprobado" && (r.tipo !== "pulsera" || r.ponible === true); };
 const nombreRelojLook = l => relojDelLook(l)?.nombre || l.reloj?.nombre || "";
 
 function pintarRelojes() {

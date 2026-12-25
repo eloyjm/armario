@@ -32,6 +32,7 @@ EDITABLES = {"nombre": str, "tipo": str, "categoria": str, "color_principal": st
              "textos": list, "descripcion_en": str}
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("armario")
 
 
 @asynccontextmanager
@@ -238,6 +239,57 @@ async def montar_looks(request: Request):
     return _armario(request).guardar_look(peticion, prenda, resultado)
 
 
+async def relojes_de_looks(armario: Armario) -> int:
+    """Los looks guardados que llevan un reloj que ya no está disponible pasan a llevar otro (Claude elige el que mejor
+    les va y reescribe la explicación). Devuelve cuántos looks ha cambiado. Se lanza al quitar un reloj."""
+    disponibles = relojes.para_looks(armario)
+    ids = {r["id"] for r in disponibles}
+    guardados = armario.listar_looks(limite=200)
+    pendientes = [(g, i) for g in guardados for i, l in enumerate(g["resultado"].get("looks") or [])
+                  if l.get("reloj") and l["reloj"].get("id") not in ids]
+    if not pendientes or not disponibles:
+        return 0
+    cambios = await looks.cambiar_relojes(armario.listar(("aprobada",)), disponibles,
+                                          [g["resultado"]["looks"][i] for g, i in pendientes],
+                                          perfil.texto(perfil.leer(armario)))
+    tocados = {}
+    for (g, i), c in zip(pendientes, cambios):
+        if c:
+            g["resultado"]["looks"][i].update(c)
+            tocados[g["id"]] = g
+    for g in tocados.values():
+        armario.cambiar_look(g["id"], g["resultado"])
+    log.info("Reloj cambiado en %d de %d looks", sum(1 for c in cambios if c), len(pendientes))
+    return sum(1 for c in cambios if c)
+
+
+_fondo: set = set()
+
+
+def _en_segundo_plano(corrutina) -> None:
+    tarea = asyncio.create_task(corrutina)
+    _fondo.add(tarea)   # que no se pierda antes de acabar
+    tarea.add_done_callback(_fondo.discard)
+
+
+async def _relojes_de_looks_luego(armario: Armario) -> None:
+    try:
+        await relojes_de_looks(armario)
+    except Exception:   # noqa: BLE001 — en segundo plano: que no tumbe nada; el look sigue marcado como no disponible
+        log.exception("No se ha podido cambiar el reloj de los looks")
+
+
+@app.post("/api/looks/cambiar-relojes")
+async def cambiar_relojes_looks(request: Request):
+    """Pone otro reloj a los looks guardados cuyo reloj ya no está disponible."""
+    try:
+        return {"cambiados": await relojes_de_looks(_armario(request))}
+    except ia.Saturado as e:
+        raise HTTPException(503, f"{e} Prueba en un minuto.")
+    except ia.IAError as e:
+        raise HTTPException(502, str(e))
+
+
 @app.get("/api/compras")
 def ver_compras(request: Request):
     """El último análisis de «Qué te falta» (o null si no se ha hecho)."""
@@ -394,17 +446,21 @@ async def cambiar_reloj(request: Request, id: str):
     if not isinstance(cambios, dict) or not relojes.ID_RELOJ.match(id):
         raise HTTPException(400, "Petición no válida")
     try:
-        return relojes.cambiar(_armario(request), id, cambios)
+        nuevo = relojes.cambiar(_armario(request), id, cambios)
     except KeyError:
         raise HTTPException(404, "Ese reloj no existe")
     except ValueError as e:
         raise HTTPException(400, str(e))
+    if {"ponible", "tipo"} & set(cambios) and nuevo["id"] not in {r["id"] for r in relojes.para_looks(_armario(request))}:
+        _en_segundo_plano(_relojes_de_looks_luego(_armario(request)))
+    return nuevo
 
 
 @app.delete("/api/relojes/{id}")
-def borrar_reloj(request: Request, id: str):
+async def borrar_reloj(request: Request, id: str):
     if not relojes.ID_RELOJ.match(id) or not _armario(request).borrar_reloj(id):
         raise HTTPException(404, "Ese reloj no existe")
+    _en_segundo_plano(_relojes_de_looks_luego(_armario(request)))
     return Response(status_code=204)
 
 
