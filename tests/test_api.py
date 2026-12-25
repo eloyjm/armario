@@ -108,3 +108,17 @@ def test_espalda(cliente):
     assert r.json()["espalda"] == "" and cliente.get(f"/fotos/{id}/espalda-original").status_code == 404
     assert cliente.post(f"/api/prendas/{id}/espalda", files={"foto": ("x.jpg", b"nada", "image/jpeg")}).status_code == 400
     assert cliente.get(f"/fotos/{id}/otra").status_code == 404
+
+
+def test_foto_recortada(cliente):
+    from PIL import Image
+    import io
+    id = _subir(cliente)
+    assert cliente.get(f"/fotos/{id}/recorte").status_code == 404                # sin foto de catálogo aún
+    img = Image.new("RGB", (300, 300), "white")
+    img.paste(Image.new("RGB", (60, 120), "navy"), (100, 100))
+    b = io.BytesIO(); img.save(b, "JPEG")
+    cliente.app.state.armario.ruta(id, "catalogo").write_bytes(b.getvalue())
+    r = cliente.get(f"/fotos/{id}/recorte")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
+    assert Image.open(io.BytesIO(r.content)).size[1] < 140

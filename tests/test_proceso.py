@@ -161,3 +161,13 @@ def test_espalda_con_error_o_saturada(armario):
     armario.cambiar(id, espalda="en_cola")
     assert correr(armario, o=openai(codigo=503)) == "saturado"
     assert armario.obtener(id)["espalda"] == "en_cola"
+
+
+def test_recorte_quita_el_blanco_de_alrededor():
+    img = Image.new("RGB", (400, 600), "white")
+    img.paste(Image.new("RGB", (100, 200), "red"), (150, 300))
+    salida = io.BytesIO(); img.save(salida, "JPEG")
+    recortada = Image.open(io.BytesIO(fotos.recorte(salida.getvalue())))
+    assert 100 <= recortada.width <= 116 and 200 <= recortada.height <= 216      # la prenda y un margen del 3 %
+    blanca = jpeg(50, 50, "white")
+    assert fotos.recorte(blanca) == blanca

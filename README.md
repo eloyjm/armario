@@ -40,7 +40,9 @@ looks con las prendas aprobadas, cada uno con un reloj de [pelucos](https://gith
 frases de por qué; si al armario le falta algo para esa ocasión, lo avisa. Desde la ficha de una prenda, «Montar un
 look con esta prenda» hace que vaya en todos. Es una sola pregunta de texto a Gemini (gratis): no se genera ninguna
 imagen, se enseñan las fotos de catálogo. Lo que devuelve se comprueba (solo prendas y relojes que existen) y se
-guarda para volver a verlo.
+guarda para volver a verlo. Cada look tiene «Ver en vertical»: las prendas montadas como extendidas en la cama
+(capa y parte de arriba, debajo la de abajo y el calzado; el reloj y los accesorios al lado), a escala aproximada,
+con las fotos de catálogo recortadas (`/fotos/<id>/recorte`: sin el blanco de alrededor y con el fondo en blanco puro).
 
 Los relojes se leen de la API de pelucos (`ARMARIO_PELUCOS_URL`, por defecto `http://127.0.0.1:8100`), que es su
 dueña: solo lectura y solo los de pulsera; su foto se sirve a través del armario (`/relojes/foto/<id>`). Si pelucos
@@ -68,7 +70,7 @@ API: `GET /api/prendas[?estado=pendiente,aprobada]`, `GET|PATCH|DELETE /api/pren
 (`{"indicacion": …}`), `POST|DELETE /api/prendas/<id>/espalda` (multipart: `foto`), `POST /api/prendas/<id>/espalda/repetir`,
 `POST /api/looks` (`{"peticion": …, "prenda": <id opcional>}`), `GET /api/looks`, `DELETE /api/looks/<id>`,
 `GET /relojes/foto/<id>`, `GET /api/estado`, `GET /api/opciones`, `POST /api/reanudar`,
-`GET /fotos/<id>/original|catalogo|espalda-original|espalda`, `GET /salud`. Estados: `en_cola` → `procesando` →
+`GET /fotos/<id>/original|catalogo|espalda-original|espalda|recorte`, `GET /salud`. Estados: `en_cola` → `procesando` →
 `pendiente` → `aprobada`; `error`. Espalda (campo `espalda`): vacío → `en_cola` → `procesando` → `lista`; `error`.
 
 ## Desplegar
