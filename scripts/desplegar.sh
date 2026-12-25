@@ -37,7 +37,9 @@ fallo() {
 
 # 1) Tests en una copia aparte. Si cambian las dependencias, en un entorno nuevo: el de producción no se toca hasta
 #    que los tests pasan.
-tmp=$(mktemp -d)
+# En disco, no en /tmp (es memoria y el entorno con claude-agent-sdk ocupa ~500 MB)
+tmp=$(mktemp -d -p "$ESTADO" prueba.XXXXXX)
+export TMPDIR="$tmp"
 trap 'g worktree remove --force "$tmp/codigo" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
 g worktree add -q --detach "$tmp/codigo" "$nuevo"
 python="$APP/.venv/bin/python"

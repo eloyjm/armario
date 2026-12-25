@@ -7,7 +7,7 @@ from pillow_heif import register_heif_opener
 register_heif_opener()
 Image.MAX_IMAGE_PIXELS = 60_000_000   # una foto de móvil anda por 12–48 Mpx; más, se rechaza
 
-LADO_ORIGINAL = 2048   # la original se guarda reducida: de sobra para Gemini, OpenAI y para verla
+LADO_ORIGINAL = 2048   # la original se guarda reducida: de sobra para Claude, OpenAI y para verla
 LADO_IA = 1536
 EXTENSIONES = {".jpg", ".jpeg", ".png", ".heic", ".heif", ".webp"}
 

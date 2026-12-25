@@ -1,6 +1,7 @@
-"""Las dos IA del armario: Gemini describe la prenda (gratis) y OpenAI la redibuja como foto de catálogo (de pago).
+"""Las dos IA del armario: Claude describe la prenda (con la suscripción, ver claude.py) y OpenAI la redibuja como
+foto de catálogo (de pago).
 
-Gemini mira la foto tal cual llega y devuelve la ficha: cuánto hay que girarla para que quede derecha, tipo, colores,
+Claude mira la foto tal cual llega y devuelve la ficha: cuánto hay que girarla para que quede derecha, tipo, colores,
 corte, textos literales y una descripción en inglés de dónde está cada elemento. Esa descripción va dentro de las
 instrucciones de la imagen: sin ella, gpt-image-2 dibujó una franja al revés en la primera prueba (la foto venía de
 lado) e inventó el texto de un escudo.
@@ -10,11 +11,7 @@ import json
 
 import httpx
 
-MODELO_FICHA = "gemini-3.5-flash"
-# Si el principal está saturado o sin cuota (la clave gratuita tiene un cupo diario por modelo), los de reserva
-MODELOS_RESERVA = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
 MODELO_IMAGEN = "gpt-image-2"
-URL_GEMINI = "https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
 URL_OPENAI = "https://api.openai.com/v1/images/edits"
 
 TIPOS = ["camiseta", "polo", "camisa", "sudadera", "jersey", "chaqueta", "abrigo", "chaleco", "pantalón", "vaqueros",
@@ -85,15 +82,14 @@ class SinSaldo(IAError):
 
 
 def _json(texto: str) -> dict:
-    texto = texto.strip()
-    if texto.startswith("```"):
-        texto = texto.strip("`").removeprefix("json").strip()
+    """El objeto JSON de la respuesta, aunque venga entre comillas de código o con alguna frase alrededor."""
+    inicio, fin = texto.find("{"), texto.rfind("}")
     try:
-        datos = json.loads(texto)
+        datos = json.loads(texto[inicio:fin + 1] if 0 <= inicio < fin else texto)
     except ValueError:
-        raise IAError("Gemini no ha devuelto una respuesta válida.") from None
+        raise IAError("Claude no ha devuelto una respuesta válida.") from None
     if not isinstance(datos, dict):
-        raise IAError("Gemini no ha devuelto una respuesta válida.")
+        raise IAError("Claude no ha devuelto una respuesta válida.")
     return datos
 
 
@@ -131,50 +127,22 @@ def _limpiar_ficha(d: dict) -> dict:
     }
 
 
-async def _gemini(foto: bytes | None, instruccion: str, clave: str, modelo: str, transport,
-                  temperatura: float = 0) -> dict:
-    partes = [{"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(foto).decode()}}] if foto else []
-    cuerpo = {"contents": [{"role": "user", "parts": [*partes, {"text": instruccion}]}],
-              "generationConfig": {"temperature": temperatura, "responseMimeType": "application/json"}}
-    try:
-        async with httpx.AsyncClient(timeout=120, transport=transport) as c:
-            r = await c.post(URL_GEMINI.format(modelo=modelo), headers={"x-goog-api-key": clave}, json=cuerpo)
-    except httpx.HTTPError as e:
-        raise Saturado(f"No se ha podido contactar con Gemini ({type(e).__name__}).") from None
-    if r.status_code in (429, 500, 503):
-        raise Saturado(f"Gemini no está disponible ahora mismo ({r.status_code}).")
-    if r.status_code in (401, 403) or (r.status_code == 400 and "API_KEY" in r.text):
-        raise IAError("Gemini rechaza la clave (ARMARIO_GEMINI_CLAVE).")
-    if r.status_code != 200:
-        raise IAError(f"Gemini ha respondido con un error ({r.status_code}).")
-    partes = ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
-    return _json("".join(p.get("text", "") for p in partes))
+async def _preguntar(foto: bytes | None, instruccion: str) -> dict:
+    """Sin `foto`, la pregunta es solo de texto."""
+    from . import claude
+    return _json(await claude.preguntar(instruccion, foto))
 
 
-async def _preguntar(foto: bytes | None, instruccion: str, clave: str, transport, temperatura: float = 0) -> dict:
-    """Con el modelo principal saturado, prueba con los de reserva, en orden. Sin `foto`, la pregunta es solo de
-    texto."""
-    if not clave:
-        raise IAError("Falta la clave de Gemini (ARMARIO_GEMINI_CLAVE).")
-    modelos = [MODELO_FICHA, *MODELOS_RESERVA]
-    for modelo in modelos:
-        try:
-            return await _gemini(foto, instruccion, clave, modelo, transport, temperatura)
-        except Saturado:
-            if modelo == modelos[-1]:
-                raise
-
-
-async def girar(foto: bytes, clave: str, transport: httpx.AsyncBaseTransport | None = None) -> int:
+async def girar(foto: bytes) -> int:
     """Grados en sentido horario para poner la prenda derecha. Va aparte de la ficha: describiendo una foto de lado,
-    Gemini confundía la izquierda y la derecha de la prenda."""
-    rot = (await _preguntar(foto, INSTRUCCION_GIRO, clave, transport)).get("rotacion")
+    la IA confundía la izquierda y la derecha de la prenda."""
+    rot = (await _preguntar(foto, INSTRUCCION_GIRO)).get("rotacion")
     return rot if rot in (0, 90, 180, 270) else 0
 
 
-async def describir(foto: bytes, clave: str, transport: httpx.AsyncBaseTransport | None = None) -> dict:
+async def describir(foto: bytes) -> dict:
     """Ficha de la prenda (ver INSTRUCCION_FICHA). `foto`: ya derecha."""
-    return _limpiar_ficha(await _preguntar(foto, INSTRUCCION_FICHA, clave, transport))
+    return _limpiar_ficha(await _preguntar(foto, INSTRUCCION_FICHA))
 
 
 def instrucciones(ficha: dict, indicacion: str = "", espalda: bool = False) -> str:

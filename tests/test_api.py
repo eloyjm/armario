@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from conftest import FICHA_GEMINI, jpeg
+from conftest import FICHA, jpeg
 
 
 @pytest.fixture
@@ -20,7 +20,7 @@ def _subir(cliente, **extra):
 
 def _lista(cliente, id):
     a = cliente.app.state.armario
-    a.cambiar(id, estado="pendiente", ficha=FICHA_GEMINI)
+    a.cambiar(id, estado="pendiente", ficha=FICHA)
     a.ruta(id, "catalogo").write_bytes(jpeg())
 
 

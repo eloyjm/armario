@@ -1,7 +1,7 @@
 """Looks a partir de una petición («cena un poco formal») con las prendas aprobadas y un reloj de pelucos.
 
-Una sola pregunta de texto a Gemini (gratis): no se genera ninguna imagen, el look se enseña con las fotos de
-catálogo que ya hay. A Gemini se le pasan las prendas y los relojes con referencias cortas (p1, r1…) y lo que
+Una sola pregunta de texto a Claude (con la suscripción, ver claude.py): no se genera ninguna imagen, el look se
+enseña con las fotos de catálogo que ya hay. A Claude se le pasan las prendas y los relojes con referencias cortas (p1, r1…) y lo que
 devuelve se comprueba: solo vale lo que existe. Los relojes se leen de la API de pelucos (es su dueña), solo los de
 pulsera; si pelucos no contesta, los looks salen sin reloj.
 """
@@ -17,7 +17,6 @@ from . import ia
 log = logging.getLogger("armario")
 PELUCOS_URL = os.environ.get("ARMARIO_PELUCOS_URL", "http://127.0.0.1:8100")
 MAX_LOOKS = 3
-TEMPERATURA = 0.4   # algo de variedad entre peticiones, pero que respete las reglas de silueta
 ID_FOTO_RELOJ = re.compile(r"^[0-9a-f]{32}$")
 DESTINOS = {"uso": "de diario", "coleccion": "de colección (para ocasiones)", "decidir": "por decidir"}
 
@@ -47,7 +46,9 @@ falta por el frío o el estilo, y accesorios solo si suman. Nunca dos prendas de
 ocasiones que lo merezcan.
 - «porque»: una o dos frases concretas en español (colores, formalidad, por qué el reloj), sin adornos.
 - Antes de contestar, repasa cada look con estas reglas y descarta el que no las cumpla: mejor menos looks que uno que no pega.
-- «aviso»: si al armario le falta algo para esta petición (p. ej. no hay calzado formal), dilo en una frase; si no, "".
+- «aviso»: si al armario le falta algo para esta petición (p. ej. no hay calzado formal), dilo en una frase; si no, "". \
+Va una sola vez, fuera de los looks.
+- En «porque» y «aviso», nombra las prendas y los relojes por lo que son, nunca por su referencia (p1, r2…).
 
 Devuelve SOLO este JSON:
 {{"looks": [{{"titulo": "2 a 4 palabras", "prendas": ["p1", "p7"], "reloj": "r2", "porque": "…"}}], "aviso": ""}}\
@@ -116,8 +117,8 @@ def limpiar(respuesta: dict, prendas: list[dict], relojes_: list[dict], fija: di
     con menos de dos prendas no vale. Ninguno válido es un error."""
     por_ref = {f"p{i}": p for i, p in enumerate(prendas, 1)}
     reloj_ref = {f"r{i}": r for i, r in enumerate(relojes_, 1)}
-    looks = []
-    for l in respuesta.get("looks") or []:
+    looks, crudos = [], respuesta.get("looks") or []
+    for l in crudos:
         if not isinstance(l, dict):
             continue
         ids = []
@@ -136,13 +137,15 @@ def limpiar(respuesta: dict, prendas: list[dict], relojes_: list[dict], fija: di
         if len(looks) == MAX_LOOKS:
             break
     if not looks:
-        raise ia.IAError("Gemini no ha devuelto ningún look que se pueda montar con tu armario. Prueba otra vez.")
-    return {"looks": looks, "aviso": str(respuesta.get("aviso") or "").strip()[:300]}
+        raise ia.IAError("Claude no ha devuelto ningún look que se pueda montar con tu armario. Prueba otra vez.")
+    # A veces el aviso viene dentro de un look en lugar de arriba
+    aviso = respuesta.get("aviso") or next((l["aviso"] for l in crudos if isinstance(l, dict) and l.get("aviso")), "")
+    return {"looks": looks, "aviso": str(aviso).strip()[:300]}
 
 
-async def montar(prendas: list[dict], relojes_: list[dict], peticion: str, fija: dict | None, clave: str,
-                 hoy: date | None = None, transport: httpx.AsyncBaseTransport | None = None) -> dict:
+async def montar(prendas: list[dict], relojes_: list[dict], peticion: str, fija: dict | None,
+                 hoy: date | None = None) -> dict:
     """Los looks para la petición. `prendas`: las aprobadas; `fija`: una de ellas que tiene que ir en todos."""
     texto = instruccion(prendas, relojes_, peticion, fija, hoy or date.today())
-    respuesta = await ia._preguntar(None, texto, clave, transport, temperatura=TEMPERATURA)
+    respuesta = await ia._preguntar(None, texto)
     return limpiar(respuesta, prendas, relojes_, fija)

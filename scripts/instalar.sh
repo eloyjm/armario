@@ -7,7 +7,8 @@
 #
 # Claves, en ~/.config/armario/armario.env (no está en el repo ni en las copias):
 #   ARMARIO_OPENAI_CLAVE   la pone Eloy (platform.openai.com → API keys); sin ella, la cola se queda en pausa.
-#   ARMARIO_GEMINI_CLAVE   si falta, se copia la de Jarvis (JARVIS_GEMINI_CLAVE de ~/.config/jarvis/jarvis.env).
+#   CLAUDE_CODE_OAUTH_TOKEN   Claude con la suscripción (describe las fotos y monta los looks, ver app/claude.py):
+#                             si falta, se copia el del chat de finanzas (~/finanzas/.env); si no, `claude setup-token`.
 #
 # Solo hace falta root para `loginctl enable-linger` y `tailscale serve` (https://<servidor>:10005 → 127.0.0.1:8600).
 set -euo pipefail
@@ -31,10 +32,10 @@ echo "==> Claves en $CLAVES"
 install -d -m 700 "$(dirname "$CLAVES")"
 [[ -f "$CLAVES" ]] || install -m 600 /dev/null "$CLAVES"
 grep -q '^ARMARIO_OPENAI_CLAVE=.' "$CLAVES" || echo "!! Falta ARMARIO_OPENAI_CLAVE en $CLAVES: la cola no generará fotos" >&2
-if ! grep -q '^ARMARIO_GEMINI_CLAVE=.' "$CLAVES"; then
-  sed -n 's/^JARVIS_GEMINI_CLAVE=/ARMARIO_GEMINI_CLAVE=/p' "$HOME/.config/jarvis/jarvis.env" >> "$CLAVES" 2>/dev/null || true
-  grep -q '^ARMARIO_GEMINI_CLAVE=.' "$CLAVES" && echo "    Copiada la clave de Gemini de Jarvis." \
-    || echo "!! Falta ARMARIO_GEMINI_CLAVE en $CLAVES" >&2
+if ! grep -q '^CLAUDE_CODE_OAUTH_TOKEN=.' "$CLAVES"; then
+  grep '^CLAUDE_CODE_OAUTH_TOKEN=.' "$HOME/finanzas/.env" >> "$CLAVES" 2>/dev/null || true
+  grep -q '^CLAUDE_CODE_OAUTH_TOKEN=.' "$CLAVES" && echo "    Copiado el token de Claude del chat de finanzas." \
+    || echo "!! Falta CLAUDE_CODE_OAUTH_TOKEN en $CLAVES (claude setup-token): sin él no hay fichas ni looks" >&2
 fi
 
 echo "==> Copia instalada en $LIB (un despliegue roto no la rompe; cada despliegue bueno la renueva)"
@@ -56,7 +57,8 @@ ExecStart=%h/armario/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port $PUE
 Restart=always
 RestartSec=5
 UMask=0077
-MemoryMax=300M
+# La web y la cola ~150 MB; cada pregunta a Claude arranca su proceso (~150-250 MB), de una en una
+MemoryMax=800M
 
 [Install]
 WantedBy=default.target

@@ -8,11 +8,11 @@ import time
 from PIL import Image
 
 from app import fotos, proceso
-from conftest import FICHA_GEMINI, gemini, jpeg, openai
+from conftest import FICHA, jpeg, openai
 
 
-def correr(armario, g=None, o=None):
-    return asyncio.run(proceso.procesar_una(armario, "g", "o", g or gemini(), o or openai()))
+def correr(armario, o=None):
+    return asyncio.run(proceso.procesar_una(armario, "o", o or openai()))
 
 
 def _envejecer(ruta):
@@ -36,13 +36,12 @@ def test_importa_la_carpeta_de_entrada(armario):
     assert (armario.entrada / "no-validas" / "roto.png").exists()
 
 
-def test_procesa_una_prenda(armario):
+def test_procesa_una_prenda(armario, claude):
     id = armario.crear(fotos.normalizar(jpeg(60, 40)))
-    vistas_g, vistas_o = [], []
-    assert correr(armario, g=gemini(vistas_g), o=openai(vistas_o)) == "hecha"
-    # Dos preguntas a Gemini: el giro con la foto tal cual y la ficha con la foto ya derecha
-    assert [Image.open(io.BytesIO(base64.b64decode(json.loads(v.content)["contents"][0]["parts"][0]["inline_data"]["data"]))).size
-            for v in vistas_g] == [(60, 40), (40, 60)]
+    vistas_o = []
+    assert correr(armario, o=openai(vistas_o)) == "hecha"
+    # Dos preguntas a Claude: el giro con la foto tal cual y la ficha con la foto ya derecha
+    assert [Image.open(io.BytesIO(foto)).size for _, foto in claude.vistas] == [(60, 40), (40, 60)]
     p = armario.obtener(id)
     assert p["estado"] == "pendiente" and p["ficha"]["nombre"] == "Polo rojo Brave Soul"
     assert p["intentos"] == 1 and p["tokens_imagen"] == 3100
@@ -54,14 +53,15 @@ def test_procesa_una_prenda(armario):
     assert correr(armario) == "nada"
 
 
-def test_repetir_usa_la_ficha_corregida_y_la_indicacion(armario):
+def test_repetir_usa_la_ficha_corregida_y_la_indicacion(armario, claude):
     id = armario.crear(fotos.normalizar(jpeg()))
     correr(armario)
     armario.cambiar(id, ficha={**armario.obtener(id)["ficha"], "nombre": "Mi polo"}, estado="en_cola",
                     indicacion="la franja es más ancha")
-    vistas_g, vistas_o = [], []
-    assert correr(armario, gemini(vistas_g), openai(vistas_o)) == "hecha"
-    assert vistas_g == []                                # no vuelve a describirla
+    claude.vistas.clear()
+    vistas_o = []
+    assert correr(armario, openai(vistas_o)) == "hecha"
+    assert claude.vistas == []                           # no vuelve a describirla
     assert "la franja es más ancha".encode() in vistas_o[0].content
     p = armario.obtener(id)
     assert p["ficha"]["nombre"] == "Mi polo" and p["indicacion"] == "" and p["intentos"] == 2
@@ -91,6 +91,15 @@ def test_saturado_vuelve_a_la_cola_y_error_se_queda(armario):
     assert armario.obtener(id)["estado"] == "error"
 
 
+def test_claude_saturado_vuelve_a_la_cola(armario, claude):
+    from app import ia
+    id = armario.crear(fotos.normalizar(jpeg()))
+    claude.respuestas = [ia.Saturado("Claude no está disponible ahora mismo.")]
+    assert correr(armario) == "saturado"
+    assert armario.obtener(id)["estado"] == "en_cola" and "Claude" in armario.obtener(id)["error"]
+    assert correr(armario) == "hecha"
+
+
 def test_lo_que_se_quedo_procesando_vuelve_a_la_cola(armario):
     from app.datos import Armario
     id = armario.crear(fotos.normalizar(jpeg()))
@@ -118,23 +127,24 @@ def test_fotos_heic_png_y_giros():
 
 def test_el_json_de_la_ficha_se_guarda_tal_cual(armario):
     id = armario.crear(b"x")
-    armario.cambiar(id, ficha=FICHA_GEMINI)
-    assert armario.obtener(id)["ficha"] == json.loads(json.dumps(FICHA_GEMINI))
+    armario.cambiar(id, ficha=FICHA)
+    assert armario.obtener(id)["ficha"] == json.loads(json.dumps(FICHA))
 
 
-def test_espalda_describe_la_foto_de_atras_y_queda_lista(armario):
+def test_espalda_describe_la_foto_de_atras_y_queda_lista(armario, claude):
     id = armario.crear(fotos.normalizar(jpeg()))
-    armario.cambiar(id, estado="aprobada", ficha=FICHA_GEMINI)
+    armario.cambiar(id, estado="aprobada", ficha=FICHA)
     armario.ruta(id, "espalda-original").write_bytes(fotos.normalizar(jpeg(color="blue")))
     armario.cambiar(id, espalda="en_cola")
-    atras = {**FICHA_GEMINI, "categoria": "abajo", "textos": ["10"], "descripcion_en": "Plain back with a big number 10."}
-    vg, vo = [], []
-    assert correr(armario, gemini(vg, atras), openai(vo)) == "hecha"
+    atras = {**FICHA, "categoria": "abajo", "textos": ["10"], "descripcion_en": "Plain back with a big number 10."}
+    claude.respuestas = [atras, atras]
+    vo = []
+    assert correr(armario, openai(vo)) == "hecha"
     p = armario.obtener(id)
     assert p["espalda"] == "lista" and p["estado"] == "aprobada" and p["intentos"] == 1
-    assert p["ficha"] == FICHA_GEMINI                       # la ficha de la prenda no se toca
+    assert p["ficha"] == FICHA                       # la ficha de la prenda no se toca
     assert armario.ruta(id, "espalda").is_file()
-    assert len(vg) == 2                                      # giro + descripción de la espalda
+    assert len(claude.vistas) == 2                           # giro + descripción de la espalda
     prompt = next(parte for parte in vo[0].content.split(b"\r\n\r\n") if b"back view" in parte).decode()
     assert "number 10" in prompt and '"10"' in prompt and "BRAVE" not in prompt
     assert "Proportions" in prompt                           # categoría de la prenda (arriba), no la de la foto
@@ -142,7 +152,7 @@ def test_espalda_describe_la_foto_de_atras_y_queda_lista(armario):
 
 def test_las_prendas_nuevas_van_antes_que_las_espaldas(armario):
     vieja = armario.crear(fotos.normalizar(jpeg()))
-    armario.cambiar(vieja, estado="aprobada", ficha=FICHA_GEMINI)
+    armario.cambiar(vieja, estado="aprobada", ficha=FICHA)
     armario.ruta(vieja, "espalda-original").write_bytes(fotos.normalizar(jpeg()))
     armario.cambiar(vieja, espalda="en_cola")
     nueva = armario.crear(fotos.normalizar(jpeg()))
@@ -153,7 +163,7 @@ def test_las_prendas_nuevas_van_antes_que_las_espaldas(armario):
 
 def test_espalda_con_error_o_saturada(armario):
     id = armario.crear(fotos.normalizar(jpeg()))
-    armario.cambiar(id, estado="aprobada", ficha=FICHA_GEMINI, espalda="en_cola")   # sin foto de espalda: error
+    armario.cambiar(id, estado="aprobada", ficha=FICHA, espalda="en_cola")   # sin foto de espalda: error
     assert correr(armario) == "error"
     p = armario.obtener(id)
     assert p["espalda"] == "error" and p["espalda_error"] and p["estado"] == "aprobada" and not p["error"]

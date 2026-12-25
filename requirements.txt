@@ -5,3 +5,4 @@ python-multipart>=0.0.9
 pillow>=11.0
 pillow-heif>=0.20
 pytest>=8.0
+claude-agent-sdk>=0.2

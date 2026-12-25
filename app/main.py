@@ -23,7 +23,6 @@ from .datos import ESTADOS, FOTOS, Armario
 RAIZ = Path(__file__).resolve().parent.parent
 ESTATICOS = RAIZ / "static"
 DATOS = Path(os.environ.get("ARMARIO_DATOS", RAIZ / "datos"))
-CLAVE_GEMINI = os.environ.get("ARMARIO_GEMINI_CLAVE", "")
 CLAVE_OPENAI = os.environ.get("ARMARIO_OPENAI_CLAVE", "")
 COLA = os.environ.get("ARMARIO_COLA", "1") == "1"   # los tests la apagan
 MAX_FOTO = 30 * 1024 * 1024
@@ -38,7 +37,7 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 @asynccontextmanager
 async def vida(app: FastAPI):
     app.state.armario = Armario(DATOS)
-    tarea = asyncio.create_task(proceso.bucle(app.state.armario, CLAVE_GEMINI, CLAVE_OPENAI)) if COLA else None
+    tarea = asyncio.create_task(proceso.bucle(app.state.armario, CLAVE_OPENAI)) if COLA else None
     yield
     if tarea:
         tarea.cancel()
@@ -217,7 +216,7 @@ def borrar(request: Request, id: str):
 @app.post("/api/looks")
 async def montar_looks(request: Request):
     """Looks para una petición («cena un poco formal»), opcionalmente con una prenda que tiene que ir en todos.
-    Tarda unos segundos (una pregunta a Gemini); se guardan para volver a verlos."""
+    Tarda unos segundos (una pregunta a Claude); se guardan para volver a verlos."""
     datos = await _json(request)
     peticion = str(datos.get("peticion") or "").strip()[:300]
     prenda = str(datos.get("prenda") or "")
@@ -230,7 +229,7 @@ async def montar_looks(request: Request):
     if len(aprobadas) < 2:
         raise HTTPException(409, "Hacen falta al menos dos prendas aprobadas en el armario")
     try:
-        resultado = await looks.montar(aprobadas, await looks.relojes(), peticion, fija, CLAVE_GEMINI)
+        resultado = await looks.montar(aprobadas, await looks.relojes(), peticion, fija)
     except ia.Saturado as e:
         raise HTTPException(503, f"{e} Prueba en un minuto.")
     except ia.IAError as e:
