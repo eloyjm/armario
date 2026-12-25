@@ -1,0 +1,141 @@
+"""Las prendas, en SQLite (`datos/armario.db`), y sus fotos como ficheros (`datos/fotos/<id>-original.jpg` y
+`<id>-catalogo.jpg`). La app es la única que escribe aquí; Jarvis y el resto pasan por la API."""
+import json
+import secrets
+import sqlite3
+from contextlib import closing
+from datetime import datetime, timezone
+from pathlib import Path
+
+# en_cola → procesando → pendiente (la revisa Eloy) → aprobada. «Repetir» vuelve a en_cola; un fallo deja «error».
+ESTADOS = ("en_cola", "procesando", "pendiente", "aprobada", "error")
+ESQUEMA = """
+CREATE TABLE IF NOT EXISTS prendas (
+    id TEXT PRIMARY KEY,
+    estado TEXT NOT NULL,
+    ficha TEXT NOT NULL DEFAULT '{}',       -- JSON: nombre, tipo, categoria, colores, corte, textos, descripcion_en…
+    nota TEXT NOT NULL DEFAULT '',          -- lo que dijo Eloy al subirla
+    indicacion TEXT NOT NULL DEFAULT '',    -- qué corregir al repetir la foto de catálogo
+    error TEXT NOT NULL DEFAULT '',
+    origen TEXT NOT NULL DEFAULT 'web',     -- web, carpeta o jarvis
+    intentos INTEGER NOT NULL DEFAULT 0,    -- fotos de catálogo generadas (cada una cuesta)
+    tokens_imagen INTEGER NOT NULL DEFAULT 0,
+    creada TEXT NOT NULL,
+    actualizada TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL);
+"""
+
+
+def ahora() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+class Armario:
+    def __init__(self, carpeta: Path):
+        self.carpeta = carpeta
+        self.fotos = carpeta / "fotos"
+        self.entrada = carpeta / "entrada"
+        for d in (self.fotos, self.entrada):
+            d.mkdir(parents=True, exist_ok=True)
+        with closing(self._bd()) as c:
+            c.executescript(ESQUEMA)
+            # Lo que se quedó a medias al reiniciar vuelve a la cola
+            c.execute("UPDATE prendas SET estado = 'en_cola' WHERE estado = 'procesando'")
+            c.commit()
+
+    def _bd(self) -> sqlite3.Connection:
+        c = sqlite3.connect(self.carpeta / "armario.db", timeout=10)
+        c.row_factory = sqlite3.Row
+        c.execute("PRAGMA journal_mode = WAL")
+        return c
+
+    # --- fotos ------------------------------------------------------------------
+    def ruta(self, id: str, cual: str) -> Path:
+        return self.fotos / f"{id}-{cual}.jpg"
+
+    # --- prendas ----------------------------------------------------------------
+    @staticmethod
+    def _prenda(f: sqlite3.Row) -> dict:
+        p = dict(f)
+        p["ficha"] = json.loads(p["ficha"])
+        return p
+
+    def crear(self, original: bytes, origen: str = "web", nota: str = "") -> str:
+        id = secrets.token_hex(16)
+        self.ruta(id, "original").write_bytes(original)
+        t = ahora()
+        with closing(self._bd()) as c:
+            c.execute("INSERT INTO prendas (id, estado, nota, origen, creada, actualizada) VALUES (?, 'en_cola', ?, ?, ?, ?)",
+                      (id, nota.strip()[:500], origen, t, t))
+            c.commit()
+        return id
+
+    def obtener(self, id: str) -> dict | None:
+        with closing(self._bd()) as c:
+            f = c.execute("SELECT * FROM prendas WHERE id = ?", (id,)).fetchone()
+        return self._prenda(f) if f else None
+
+    def listar(self, estados: tuple[str, ...] | None = None) -> list[dict]:
+        sql, args = "SELECT * FROM prendas", ()
+        if estados:
+            sql += f" WHERE estado IN ({','.join('?' * len(estados))})"
+            args = estados
+        with closing(self._bd()) as c:
+            filas = c.execute(sql + " ORDER BY creada, id", args).fetchall()
+        return [self._prenda(f) for f in filas]
+
+    def cambiar(self, id: str, **campos) -> None:
+        if "ficha" in campos:
+            campos["ficha"] = json.dumps(campos["ficha"], ensure_ascii=False)
+        campos["actualizada"] = ahora()
+        with closing(self._bd()) as c:
+            c.execute(f"UPDATE prendas SET {', '.join(f'{k} = ?' for k in campos)} WHERE id = ?",
+                      (*campos.values(), id))
+            c.commit()
+
+    def sumar_intento(self, id: str, tokens: int) -> None:
+        with closing(self._bd()) as c:
+            c.execute("UPDATE prendas SET intentos = intentos + 1, tokens_imagen = tokens_imagen + ? WHERE id = ?",
+                      (tokens, id))
+            c.commit()
+
+    def siguiente(self) -> dict | None:
+        """La prenda más antigua en cola, ya marcada como «procesando»."""
+        with closing(self._bd()) as c:
+            f = c.execute("SELECT * FROM prendas WHERE estado = 'en_cola' ORDER BY actualizada, id LIMIT 1").fetchone()
+            if not f:
+                return None
+            c.execute("UPDATE prendas SET estado = 'procesando', error = '', actualizada = ? WHERE id = ?",
+                      (ahora(), f["id"]))
+            c.commit()
+        return {**self._prenda(f), "estado": "procesando"}
+
+    def borrar(self, id: str) -> bool:
+        with closing(self._bd()) as c:
+            n = c.execute("DELETE FROM prendas WHERE id = ?", (id,)).rowcount
+            c.commit()
+        for cual in ("original", "catalogo"):
+            self.ruta(id, cual).unlink(missing_ok=True)
+        return bool(n)
+
+    def recuento(self) -> dict:
+        with closing(self._bd()) as c:
+            filas = c.execute("SELECT estado, COUNT(*), SUM(intentos), SUM(tokens_imagen) FROM prendas GROUP BY estado").fetchall()
+        r = {e: 0 for e in ESTADOS}
+        r.update({f[0]: f[1] for f in filas})
+        r["imagenes_generadas"] = sum(f[2] or 0 for f in filas)
+        r["tokens_imagen"] = sum(f[3] or 0 for f in filas)
+        return r
+
+    # --- ajustes (p. ej. la cola en pausa por falta de saldo) ---------------------
+    def ajuste(self, clave: str, defecto: str = "") -> str:
+        with closing(self._bd()) as c:
+            f = c.execute("SELECT valor FROM ajustes WHERE clave = ?", (clave,)).fetchone()
+        return f[0] if f else defecto
+
+    def poner_ajuste(self, clave: str, valor: str) -> None:
+        with closing(self._bd()) as c:
+            c.execute("INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor",
+                      (clave, valor))
+            c.commit()

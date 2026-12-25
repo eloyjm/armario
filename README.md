@@ -1,2 +1,63 @@
-# armario
-Armario digital: catálogo de la ropa con fotos de catálogo y looks
+# Armario
+
+Catálogo de la ropa de Eloy con fotos de catálogo: cada prenda planchada, de frente y sobre fondo blanco, generada
+por IA a partir de una foto hecha con el móvil, con su ficha (tipo, colores, corte, formalidad, abrigo, temporada).
+Es la base de lo que viene después: looks a partir de lo que se pida («cena un poco formal»), consejos de compra y
+qué reloj de pelucos ponerse con cada look.
+
+Corre en el servidor (eloydev) y solo se ve desde la tailnet: **https://eloydev.taildf0e61.ts.net:10005**.
+Este repo solo tiene el código. Las fichas y las fotos están únicamente en el servidor (`~/armario/datos`) y entran en
+la copia diaria del servidor (`copia-servidor`).
+
+## Cómo entra una prenda
+
+1. **La foto llega** por una de tres vías:
+   - la pestaña «Subir» de la web (una o varias);
+   - la carpeta `~/armario/datos/entrada` (`/home/eloy/armario/datos/entrada` en FileBrowser): para subir el armario
+     entero de una vez; la app la mira cada 15 s y se lleva lo que encuentra (lo que no es una foto, a `no-validas`);
+   - Jarvis, cuando Eloy le manda la foto de una prenda (`POST /api/prendas` con `origen=jarvis`).
+2. **Gemini** (`gemini-3.5-flash`, gratis; con la clave de Jarvis) la mira y rellena la ficha: cuánto hay que girarla
+   para que quede derecha, nombre, tipo, categoría, colores, corte, textos copiados literalmente y una descripción en
+   inglés de dónde está cada elemento (franjas, logos, botones…).
+3. **OpenAI** (`gpt-image-2`, de pago, unos céntimos por foto) redibuja la foto ya derecha como foto de catálogo,
+   siguiendo esa descripción. Sin ella, en la primera prueba dibujó una franja al revés (la foto venía de lado) e
+   inventó el texto de un escudo.
+4. Queda **por revisar**: Eloy la aprueba (y pasa al armario), corrige la ficha, pide otra foto diciendo qué
+   corregir («la franja va al revés») o la descarta.
+
+Una prenda tarda ~30 s; la cola va de una en una. Si OpenAI se queda sin saldo, la cola se pausa 30 min (o hasta
+pulsar «Reanudar la cola») en lugar de fallar prenda a prenda; si Gemini u OpenAI están saturados, se reintenta.
+
+## Cómo está hecho
+
+| Fichero | Qué hace |
+|---|---|
+| `app/main.py` | FastAPI: la página y la API; arranca la cola |
+| `app/proceso.py` | La cola: recoge la carpeta de entrada y procesa la siguiente prenda |
+| `app/ia.py` | Gemini (ficha) y OpenAI (foto de catálogo), con sus instrucciones |
+| `app/fotos.py` | Pillow: abrir (también HEIC), girar, reducir y guardar en JPEG |
+| `app/datos.py` | SQLite (`datos/armario.db`) y las fotos (`datos/fotos/<id>-original.jpg`, `<id>-catalogo.jpg`) |
+| `static/index.html` | La web: Armario, Por revisar y Subir |
+| `scripts/instalar.sh` | Instala o actualiza todo como eloy: clon en `~/armario`, claves, servicio, despliegue y `tailscale serve` |
+| `scripts/desplegar.sh` | Lo lanza `armario-github.timer` cada 5 min: tests → copia de la BD → avance → reinicio → `/salud` → vuelta atrás |
+
+Claves en `~/.config/armario/armario.env`: `ARMARIO_OPENAI_CLAVE` y `ARMARIO_GEMINI_CLAVE` (el instalador copia la de
+Jarvis si falta).
+
+API: `GET /api/prendas[?estado=pendiente,aprobada]`, `GET|PATCH|DELETE /api/prendas/<id>`, `POST /api/prendas`
+(multipart: `foto`, `nota`, `origen`), `POST /api/prendas/<id>/aprobar`, `POST /api/prendas/<id>/repetir`
+(`{"indicacion": …}`), `GET /api/estado`, `GET /api/opciones`, `POST /api/reanudar`, `GET /fotos/<id>/original|catalogo`,
+`GET /salud`. Estados: `en_cola` → `procesando` → `pendiente` → `aprobada`; `error`.
+
+## Desplegar
+
+Llegar a `main` de GitHub es desplegar (como pelucos, finanzas y jarvis). Logs:
+`sudo -u eloy XDG_RUNTIME_DIR=/run/user/$(id -u eloy) journalctl --user -u armario -u armario-github`.
+
+## Desarrollo
+
+```
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m pytest -q
+ARMARIO_DATOS=/tmp/armario ARMARIO_COLA=0 .venv/bin/uvicorn app.main:app --port 8600
+```
