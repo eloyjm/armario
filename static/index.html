@@ -160,6 +160,11 @@ form.ficha textarea, .corregir textarea { resize: vertical; min-height: 64px; }
 .fila h3 { font-size: 14px; font-weight: 500; }
 
 .subir { display: grid; gap: 14px; border: 1px solid var(--linea); border-radius: 22px; padding: 18px; }
+.previas { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.previa { position: relative; margin: 0; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--suave); }
+.previa img { width: 100%; height: 100%; object-fit: cover; }
+.previa button { position: absolute; top: 5px; right: 5px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgb(0 0 0 / .6); color: #fff; font-size: 16px; line-height: 1; }
+.previa .etiqueta { top: auto; bottom: 6px; left: 6px; font-size: 10.5px; }
 .segmento { display: grid; grid-template-columns: 1fr 1fr; background: var(--suave); border-radius: 999px; padding: 4px; }
 .segmento button { border: 0; background: none; border-radius: 999px; padding: 9px; font-weight: 500; font-size: 14px; color: var(--tenue); }
 .segmento button[aria-pressed="true"] { background: var(--fondo); color: var(--texto); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
@@ -308,6 +313,7 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
         <strong id="zona-texto">Elegir fotos o hacer una</strong>
         <span class="nota" id="zona-nota">Una por prenda, extendida o colgada y con buena luz</span>
       </label>
+      <div class="previas" id="previas" hidden></div>
       <input type="text" id="nota" placeholder="Nota opcional (p. ej. «la uso para trabajar»)" maxlength="500">
       <div class="acciones"><button class="boton principal" type="submit" id="boton-subir">Subir</button><span class="nota" id="progreso"></span></div>
       <p class="nota" id="ayuda-prenda">Se genera la foto de catálogo y la ficha, y la prenda aparece aquí debajo, en «Por revisar». Para subir muchas a la vez,
@@ -719,9 +725,29 @@ document.addEventListener("click", e => {
 
 async function reanudar() { await api("/api/reanudar", { method: "POST" }); cargar(); }
 $("#buscar").addEventListener("input", e => { busqueda = e.target.value; pintarArmario(); });
+// Las fotos elegidas se ven antes de subirlas (y se puede quitar alguna); se pueden ir añadiendo en varias veces
+let elegidas = [];
+function pintarElegidas() {
+  document.querySelectorAll("#previas img").forEach(i => URL.revokeObjectURL(i.src));
+  const n = elegidas.length;
+  $("#zona-texto").textContent = n ? "Añadir más fotos" : "Elegir fotos o hacer una";
+  $("#previas").hidden = !n;
+  $("#previas").innerHTML = elegidas.map((f, i) => `<figure class="previa">
+      <img src="${URL.createObjectURL(f)}" alt="">
+      ${queSubir === "reloj" && i === 0 && n > 1 ? `<span class="etiqueta">Principal</span>` : ""}
+      <button type="button" data-quitar-elegida="${i}" aria-label="Quitar esta foto">×</button></figure>`).join("");
+  $("#boton-subir").textContent = !n ? "Subir" : queSubir === "reloj" ? `Subir el reloj (${n} ${n === 1 ? "foto" : "fotos"})`
+    : `Subir ${n === 1 ? "la prenda" : `${n} prendas`}`;
+}
+function vaciarElegidas() { elegidas = []; pintarElegidas(); }
 $("#ficheros").addEventListener("change", e => {
-  const n = e.target.files.length;
-  $("#zona-texto").textContent = n ? `${n} ${n === 1 ? "foto elegida" : "fotos elegidas"}` : "Elegir fotos o hacer una";
+  elegidas = [...elegidas, ...e.target.files];
+  e.target.value = "";   // para poder volver a elegir (también la misma)
+  pintarElegidas();
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-quitar-elegida]");
+  if (b) { elegidas.splice(+b.dataset.quitarElegida, 1); pintarElegidas(); }
 });
 
 let queSubir = "prenda";
@@ -734,6 +760,7 @@ document.addEventListener("click", e => {
   $("#zona-nota").textContent = NOTA_ZONA[queSubir];
   $("#ayuda-prenda").hidden = queSubir !== "prenda";
   $("#ayuda-reloj").hidden = queSubir !== "reloj";
+  pintarElegidas();
   $("#nota").placeholder = queSubir === "reloj" ? "Nota opcional (p. ej. «era del abuelo»)" : "Nota opcional (p. ej. «la uso para trabajar»)";
 });
 
@@ -747,13 +774,13 @@ async function subirReloj(ficheros) {
   catch (err) { $("#progreso").innerHTML = `<span class="error">${esc(err.message)}</span>`; }
   $("#boton-subir").disabled = false;
   $("#form-subir").reset();
-  $("#zona-texto").textContent = "Elegir fotos o hacer una";
+  vaciarElegidas();
   await cargar();
 }
 
 $("#form-subir").onsubmit = async e => {
   e.preventDefault();
-  const ficheros = [...$("#ficheros").files];
+  const ficheros = [...elegidas];
   if (!ficheros.length) { $("#progreso").textContent = "Elige al menos una foto."; return; }
   if (queSubir === "reloj") return subirReloj(ficheros);
   $("#boton-subir").disabled = true;
@@ -768,7 +795,7 @@ $("#form-subir").onsubmit = async e => {
   $("#boton-subir").disabled = false;
   $("#progreso").innerHTML = `${hechas} ${hechas === 1 ? "foto subida" : "fotos subidas"}.` + (fallos.length ? ` <span class="error">${esc(fallos.join(" · "))}</span>` : "");
   $("#form-subir").reset();
-  $("#zona-texto").textContent = "Elegir fotos o hacer una";
+  vaciarElegidas();
   await cargar();
 };
 
