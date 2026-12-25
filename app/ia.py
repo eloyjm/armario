@@ -90,9 +90,9 @@ def _json(texto: str) -> dict:
     try:
         datos = json.loads(texto)
     except ValueError:
-        raise IAError("Gemini no ha devuelto una ficha válida.") from None
+        raise IAError("Gemini no ha devuelto una respuesta válida.") from None
     if not isinstance(datos, dict):
-        raise IAError("Gemini no ha devuelto una ficha válida.")
+        raise IAError("Gemini no ha devuelto una respuesta válida.")
     return datos
 
 
@@ -130,11 +130,11 @@ def _limpiar_ficha(d: dict) -> dict:
     }
 
 
-async def _gemini(foto: bytes, instruccion: str, clave: str, modelo: str, transport) -> dict:
-    cuerpo = {"contents": [{"role": "user", "parts": [
-                  {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(foto).decode()}},
-                  {"text": instruccion}]}],
-              "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}}
+async def _gemini(foto: bytes | None, instruccion: str, clave: str, modelo: str, transport,
+                  temperatura: float = 0) -> dict:
+    partes = [{"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(foto).decode()}}] if foto else []
+    cuerpo = {"contents": [{"role": "user", "parts": [*partes, {"text": instruccion}]}],
+              "generationConfig": {"temperature": temperatura, "responseMimeType": "application/json"}}
     try:
         async with httpx.AsyncClient(timeout=120, transport=transport) as c:
             r = await c.post(URL_GEMINI.format(modelo=modelo), headers={"x-goog-api-key": clave}, json=cuerpo)
@@ -150,14 +150,14 @@ async def _gemini(foto: bytes, instruccion: str, clave: str, modelo: str, transp
     return _json("".join(p.get("text", "") for p in partes))
 
 
-async def _preguntar(foto: bytes, instruccion: str, clave: str, transport) -> dict:
-    """Con el modelo principal saturado, prueba con el de reserva."""
+async def _preguntar(foto: bytes | None, instruccion: str, clave: str, transport, temperatura: float = 0) -> dict:
+    """Con el modelo principal saturado, prueba con el de reserva. Sin `foto`, la pregunta es solo de texto."""
     if not clave:
         raise IAError("Falta la clave de Gemini (ARMARIO_GEMINI_CLAVE).")
     try:
-        return await _gemini(foto, instruccion, clave, MODELO_FICHA, transport)
+        return await _gemini(foto, instruccion, clave, MODELO_FICHA, transport, temperatura)
     except Saturado:
-        return await _gemini(foto, instruccion, clave, MODELO_FICHA_RESERVA, transport)
+        return await _gemini(foto, instruccion, clave, MODELO_FICHA_RESERVA, transport, temperatura)
 
 
 async def girar(foto: bytes, clave: str, transport: httpx.AsyncBaseTransport | None = None) -> int:

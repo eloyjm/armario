@@ -95,7 +95,7 @@ form.ficha textarea, .corregir textarea { resize: vertical; min-height: 64px; }
 code { font-size: 12.5px; background: var(--suave); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
 
 nav.barra { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(14px, env(safe-area-inset-bottom)); width: min(420px, calc(100% - 24px));
-  background: var(--tinta); border-radius: 22px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 6px; z-index: 5; box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
+  background: var(--tinta); border-radius: 22px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px; z-index: 5; box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
 nav.barra button { border: 0; background: none; color: #b8c2bb; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; font-size: 11.5px; border-radius: 16px; position: relative; }
 nav.barra button[aria-selected="true"] { color: #fff; font-weight: 700; }
 nav.barra .punto { position: absolute; top: 4px; left: calc(50% + 8px); min-width: 18px; height: 18px; border-radius: 999px; background: var(--ocre); color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0 5px; }
@@ -111,6 +111,29 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 .lados .chip { min-height: 38px; }
 .lados label.chip { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .lados .enlace { border: 0; background: none; color: var(--tenue); font-size: 13px; text-decoration: underline; padding: 8px 2px; cursor: pointer; }
+.pedir { display: grid; gap: 10px; }
+.pedir .caja { display: flex; gap: 8px; align-items: center; background: var(--suave); border-radius: 22px; padding: 6px 6px 6px 16px; }
+.pedir textarea { flex: 1; border: 0; background: none; outline: none; resize: none; font-size: 15px; padding: 8px 0; min-height: 22px; max-height: 120px; }
+.pedir .boton.principal { flex: none; }
+.fija { display: inline-flex; align-items: center; gap: 8px; background: var(--ocre-suave); border-radius: 999px; padding: 4px 4px 4px 12px; font-size: 13.5px; justify-self: start; }
+.fija button { border: 0; background: #fff; border-radius: 999px; width: 28px; height: 28px; }
+.look { border: 1px solid var(--linea); border-radius: 22px; padding: 14px; display: grid; gap: 12px; }
+.look h3 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.collage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.collage .tarjeta .nombre { font-size: 12.5px; }
+.collage .foto { border-radius: 12px; }
+.reloj { display: flex; align-items: center; gap: 10px; background: var(--suave); border-radius: 14px; padding: 8px; }
+.reloj img { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; flex: none; }
+.reloj span { font-size: 13.5px; }
+.reloj small { display: block; color: var(--tenue); font-size: 12px; }
+.porque { margin: 0; font-size: 14px; line-height: 1.5; color: #4c4a44; }
+.tanda { display: grid; gap: 12px; }
+.tanda .cabecera { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.tanda .cabecera strong { font-size: 15px; }
+.cargando { display: flex; align-items: center; gap: 10px; color: var(--tenue); font-size: 14px; padding: 8px 0; }
+.cargando i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--linea); border-top-color: var(--verde); animation: gira 1s linear infinite; }
+@keyframes gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cargando i { animation: none; } }
 .hoja h2 { font-size: 24px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
 .pastillas { display: flex; flex-wrap: wrap; gap: 8px; }
 .pastilla { background: var(--suave); border-radius: 999px; padding: 7px 12px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
@@ -151,6 +174,26 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
     <div class="rejilla" id="rejilla"></div>
   </section>
 
+  <section id="vista-looks" hidden style="display: grid; gap: 18px">
+    <form class="pedir" id="form-look">
+      <h2 class="seccion">¿Para qué te vistes?</h2>
+      <span class="fija" id="fija" hidden><span id="fija-nombre"></span><button type="button" id="quitar-fija" aria-label="Quitar la prenda">×</button></span>
+      <div class="caja">
+        <textarea id="peticion" rows="1" maxlength="300" placeholder="Ej.: oficina con frío" aria-label="Para qué es el look"></textarea>
+        <button class="boton principal pequeno" type="submit" id="boton-look">Montar</button>
+      </div>
+      <div class="chips" id="sugerencias">
+        <button type="button" class="chip" data-sugerencia="Cena un poco formal">Cena un poco formal</button>
+        <button type="button" class="chip" data-sugerencia="Día de oficina">Oficina</button>
+        <button type="button" class="chip" data-sugerencia="Fin de semana tranquilo">Fin de semana</button>
+        <button type="button" class="chip" data-sugerencia="Salir de noche con amigos">Salir de noche</button>
+        <button type="button" class="chip" data-sugerencia="Boda de día">Boda de día</button>
+      </div>
+      <p class="error" id="error-look"></p>
+    </form>
+    <div id="looks" style="display: grid; gap: 26px"></div>
+  </section>
+
   <section id="vista-revisar" hidden style="display: grid; gap: 16px">
     <h2 class="seccion">Por revisar</h2>
     <div id="pendientes" style="display: grid; gap: 16px"></div>
@@ -181,6 +224,8 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 <nav class="barra" role="tablist" aria-label="Secciones">
   <button role="tab" data-vista="armario" aria-selected="true">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 4a2 2 0 0 1 2 2c0 1-1 1.5-2 2.2L3 15h18l-9-6.8"></path><path d="M3 15v1h18v-1"></path></svg>Armario</button>
+  <button role="tab" data-vista="looks" aria-selected="false">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z"></path></svg>Looks</button>
   <button role="tab" data-vista="revisar" aria-selected="false">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12l4 4 10-10"></path></svg>Revisar<span class="punto" id="n-revisar" hidden></span></button>
   <button role="tab" data-vista="subir" aria-selected="false">
@@ -399,6 +444,7 @@ function abrir(id, nueva = true) {
       <h2>${esc(f.nombre)}</h2>
       ${f.corte ? `<p class="nota" style="font-size: 14px; color: #4c4a44">${esc(mayus(f.corte))}</p>` : ""}
       <div class="pastillas">${pastillas}</div>
+      <button class="boton principal" data-look-con="${p.id}" style="justify-self: stretch">Montar un look con esta prenda</button>
       <div class="medidas">
         <div class="medida"><span>Formalidad · ${esc(FORMALIDAD[f.formalidad] || "")}</span>${barras(f.formalidad, "verde")}</div>
         <div class="medida"><span>Abrigo · ${esc(ABRIGO[f.abrigo] || "")}</span>${barras(f.abrigo, "ocre")}</div>
@@ -455,7 +501,8 @@ document.addEventListener("change", e => {
 
 function irA(vista) {
   document.querySelectorAll("nav.barra button").forEach(b => b.setAttribute("aria-selected", b.dataset.vista === vista));
-  ["armario", "revisar", "subir"].forEach(v => $(`#vista-${v}`).hidden = v !== vista);
+  ["armario", "looks", "revisar", "subir"].forEach(v => $(`#vista-${v}`).hidden = v !== vista);
+  if (vista === "looks") cargarLooks();
   window.scrollTo(0, 0);
 }
 
@@ -503,6 +550,85 @@ $("#form-subir").onsubmit = async e => {
   $("#zona-texto").textContent = "Elegir fotos o hacer una";
   await cargar();
 };
+
+// --- Looks: una petición y Gemini monta hasta 3 con las prendas aprobadas y un reloj de pelucos ---------------
+let historial = [], fija = "", montando = false;
+
+const tarjetaPrenda = id => {
+  const p = prendas.find(x => x.id === id);
+  if (!p) return `<span class="tarjeta"><span class="foto"></span><span class="nombre">Prenda ya no está</span></span>`;
+  return `<button class="tarjeta" data-abrir="${p.id}"><span class="foto"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></span>
+    <span class="nombre">${esc(p.ficha.nombre)}</span></button>`;
+};
+
+function pintarLook(l) {
+  return `<article class="look">
+    <h3>${esc(l.titulo)}</h3>
+    <div class="collage">${l.prendas.map(tarjetaPrenda).join("")}</div>
+    ${l.reloj ? `<div class="reloj">${l.reloj.foto ? `<img src="/relojes/foto/${esc(l.reloj.foto)}" alt="" loading="lazy">` : ""}
+      <span><small>Reloj</small>${esc(l.reloj.nombre)}</span></div>` : ""}
+    ${l.porque ? `<p class="porque">${esc(l.porque)}</p>` : ""}
+  </article>`;
+}
+
+function pintarLooks() {
+  const cuando = t => new Date(t).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const titulo = t => {
+    const p = t.prenda && prendas.find(x => x.id === t.prenda);
+    return esc(t.peticion || "Un look") + (p ? ` · con ${esc(p.ficha.nombre)}` : "");
+  };
+  $("#looks").innerHTML = (montando ? `<div class="cargando"><i></i>Montando looks con tu armario…</div>` : "") +
+    (historial.length ? historial.map(t => `<section class="tanda" data-look="${t.id}">
+      <div class="cabecera"><strong>${titulo(t)}</strong><span class="nota">${cuando(t.creado)}
+        <button class="enlace" data-borrar-look="${t.id}" style="border:0;background:none;color:var(--tenue);text-decoration:underline;font-size:13px;padding:6px 2px;cursor:pointer">Borrar</button></span></div>
+      ${t.resultado.aviso ? `<div class="aviso ocre"><span class="cuerpo"><strong>Te falta algo</strong><small>${esc(t.resultado.aviso)}</small></span></div>` : ""}
+      ${t.resultado.looks.map(pintarLook).join("")}
+    </section>`).join("") : (montando ? "" : `<div class="vacio">Escribe para qué te vistes y se montan looks con tu armario y tus relojes.</div>`));
+}
+
+async function cargarLooks() {
+  try { historial = await api("/api/looks"); } catch (e) { $("#error-look").textContent = e.message; }
+  pintarLooks();
+}
+
+function ponerFija(id) {
+  fija = id || "";
+  const p = prendas.find(x => x.id === fija);
+  $("#fija").hidden = !p;
+  $("#fija-nombre").textContent = p ? `Con: ${p.ficha.nombre}` : "";
+}
+
+$("#form-look").onsubmit = async e => {
+  e.preventDefault();
+  if (montando) return;
+  const peticion = $("#peticion").value.trim();
+  $("#error-look").textContent = "";
+  if (!peticion && !fija) { $("#error-look").textContent = "Escribe para qué es el look."; return; }
+  montando = true; $("#boton-look").disabled = true; pintarLooks();
+  try {
+    const nuevo = await api("/api/looks", json("POST", { peticion, prenda: fija }));
+    historial = [nuevo, ...historial.filter(t => t.id !== nuevo.id)];
+    $("#peticion").value = ""; ponerFija("");
+  } catch (err) {
+    $("#error-look").textContent = err.message;
+  }
+  montando = false; $("#boton-look").disabled = false; pintarLooks();
+  window.scrollTo(0, 0);
+};
+$("#quitar-fija").onclick = () => ponerFija("");
+$("#peticion").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#form-look").requestSubmit(); } });
+
+document.addEventListener("click", async e => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  if (t.dataset.sugerencia) { $("#peticion").value = t.dataset.sugerencia; $("#form-look").requestSubmit(); }
+  else if (t.dataset.lookCon) { $("#hoja").close(); ponerFija(t.dataset.lookCon); irA("looks"); $("#peticion").focus(); }
+  else if (t.dataset.borrarLook) {
+    if (!confirm("¿Borrar estos looks?")) return;
+    try { await api(`/api/looks/${t.dataset.borrarLook}`, { method: "DELETE" }); historial = historial.filter(x => x.id !== t.dataset.borrarLook); pintarLooks(); }
+    catch (err) { alert(err.message); }
+  }
+});
 
 (async () => {
   try { opciones = await api("/api/opciones"); } catch {}

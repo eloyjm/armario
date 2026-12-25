@@ -1,0 +1,139 @@
+import asyncio
+import json
+from datetime import date
+
+import httpx
+import pytest
+
+from app import ia, looks
+from conftest import FICHA_GEMINI, gemini, jpeg
+
+RELOJES_PELUCOS = [
+    {"id": "seiko-kinetic", "nombre": "Seiko Kinetic negro", "marca": "Seiko", "modelo": "Kinetic", "tipo": "pulsera",
+     "material": "Acero", "destino": "uso", "fotos": ["a" * 32], "ia": {"resumen": "Diario y sobrio."}},
+    {"id": "rolex", "nombre": "Rolex Oyster", "tipo": "pulsera", "destino": "coleccion", "fotos": []},
+    {"id": "cauny-bolsillo", "nombre": "Cauny de bolsillo", "tipo": "bolsillo", "fotos": ["b" * 32]},
+]
+
+
+def prenda(id, nombre, categoria, **extra):
+    return {"id": id * 32, "estado": "aprobada", "ficha": {**FICHA_GEMINI, "nombre": nombre, "categoria": categoria,
+                                                           **extra}}
+
+
+PRENDAS = [prenda("a", "Polo rojo", "arriba"), prenda("b", "Chino beige", "abajo"),
+           prenda("c", "Zapatilla blanca", "calzado"), prenda("d", "Vaquero", "abajo")]
+RELOJES = asyncio.run(looks.relojes(httpx.MockTransport(lambda r: httpx.Response(200, json=RELOJES_PELUCOS))))
+
+
+def test_relojes_solo_de_pulsera_y_sin_pelucos_ninguno():
+    assert [r["id"] for r in RELOJES] == ["seiko-kinetic", "rolex"]
+    assert RELOJES[0]["foto"] == "a" * 32 and RELOJES[1]["foto"] == ""
+    assert RELOJES[0]["modelo"] == "Seiko Kinetic" and RELOJES[0]["resumen"] == "Diario y sobrio."
+    caido = httpx.MockTransport(lambda r: httpx.Response(500))
+    assert asyncio.run(looks.relojes(caido)) == []
+
+
+def test_instruccion_con_referencias_cortas_y_prenda_fija():
+    texto = looks.instruccion(PRENDAS, RELOJES, "cena un poco formal", PRENDAS[1], date(2026, 12, 25))
+    assert "«cena un poco formal»" in texto and "(invierno)" in texto
+    assert "p2: Chino beige · polo · abajo" in texto
+    assert "tienen que llevar esta prenda: Chino beige (referencia p2)" in texto
+    assert "r1: Seiko Kinetic negro · Seiko Kinetic · Acero · de diario · Diario y sobrio." in texto
+    assert "r2: Rolex Oyster · de colección" in texto
+    assert "a" * 32 not in texto                                    # los ids largos no se le pasan
+    assert "(ninguno)" in looks.instruccion(PRENDAS, [], "oficina", None, date(2026, 7, 1))
+
+
+def test_limpiar_deja_solo_lo_que_existe():
+    respuesta = {"looks": [
+        {"titulo": "Cena", "prendas": ["p1", "P2", "p1", "p99"], "reloj": "r1", "porque": "Rojo y beige."},
+        {"titulo": "Solo una", "prendas": ["p3"], "reloj": None},            # con la fija son dos: vale
+        {"titulo": "Nada", "prendas": ["p77"]},                              # solo la fija: no vale
+        "basura",
+    ], "aviso": "No tienes zapatos formales."}
+    r = looks.limpiar(respuesta, PRENDAS, RELOJES, PRENDAS[3])
+    assert [l["titulo"] for l in r["looks"]] == ["Cena", "Solo una"]
+    assert r["looks"][0]["prendas"] == ["d" * 32, "a" * 32, "b" * 32]       # la fija delante, sin repetidas
+    assert r["looks"][0]["reloj"] == {"id": "seiko-kinetic", "nombre": "Seiko Kinetic negro", "foto": "a" * 32}
+    assert r["looks"][1]["reloj"] is None and r["aviso"] == "No tienes zapatos formales."
+    with pytest.raises(ia.IAError):
+        looks.limpiar({"looks": [{"prendas": ["p1"]}]}, PRENDAS, RELOJES, None)
+
+
+def test_montar_pregunta_solo_texto_y_con_temperatura():
+    vistas = []
+    respuesta = {"looks": [{"titulo": "Oficina", "prendas": ["p1", "p2", "p3"], "reloj": "r2", "porque": "Sobrio."}]}
+    r = asyncio.run(looks.montar(PRENDAS, RELOJES, "oficina", None, "clave", date(2026, 12, 25),
+                                 gemini(vistas, respuesta)))
+    assert r["looks"][0]["reloj"]["id"] == "rolex" and len(r["looks"][0]["prendas"]) == 3
+    cuerpo = json.loads(vistas[0].content)
+    partes = cuerpo["contents"][0]["parts"]
+    assert len(partes) == 1 and "«oficina»" in partes[0]["text"]               # sin foto
+    assert cuerpo["generationConfig"]["temperature"] == 0.7
+
+
+@pytest.fixture
+def cliente(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+    monkeypatch.setattr(main, "DATOS", tmp_path / "datos")
+
+    async def sin_pelucos():
+        return RELOJES
+    monkeypatch.setattr(looks, "relojes", sin_pelucos)
+    with TestClient(main.app) as c:
+        yield c
+
+
+def _aprobar(cliente, nombre, categoria):
+    r = cliente.post("/api/prendas", files={"foto": ("p.jpg", jpeg(), "image/jpeg")})
+    id = r.json()["id"]
+    cliente.app.state.armario.cambiar(id, estado="aprobada", ficha={**FICHA_GEMINI, "nombre": nombre,
+                                                                     "categoria": categoria})
+    return id
+
+
+def test_api_looks(cliente, monkeypatch):
+    preguntas = []
+
+    async def falso(foto, texto, clave, transport, temperatura=0):
+        preguntas.append(texto)
+        return {"looks": [{"titulo": "Cena", "prendas": ["p1", "p2"], "reloj": "r1", "porque": "Va bien."}],
+                "aviso": ""}
+    monkeypatch.setattr(ia, "_preguntar", falso)
+    assert cliente.post("/api/looks", json={"peticion": "cena"}).status_code == 409   # armario vacío
+    polo, chino = _aprobar(cliente, "Polo", "arriba"), _aprobar(cliente, "Chino", "abajo")
+    assert cliente.post("/api/looks", json={}).status_code == 400
+    assert cliente.post("/api/looks", json={"prenda": "f" * 32}).status_code == 400
+    r = cliente.post("/api/looks", json={"peticion": "cena un poco formal"})
+    assert r.status_code == 200
+    look = r.json()
+    assert look["peticion"] == "cena un poco formal" and look["resultado"]["looks"][0]["prendas"] == [polo, chino]
+    r = cliente.post("/api/looks", json={"prenda": chino})
+    assert r.status_code == 200 and "referencia p2" in preguntas[-1]
+    assert [l["prenda"] for l in cliente.get("/api/looks").json()] == [chino, ""]      # lo último, primero
+    assert cliente.delete(f"/api/looks/{look['id']}").status_code == 204
+    assert cliente.delete(f"/api/looks/{look['id']}").status_code == 404
+    assert len(cliente.get("/api/looks").json()) == 1
+
+
+def test_api_looks_con_gemini_saturado_o_mal(cliente, monkeypatch):
+    _aprobar(cliente, "Polo", "arriba"), _aprobar(cliente, "Chino", "abajo")
+
+    async def saturado(*a, **k):
+        raise ia.Saturado("Gemini no está disponible ahora mismo (503).")
+    monkeypatch.setattr(ia, "_preguntar", saturado)
+    r = cliente.post("/api/looks", json={"peticion": "cena"})
+    assert r.status_code == 503 and "Prueba en un minuto" in r.json()["detail"]
+
+    async def nada(*a, **k):
+        return {"looks": []}
+    monkeypatch.setattr(ia, "_preguntar", nada)
+    assert cliente.post("/api/looks", json={"peticion": "cena"}).status_code == 502
+    assert cliente.get("/api/looks").json() == []
+
+
+def test_foto_de_reloj_solo_con_id_valido(cliente):
+    assert cliente.get("/relojes/foto/..%2Fsecreto").status_code == 404
+    assert cliente.get("/relojes/foto/xyz").status_code == 404

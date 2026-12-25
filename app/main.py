@@ -14,7 +14,9 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 
-from . import fotos, ia, proceso
+import httpx
+
+from . import fotos, ia, looks, proceso
 from .datos import ESTADOS, FOTOS, Armario
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -208,6 +210,58 @@ def borrar(request: Request, id: str):
     _prenda(request, id)
     _armario(request).borrar(id)
     return Response(status_code=204)
+
+
+@app.post("/api/looks")
+async def montar_looks(request: Request):
+    """Looks para una petición («cena un poco formal»), opcionalmente con una prenda que tiene que ir en todos.
+    Tarda unos segundos (una pregunta a Gemini); se guardan para volver a verlos."""
+    datos = await _json(request)
+    peticion = str(datos.get("peticion") or "").strip()[:300]
+    prenda = str(datos.get("prenda") or "")
+    aprobadas = _armario(request).listar(("aprobada",))
+    fija = next((p for p in aprobadas if p["id"] == prenda), None) if prenda else None
+    if prenda and not fija:
+        raise HTTPException(400, "Esa prenda no está en el armario")
+    if not peticion and not fija:
+        raise HTTPException(400, "Escribe para qué es el look")
+    if len(aprobadas) < 2:
+        raise HTTPException(409, "Hacen falta al menos dos prendas aprobadas en el armario")
+    try:
+        resultado = await looks.montar(aprobadas, await looks.relojes(), peticion, fija, CLAVE_GEMINI)
+    except ia.Saturado as e:
+        raise HTTPException(503, f"{e} Prueba en un minuto.")
+    except ia.IAError as e:
+        raise HTTPException(502, str(e))
+    return _armario(request).guardar_look(peticion, prenda, resultado)
+
+
+@app.get("/api/looks")
+def listar_looks(request: Request):
+    return _armario(request).listar_looks()
+
+
+@app.delete("/api/looks/{id}")
+def borrar_look(request: Request, id: str):
+    if not ID.match(id) or not _armario(request).borrar_look(id):
+        raise HTTPException(404, "No existe ese look")
+    return Response(status_code=204)
+
+
+@app.get("/relojes/foto/{id}")
+async def foto_reloj(id: str):
+    """La foto de un reloj, servida desde pelucos (su dueña) para que la web no dependa de otra dirección."""
+    if not looks.ID_FOTO_RELOJ.match(id):
+        raise HTTPException(404, "No existe esa foto")
+    try:
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.get(f"{looks.PELUCOS_URL}/_blob/{id}")
+    except httpx.HTTPError:
+        raise HTTPException(502, "Pelucos no contesta")
+    if r.status_code != 200:
+        raise HTTPException(404, "No existe esa foto")
+    return Response(r.content, media_type=r.headers.get("content-type", "image/jpeg"),
+                    headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
 @app.post("/api/reanudar")
