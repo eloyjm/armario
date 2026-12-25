@@ -15,7 +15,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 
 from . import fotos, ia, proceso
-from .datos import ESTADOS, Armario
+from .datos import ESTADOS, FOTOS, Armario
 
 RAIZ = Path(__file__).resolve().parent.parent
 ESTATICOS = RAIZ / "static"
@@ -160,6 +160,49 @@ async def repetir(request: Request, id: str):
     return _prenda(request, id)
 
 
+@app.post("/api/prendas/{id}/espalda")
+async def poner_espalda(request: Request, id: str, foto: UploadFile = File(...)):
+    """Foto de la espalda (opcional): se saca su foto de catálogo en la cola y no pasa por revisión. Sustituye a la
+    que hubiera."""
+    p = _prenda(request, id)
+    if p["espalda"] in ("en_cola", "procesando"):
+        raise HTTPException(409, "La espalda de esta prenda ya está en la cola")
+    datos = await foto.read(MAX_FOTO + 1)
+    if len(datos) > MAX_FOTO:
+        raise HTTPException(413, "La foto pesa más de 30 MB")
+    try:
+        original = await asyncio.to_thread(fotos.normalizar, datos)
+    except fotos.FotoError as e:
+        raise HTTPException(400, str(e))
+    a = _armario(request)
+    a.ruta(id, "espalda-original").write_bytes(original)
+    a.ruta(id, "espalda").unlink(missing_ok=True)
+    a.cambiar(id, espalda="en_cola", espalda_error="")
+    return _prenda(request, id)
+
+
+@app.post("/api/prendas/{id}/espalda/repetir")
+def repetir_espalda(request: Request, id: str):
+    """Otra foto de catálogo de la espalda (cuesta otra imagen). También reintenta un error."""
+    p = _prenda(request, id)
+    if p["espalda"] in ("", "en_cola", "procesando"):
+        raise HTTPException(409, "No hay espalda que repetir" if not p["espalda"] else "La espalda ya está en la cola")
+    _armario(request).cambiar(id, espalda="en_cola", espalda_error="")
+    return _prenda(request, id)
+
+
+@app.delete("/api/prendas/{id}/espalda")
+def quitar_espalda(request: Request, id: str):
+    p = _prenda(request, id)
+    if p["espalda"] == "procesando":
+        raise HTTPException(409, "Se está generando la espalda: espera a que termine")
+    a = _armario(request)
+    for cual in ("espalda-original", "espalda"):
+        a.ruta(id, cual).unlink(missing_ok=True)
+    a.cambiar(id, espalda="", espalda_error="")
+    return _prenda(request, id)
+
+
 @app.delete("/api/prendas/{id}")
 def borrar(request: Request, id: str):
     _prenda(request, id)
@@ -175,7 +218,7 @@ def reanudar(request: Request):
 
 @app.get("/fotos/{id}/{cual}")
 def foto(request: Request, id: str, cual: str):
-    if cual not in ("original", "catalogo") or not ID.match(id):
+    if cual not in FOTOS or not ID.match(id):
         raise HTTPException(404, "No existe esa foto")
     ruta = _armario(request).ruta(id, cual)
     if not ruta.is_file():

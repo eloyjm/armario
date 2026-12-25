@@ -67,6 +67,7 @@ boxy, oversized, very wide or very long): do not make it look like a standard fi
 every detail. Do not add, remove or invent any text, logo or detail.\
 """
 PRESENTACION_ROPA = "perfectly ironed and smooth, front view, flat lay"
+PRESENTACION_ESPALDA = "perfectly ironed and smooth, back view (the back of the item facing the camera), flat lay"
 PRESENTACION_OBJETO = "clean and neatly arranged, in the angle that shows it best (for shoes, the pair side by side)"
 
 
@@ -171,7 +172,8 @@ async def describir(foto: bytes, clave: str, transport: httpx.AsyncBaseTransport
     return _limpiar_ficha(await _preguntar(foto, INSTRUCCION_FICHA, clave, transport))
 
 
-def instrucciones(ficha: dict, indicacion: str = "") -> str:
+def instrucciones(ficha: dict, indicacion: str = "", espalda: bool = False) -> str:
+    """`espalda`: la foto es de la parte de atrás y `ficha` es la descripción de esa foto (ver proceso)."""
     objeto = ficha.get("categoria") in ("calzado", "accesorio")
     textos = ficha.get("textos") or []
     linea_textos = ("Copy these texts literally, with the same spelling and in the same places: "
@@ -180,7 +182,8 @@ def instrucciones(ficha: dict, indicacion: str = "") -> str:
     if ficha.get("proporcion") and ficha.get("categoria") in ("arriba", "capa"):
         descripcion += (f" Proportions: the body (without sleeves) is {ficha['proporcion']} times as wide as it is long"
                         f"{', a cropped boxy fit' if ficha['proporcion'] >= 1 else ''}.")
-    texto = INSTRUCCION_IMAGEN.format(presentacion=PRESENTACION_OBJETO if objeto else PRESENTACION_ROPA,
+    presentacion = PRESENTACION_ESPALDA if espalda else PRESENTACION_OBJETO if objeto else PRESENTACION_ROPA
+    texto = INSTRUCCION_IMAGEN.format(presentacion=presentacion,
                                       descripcion=descripcion,
                                       textos=linea_textos)
     if indicacion.strip():
@@ -193,11 +196,11 @@ def tamano(ficha: dict) -> str:
 
 
 async def planchar(foto: bytes, ficha: dict, clave: str, indicacion: str = "",
-                   transport: httpx.AsyncBaseTransport | None = None) -> tuple[bytes, dict]:
+                   transport: httpx.AsyncBaseTransport | None = None, espalda: bool = False) -> tuple[bytes, dict]:
     """Foto de catálogo (PNG) y el uso de tokens que ha cobrado OpenAI. `foto`: JPEG ya derecho."""
     if not clave:
         raise SinSaldo("Falta la clave de OpenAI (ARMARIO_OPENAI_CLAVE).")
-    datos = {"model": MODELO_IMAGEN, "prompt": instrucciones(ficha, indicacion), "size": tamano(ficha),
+    datos = {"model": MODELO_IMAGEN, "prompt": instrucciones(ficha, indicacion, espalda), "size": tamano(ficha),
              "quality": "medium", "n": "1"}
     try:
         async with httpx.AsyncClient(timeout=300, transport=transport) as c:
