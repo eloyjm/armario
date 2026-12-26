@@ -93,7 +93,8 @@ Claude la saca de la foto sin tocar el resto de la ficha. La original se sigue v
 En la vista Armario, «¿Qué te falta?»: Claude mira las prendas aprobadas y el perfil y dice qué falta (hasta 5, con
 las prendas suyas con las que combinaría) y de qué hay de más; cada falta se busca en Zara, Pull&Bear y Bershka
 (`app/tiendas.py`, ropa de hombre de la tienda de España) y Claude elige hasta 3 productos que combinen con lo que ya
-tiene, con precio, foto y enlace. Tarda ~30-60 s; el último análisis se guarda (`ajustes`, clave `compras`).
+tiene, con precio, foto y enlace. Tarda unos minutos, así que va en segundo plano (el móvil corta las peticiones
+largas) y la web pregunta cada 5 s; el último análisis se guarda (`ajustes`, clave `compras`).
 
 Las tiendas no tienen API pública: se usa la misma búsqueda que sus webs (Inditex, `itxrest`). Si una tienda cambia
 su web o la bloquea, sale vacía y las otras siguen. La foto del producto es la de su primer color.
