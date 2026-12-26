@@ -93,7 +93,7 @@ Esto es lo que ha votado al ver fotos de conjuntos (sí / regular / no, lo que l
 
 Escribe hacia dónde quiere ir, hablándole de tú, para que otro estilista monte sus looks y le diga qué comprar: el \
 estilo en pocas palabras, los colores, los cortes y holguras, las prendas clave y lo que evitar. Concreto, sin \
-adornos, 600 caracteres como mucho.
+adornos, 600 caracteres como mucho. Lo que evitar, solo lo que él ha rechazado de verdad (un voto «no», lo que le pesa o lo que ha escrito): que le guste una foto no quiere decir que rechace todo lo que no sale en ella. Nada de reglas absolutas por un detalle (no «sin logos», sí «sin logos grandes» si es lo que ha dicho).
 
 Devuelve SOLO este JSON: {{"rumbo": "el texto"}}\
 """
