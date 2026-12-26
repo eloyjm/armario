@@ -59,10 +59,10 @@ sus fotos: de cada reloj le llega su línea de `aspecto` (tamaño, colores, si e
 la foto al darlo de alta o al hacer su foto de catálogo.
 
 **Cómo me queda** (`app/probador.py`): en cada look, un botón pide a OpenAI (gpt-image-2, calidad media, unos 10
-céntimos) una foto de Eloy con ese look puesto, a partir de sus fotos de referencia (una de cuerpo entero y hasta dos de
+céntimos) una foto de Eloy con ese look puesto, a partir de sus fotos de referencia (una de cuerpo entero y hasta tres de
 la cara, que se suben en el perfil y se guardan reducidas en `datos/probador/`), las fotos de catálogo de las prendas y
 la del reloj. En la instrucción van su altura y complexión del perfil y unas proporciones de unas 7 cabezas (sin eso
-salía con piernas de modelo). Se hace en segundo plano (~1 min, la web lo vuelve a pedir) y se guarda con el look
+salía con piernas de modelo), el tono de piel de sus fotos (lo blanqueaba), una expresión tranquila (copiaba la sonrisa de las referencias) y una pose de seis, fija para cada look. Se hace en segundo plano (~1 min, la web lo vuelve a pedir) y se guarda con el look
 (`probador`: estado, foto, error), así se paga una vez; «Repetir la foto» la sustituye. Al borrar el look se borra la
 foto, y si el look cambia de reloj (ver arriba) se quita, porque llevaba el de antes.
 

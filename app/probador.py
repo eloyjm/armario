@@ -1,12 +1,14 @@
 """«Cómo me queda»: una foto de Eloy con un look puesto, hecha por OpenAI con sus fotos de referencia y las fotos de
 catálogo de las prendas y del reloj.
 
-Las fotos de referencia (una de cuerpo entero y hasta dos de la cara) se suben desde el perfil y se guardan en
-`datos/probador/` (cuerpo.jpg, cara-1.jpg, cara-2.jpg), ya reducidas. Cada foto generada se guarda también ahí
+Las fotos de referencia (una de cuerpo entero y hasta tres de la cara) se suben desde el perfil y se guardan en
+`datos/probador/` (cuerpo.jpg, cara-1.jpg…), ya reducidas. Mejor caras con expresión tranquila: el modelo copia (y
+exagera) la sonrisa de las referencias. Cada look sale con una pose distinta (POSES, elegida por el título). Cada foto generada se guarda también ahí
 (`<id de 32 hex>.jpg`) y su id va en el look (`probador`: {estado, foto, error}), así se paga una sola vez (unos 10
 céntimos en calidad media). Se genera en segundo plano: el look pasa a «procesando» y la web lo vuelve a pedir.
 """
 import asyncio
+import hashlib
 import logging
 import re
 import secrets
@@ -18,20 +20,30 @@ from . import fotos, ia
 from .datos import Armario
 
 log = logging.getLogger("armario")
-REFERENCIAS = ("cuerpo", "cara-1", "cara-2")
+CARAS = ("cara-1", "cara-2", "cara-3")
+REFERENCIAS = ("cuerpo", *CARAS)
 ID_FOTO = re.compile(r"^[0-9a-f]{32}$")
 LADO_REFERENCIA = 1024
 LADO_PRENDA = 768
+POSES = [
+    "standing relaxed with both hands in his trouser pockets, weight on one leg",
+    "walking towards the camera mid-step, arms swinging naturally",
+    "body turned three-quarters, looking off to one side, one hand in a pocket",
+    "adjusting the cuff of his sleeve, looking down at his wrist",
+    "standing with arms relaxed at his sides, shoulders slightly angled to the camera",
+    "one hand in a pocket and the other hanging loose, head slightly tilted",
+]
 ORDEN = {"arriba": 0, "conjunto": 0, "capa": 1, "abajo": 2, "calzado": 3, "accesorio": 4}
 
 INSTRUCCION = """\
 Photorealistic full-body photo of the man shown in the first {n_personales} images (same face, hairstyle, beard, skin \
 tone and build; image 1 shows his body{caras}). {medidas}Keep his real proportions from image 1 (head size, torso and \
 leg length): he is about 7 heads tall (an average-height man, not a fashion model of 8 heads), so a proportionally \
-larger head, a longer torso and shorter legs than a catalogue model; do not elongate his legs. He stands naturally, \
-relaxed, facing the camera, arms down or one hand in a pocket, NOT holding a phone, NOT a mirror selfie. Plain \
-light-grey studio background, soft even light, the whole body visible with free space above his head and below his \
-shoes.
+larger head, a longer torso and shorter legs than a catalogue model; do not elongate his legs. Pose: {pose}. NOT \
+holding a phone, NOT a mirror selfie. Skin: {piel}keep exactly the skin tone of his face photos, with its warmth and \
+light tan; never paler, whiter or cooler than in them. Expression: relaxed and natural, neutral or a slight closed-mouth smile, never a \
+big toothy grin. Plain light-grey studio background, soft warm-neutral light (not cold or bluish), the whole body visible with free space above \
+his head and below his shoes.
 
 He wears exactly these clothes, shown in the next reference images in this order, keeping their colours, prints, \
 logos, fabric and fit (oversize items look loose, wide trousers look wide):
@@ -52,22 +64,27 @@ def referencias(armario: Armario) -> dict[str, bool]:
 
 
 def poner_referencias(armario: Armario, cuerpo: bytes | None, caras: list[bytes]) -> dict[str, bool]:
-    """Guarda las fotos de referencia que lleguen (reducidas; las caras sustituyen a las dos anteriores).
+    """Guarda las fotos de referencia que lleguen (reducidas; las caras sustituyen a todas las anteriores).
     fotos.FotoError si alguna no es una foto."""
     listas = {}
     if cuerpo is not None:
         listas["cuerpo"] = fotos.para_ia(fotos.normalizar(cuerpo), lado=LADO_REFERENCIA)
+    for i, cara in enumerate(caras[:len(CARAS)], 1):
+        listas[f"cara-{i}"] = fotos.para_ia(fotos.normalizar(cara), lado=LADO_REFERENCIA)
     if caras:
-        for i, cara in enumerate(caras[:2], 1):
-            listas[f"cara-{i}"] = fotos.para_ia(fotos.normalizar(cara), lado=LADO_REFERENCIA)
-        if len(caras) == 1:
-            (carpeta(armario) / "cara-2.jpg").unlink(missing_ok=True)
+        for sobra in CARAS[len(caras):]:
+            (carpeta(armario) / f"{sobra}.jpg").unlink(missing_ok=True)
     for nombre, datos in listas.items():
         (carpeta(armario) / f"{nombre}.jpg").write_bytes(datos)
     return referencias(armario)
 
 
-def instruccion(prendas: list[dict], reloj: dict | None, perfil: dict, n_caras: int) -> str:
+def pose(titulo: str) -> str:
+    """La pose de un look: siempre la misma para el mismo look (al repetir la foto no cambia de golpe)."""
+    return POSES[int(hashlib.md5(titulo.encode()).hexdigest(), 16) % len(POSES)]
+
+
+def instruccion(prendas: list[dict], reloj: dict | None, perfil: dict, n_caras: int, titulo: str = "") -> str:
     """`prendas`: ya en orden (de dentro afuera y de arriba abajo); la imagen de cada una va detrás de las de Eloy."""
     n_personales = 1 + n_caras
     lineas = []
@@ -85,8 +102,10 @@ def instruccion(prendas: list[dict], reloj: dict | None, perfil: dict, n_caras: 
     medidas = " ".join(x for x in [f"He is {altura} m tall." if altura else "",
                                    f"Build: {perfil['complexion']}." if perfil.get("complexion") else ""] if x)
     return INSTRUCCION.format(n_personales=n_personales,
-                              caras=f", images 2{f' and {n_personales}' if n_caras > 1 else ''} his face up close"
-                              if n_caras else "", medidas=f"{medidas} " if medidas else "",
+                              caras=(f", image 2 his face up close" if n_caras == 1 else
+                                     f", images 2 to {n_personales} his face up close" if n_caras else ""),
+                              medidas=f"{medidas} " if medidas else "", pose=pose(titulo),
+                              piel=f"as described by his stylist (in Spanish): «{perfil['piel']}»; " if perfil.get("piel") else "",
                               prendas="\n".join(lineas), reloj=linea_reloj)
 
 
@@ -105,7 +124,7 @@ async def generar(armario: Armario, look: dict, perfil: dict, clave: str,
     if reloj and not (isinstance(reloj.get("catalogo"), str) and ID_FOTO.match(reloj["catalogo"])
                       and (armario.fotos_relojes / reloj["catalogo"]).is_file()):
         reloj = None
-    caras = [r for r in ("cara-1", "cara-2") if refs[r]]
+    caras = [r for r in CARAS if refs[r]]
 
     def preparar():
         imagenes = [(carpeta(armario) / f"{r}.jpg").read_bytes() for r in ["cuerpo", *caras]]
@@ -115,7 +134,7 @@ async def generar(armario: Armario, look: dict, perfil: dict, clave: str,
         return imagenes
 
     imagenes = await asyncio.to_thread(preparar)
-    datos = {"model": ia.MODELO_IMAGEN, "prompt": instruccion(prendas, reloj, perfil, len(caras)),
+    datos = {"model": ia.MODELO_IMAGEN, "prompt": instruccion(prendas, reloj, perfil, len(caras), look.get("titulo", "")),
              "size": "1024x1536", "quality": "medium", "n": "1"}
     png, uso = await ia.imagen(datos, [("image[]", (f"{n}.jpg", d, "image/jpeg")) for n, d in enumerate(imagenes, 1)],
                                clave, transport)

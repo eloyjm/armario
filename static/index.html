@@ -264,7 +264,7 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 .probador .nota { font-size: 13px; color: var(--tenue); margin: 0; }
 .refs-probador { display: flex; gap: 10px; flex-wrap: wrap; }
 .refs-probador figure { margin: 0; display: grid; gap: 4px; justify-items: center; font-size: 12px; color: var(--tenue); }
-.refs-probador img, .refs-probador .hueco { width: 84px; height: 112px; object-fit: cover; border-radius: 12px; background: #eee9df; }
+.refs-probador img, .refs-probador .hueco { width: 66px; height: 88px; object-fit: cover; border-radius: 12px; background: #eee9df; }
 .look .cabecera-look { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .look .cabecera-look .boton { flex: none; white-space: nowrap; }
 .hoja h2 { font-size: 24px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
@@ -1384,11 +1384,11 @@ function bloqueProbador() {
   const ref = (clave, texto) => `<figure>${r[clave] ? `<img src="/probador/${clave}?v=${v}" alt="">` : `<span class="hueco"></span>`}${texto}</figure>`;
   return `<section class="bloque-perfil">
     <h3>Para «Cómo me queda»</h3>
-    <p class="nota">Con estas fotos se hace la foto de cada look puesto. Se guardan en tu servidor y solo se mandan a OpenAI al pedir una. Mejor de frente, con buena luz y sin el móvil delante de la cara.</p>
-    <div class="refs-probador">${ref("cuerpo", "Cuerpo entero")}${ref("cara-1", "Cara")}${ref("cara-2", "Cara (otra)")}</div>
+    <p class="nota">Con estas fotos se hace la foto de cada look puesto. Se guardan en tu servidor y solo se mandan a OpenAI al pedir una. Mejor de frente, con buena luz, sin el móvil delante y con la expresión tranquila (el modelo copia la sonrisa).</p>
+    <div class="refs-probador">${ref("cuerpo", "Cuerpo entero")}${ref("cara-1", "Cara")}${ref("cara-2", "Cara 2")}${ref("cara-3", "Cara 3")}</div>
     ${subiendoRefs ? `<div class="cargando"><i></i>Guardando las fotos…</div>` : `<div style="display:flex;gap:8px;flex-wrap:wrap">
       <label class="boton pequeno subir-foto">${r.cuerpo ? "Cambiar la de cuerpo entero" : "Foto de cuerpo entero"}<input type="file" accept="image/*" data-ref-probador="cuerpo"></label>
-      <label class="boton pequeno subir-foto">${r["cara-1"] ? "Cambiar las de la cara" : "Fotos de tu cara (hasta 2)"}<input type="file" accept="image/*" multiple data-ref-probador="caras"></label></div>`}
+      <label class="boton pequeno subir-foto">${r["cara-1"] ? "Cambiar las de la cara" : "Fotos de tu cara (hasta 3)"}<input type="file" accept="image/*" multiple data-ref-probador="caras"></label></div>`}
   </section>`;
 }
 
@@ -1397,7 +1397,7 @@ async function subirRefsProbador(campo, ficheros) {
     await guardarPerfil();
     subiendoRefs = true; pintarPerfil();
     const datos = new FormData();
-    [...ficheros].slice(0, campo === "caras" ? 2 : 1).forEach(f => datos.append(campo, f));
+    [...ficheros].slice(0, campo === "caras" ? 3 : 1).forEach(f => datos.append(campo, f));
     refsProbador = await api("/api/probador", { method: "POST", body: datos });
     subiendoRefs = false; pintarPerfil();
   } catch (e) {
