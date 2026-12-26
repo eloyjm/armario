@@ -23,7 +23,8 @@ Hoy es {hoy} ({temporada}).
 {perfil}
 Háblale de tú. Dile, con sinceridad, qué le falta para vestir bien en su día a día y en las ocasiones normales (con su estilo, sus \\
 colores y la época que viene), y de qué tiene de más o repetido. Piensa en prendas que combinen con muchas de las que \\
-ya tiene y que le abran looks nuevos, no en caprichos sueltos.
+ya tiene y que le abran looks nuevos, no en caprichos sueltos. Si su perfil dice hacia dónde quiere ir, da prioridad a \
+lo que más le acerque a ese estilo.
 
 Devuelve SOLO este JSON:
 {{"resumen": "dos frases sobre tu armario, hablándole de tú: qué tiene de fuerte y qué cojea",
