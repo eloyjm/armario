@@ -23,11 +23,12 @@ def _look(armario, reloj=None):
 
 
 def test_las_referencias_se_guardan_reducidas_y_las_caras_se_sustituyen(armario):
-    assert probador.referencias(armario) == {"cuerpo": False, "cara-1": False, "cara-2": False}
-    r = probador.poner_referencias(armario, jpeg(3000, 4000), [jpeg(), jpeg()])
-    assert r == {"cuerpo": True, "cara-1": True, "cara-2": True}
+    assert probador.referencias(armario) == {"cuerpo": False, "cara-1": False, "cara-2": False, "cara-3": False}
+    r = probador.poner_referencias(armario, jpeg(3000, 4000), [jpeg(), jpeg(), jpeg(), jpeg()])
+    assert r == {"cuerpo": True, "cara-1": True, "cara-2": True, "cara-3": True}      # como mucho tres caras
     assert max(fotos._abrir((probador.carpeta(armario) / "cuerpo.jpg").read_bytes()).size) == 1024
-    assert probador.poner_referencias(armario, None, [jpeg()]) == {"cuerpo": True, "cara-1": True, "cara-2": False}
+    assert probador.poner_referencias(armario, None, [jpeg()]) == {"cuerpo": True, "cara-1": True, "cara-2": False,
+                                                                   "cara-3": False}
     with pytest.raises(fotos.FotoError):
         probador.poner_referencias(armario, b"no es una foto", [])
 
@@ -35,12 +36,16 @@ def test_las_referencias_se_guardan_reducidas_y_las_caras_se_sustituyen(armario)
 def test_instruccion_en_orden_con_la_altura_y_el_reloj():
     prendas = [{"ficha": {"nombre": "Camiseta negra", "categoria": "arriba"}},
                {"ficha": {"nombre": "Sudadera verde", "categoria": "capa"}}]
-    texto = probador.instruccion(prendas, {"aspecto": "Discreto: caja mediana"}, {"altura": "1,72", "complexion": "atlético"}, 2)
-    assert "first 3 images" in texto and "images 2 and 3 his face" in texto
+    texto = probador.instruccion(prendas, {"aspecto": "Discreto: caja mediana"}, {"altura": "1,72", "complexion": "atlético",
+                                                                                 "piel": "clara con subtono cálido"}, 2, "Cine")
+    assert "first 3 images" in texto and "images 2 to 3 his face" in texto
+    assert "«clara con subtono cálido»" in texto and "never paler" in texto
+    assert f"Pose: {probador.pose('Cine')}." in texto and "never a big toothy grin" in texto
     assert "- Image 4: Camiseta negra (arriba)" in texto and "- Image 5: Sudadera verde (capa) (worn over" in texto
     assert "- Image 6: the wristwatch, on his left wrist (Discreto: caja mediana)." in texto
     assert "He is 1.72 m tall. Build: atlético." in texto and "7 heads" in texto
     sin = probador.instruccion(prendas[:1], None, {}, 0)
+    assert "image 2 his face" in probador.instruccion(prendas[:1], None, {}, 1)
     assert "first 1 images" in sin and "his face up close" not in sin and "wristwatch" not in sin and "tall." not in sin
 
 
@@ -58,6 +63,11 @@ def test_generar_con_las_fotos_de_referencia_y_las_prendas(armario):
     assert b"quality" in cuerpo and b"medium" in cuerpo
     # De dentro afuera: la camiseta (arriba) antes que la sudadera (capa)
     assert cuerpo.index(b"Image 3: Camiseta negra") < cuerpo.index(b"Image 4: Sudadera verde")
+
+
+def test_cada_look_con_su_pose_y_siempre_la_misma():
+    poses = {probador.pose(t) for t in ["Cine", "Cena", "Urbano verde oscuro", "Clásico elegante", "Punto taupe y cargo"]}
+    assert len(poses) > 1 and probador.pose("Cine") == probador.pose("Cine")
 
 
 def test_sin_saldo_se_avisa(armario):
@@ -86,7 +96,7 @@ def test_api_referencias_probar_y_borrar(cliente, monkeypatch):
     assert cliente.post("/api/probador").status_code == 400
     r = cliente.post("/api/probador", files=[("cuerpo", ("c.jpg", jpeg(), "image/jpeg")),
                                              ("caras", ("a.jpg", jpeg(), "image/jpeg"))])
-    assert r.json() == {"cuerpo": True, "cara-1": True, "cara-2": False} == cliente.get("/api/probador").json()
+    assert r.json() == {"cuerpo": True, "cara-1": True, "cara-2": False, "cara-3": False} == cliente.get("/api/probador").json()
     assert cliente.get("/probador/cuerpo").status_code == 200 and cliente.get("/probador/cara-2").status_code == 404
     assert cliente.get("/probador/..%2Fsecreto").status_code == 404
 

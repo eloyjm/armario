@@ -492,14 +492,14 @@ def ver_probador(request: Request):
 @app.post("/api/probador")
 async def subir_probador(request: Request, cuerpo: UploadFile | None = File(None),
                          caras: list[UploadFile] | None = File(None)):
-    """Las fotos de referencia: una de cuerpo entero y hasta dos de la cara (las que lleguen sustituyen a las de antes)."""
+    """Las fotos de referencia: una de cuerpo entero y hasta tres de la cara (las que lleguen sustituyen a las de antes)."""
     async def leer(f: UploadFile) -> bytes:
         datos = await f.read(MAX_FOTO + 1)
         if len(datos) > MAX_FOTO:
             raise HTTPException(413, "La foto pesa más de 30 MB")
         return datos
     cuerpo_ = await leer(cuerpo) if cuerpo else None
-    caras_ = [await leer(f) for f in (caras or [])[:2]]
+    caras_ = [await leer(f) for f in (caras or [])[:len(probador.CARAS)]]
     if cuerpo_ is None and not caras_:
         raise HTTPException(400, "Elige alguna foto")
     try:
@@ -552,7 +552,7 @@ async def _probar_luego(armario: Armario, id: str, n: int) -> None:
 
 @app.get("/probador/{nombre}")
 def foto_probador(request: Request, nombre: str):
-    """Las fotos de referencia (cuerpo, cara-1, cara-2) y las generadas (por su id)."""
+    """Las fotos de referencia (cuerpo, cara-1…) y las generadas (por su id)."""
     if nombre not in probador.REFERENCIAS and not probador.ID_FOTO.match(nombre):
         raise HTTPException(404, "No existe esa foto")
     ruta = probador.carpeta(_armario(request)) / f"{nombre}.jpg"
