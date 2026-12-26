@@ -294,6 +294,8 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 .barras.ocre i.on { background: var(--ocre); }
 .pie { position: sticky; bottom: 0; display: flex; gap: 10px; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--fondo) 30%); margin-bottom: -110px; }
 .pie .boton.principal { flex: 1; }
+/* Safari del iPhone amplía la página al escribir en un campo de menos de 16px */
+input, textarea, select { font-size: 16px !important; }
 </style>
 </head>
 <body>
