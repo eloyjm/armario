@@ -6,6 +6,7 @@ devuelve se comprueba: solo vale lo que existe. De los relojes solo entran los d
 ponérselos (relojes.para_looks).
 """
 import logging
+from collections import Counter
 from datetime import date
 
 from . import ia
@@ -40,7 +41,9 @@ buenos, devuelve menos.
 si hace falta por el frío o el estilo, y accesorios solo si suman. Nunca dos prendas de abajo ni dos calzados.
 - Las sudaderas, los jerséis y las chaquetas son «capa»: van encima de una prenda de «arriba» (camiseta, camisa o \
 polo), nunca en su lugar. Como mucho dos capas (p. ej. sudadera y abrigo encima), siempre con su prenda de arriba debajo.
-{siluetas}- Ajusta la formalidad y el abrigo a la ocasión y a la época; cuida que los colores combinen.
+{siluetas}- Varía: si dos prendas encajan parecido, elige la que menos ha salido en sus últimos looks (lo dice cada \
+línea), para que use todo su armario y no se repitan siempre las mismas.
+- Ajusta la formalidad y el abrigo a la ocasión y a la época; cuida que los colores combinen.
 - Reloj: el que mejor vaya con cada look (referencia r…), o null si no hay relojes. Los de colección, solo para \
 ocasiones que lo merezcan.
 - «porque»: una o dos frases concretas en español (colores, formalidad, por qué el reloj), sin adornos. De cada \
@@ -90,15 +93,26 @@ como un logo pequeño):
 """
 
 
+def usos(guardados: list[dict]) -> dict[str, int]:
+    """En cuántos de estos looks guardados sale cada prenda (para que Claude varíe)."""
+    return dict(Counter(i for t in guardados for l in t["resultado"].get("looks") or [] for i in l.get("prendas") or []))
+
+
+def _linea_uso(n: int) -> str:
+    return f" · en {n} de sus últimos looks" if n else " · no ha salido en sus últimos looks"
+
+
 def instruccion(prendas: list[dict], relojes_: list[dict], peticion: str, fija: dict | None, hoy: date,
-                perfil: str = "") -> str:
+                perfil: str = "", usadas: dict[str, int] | None = None) -> str:
+    usadas = usadas or {}
     return INSTRUCCION.format(
         perfil=PERFIL.format(perfil) if perfil else "",
         peticion=peticion or "un look que vaya bien con la prenda indicada",
         fija=f"Todos los looks tienen que llevar esta prenda: {fija['ficha'].get('nombre')} "
              f"(referencia p{prendas.index(fija) + 1}).\n" if fija else "",
         hoy=hoy.isoformat(), temporada=temporada(hoy),
-        prendas="\n".join(_linea_prenda(f"p{i}", p) for i, p in enumerate(prendas, 1)),
+        prendas="\n".join(_linea_prenda(f"p{i}", p) + _linea_uso(usadas.get(p["id"], 0))
+                           for i, p in enumerate(prendas, 1)),
         relojes="\n".join(_linea_reloj(f"r{i}", r) for i, r in enumerate(relojes_, 1)) or "(ninguno)",
         maximo=MAX_LOOKS, siluetas=SILUETAS)
 
@@ -136,9 +150,9 @@ def limpiar(respuesta: dict, prendas: list[dict], relojes_: list[dict], fija: di
 
 
 async def montar(prendas: list[dict], relojes_: list[dict], peticion: str, fija: dict | None,
-                 hoy: date | None = None, perfil: str = "") -> dict:
+                 hoy: date | None = None, perfil: str = "", usadas: dict[str, int] | None = None) -> dict:
     """Los looks para la petición. `prendas`: las aprobadas; `fija`: una de ellas que tiene que ir en todos."""
-    texto = instruccion(prendas, relojes_, peticion, fija, hoy or date.today(), perfil)
+    texto = instruccion(prendas, relojes_, peticion, fija, hoy or date.today(), perfil, usadas)
     respuesta = await ia._preguntar(None, texto)
     return limpiar(respuesta, prendas, relojes_, fija)
 

@@ -46,7 +46,8 @@ frases de por qué; si al armario le falta algo para esa ocasión, lo avisa. Des
 look con esta prenda» hace que vaya en todos. Es una sola pregunta de texto a Claude (sin coste aparte): no se genera ninguna
 imagen, se enseñan las fotos de catálogo. Lo que devuelve se comprueba (solo prendas y relojes que existen) y se
 guarda para volver a verlo. A veces Claude tarda más de un minuto, así que se monta en segundo plano (el móvil corta
-las peticiones largas) y la web vuelve a pedir `GET /api/looks` hasta que acaba; de uno en uno. En el historial cada look sale plegado: el título y sus prendas en miniatura de fuera adentro y de arriba abajo, con el reloj a la derecha (y tu foto de «Cómo me queda» delante, si la tiene); al tocarlo se despliega entero. Los de la tanda recién montada salen ya desplegados. Cada look tiene «Ver en vertical»: las prendas montadas como extendidas en la cama
+las peticiones largas) y la web vuelve a pedir `GET /api/looks` hasta que acaba; de uno en uno. Para que varíe, Claude ve en cuántos de los looks de las 10 últimas tandas ha salido cada prenda
+y, entre dos que encajan parecido, elige la que menos ha salido. En el historial cada look sale plegado: el título y sus prendas en miniatura de fuera adentro y de arriba abajo, con el reloj a la derecha (y tu foto de «Cómo me queda» delante, si la tiene); al tocarlo se despliega entero. Los de la tanda recién montada salen ya desplegados. Cada look tiene «Ver en vertical»: las prendas montadas como extendidas en la cama
 (capa y parte de arriba, debajo la de abajo y el calzado; el reloj y los accesorios al lado), a escala aproximada,
 con las fotos de catálogo recortadas (`/fotos/<id>/recorte`: sin el blanco de alrededor y con el fondo en blanco puro).
 

@@ -218,6 +218,7 @@ def borrar(request: Request, id: str):
 
 # Claude puede tardar más de un minuto en montarlos: va en segundo plano (el móvil corta las peticiones largas) y la
 # web pregunta con GET /api/looks
+ULTIMAS_TANDAS = 10   # lo que Claude ve de los looks anteriores, para variar las prendas
 _looks = {"montando": False, "peticion": "", "prenda": "", "error": ""}
 
 
@@ -247,7 +248,8 @@ async def montar_looks(request: Request):
 async def _montar_luego(armario: Armario, aprobadas: list[dict], peticion: str, fija: dict | None) -> None:
     try:
         resultado = await looks.montar(aprobadas, relojes.para_looks(armario), peticion, fija,
-                                       perfil=perfil.texto(perfil.leer(armario)))
+                                       perfil=perfil.texto(perfil.leer(armario)),
+                                       usadas=looks.usos(armario.listar_looks(limite=ULTIMAS_TANDAS)))
         armario.guardar_look(peticion, fija["id"] if fija else "", resultado)
     except ia.Saturado as e:
         _looks["error"] = f"{e} Prueba en un minuto."
