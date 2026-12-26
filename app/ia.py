@@ -38,6 +38,12 @@ ESTADOS_RELOJ = ["parado", "mal", "anda", "sin_revisar"]
 DESTINOS_RELOJ = ["coleccion", "uso", "vender", "decidir"]
 INTERES = ["alto", "medio", "bajo"]
 
+# Lo que lee el estilista de los looks para elegir reloj (no ve las fotos): sin esto se inventaba cómo era
+ASPECTO = ("en español, una frase de cómo se ve puesto para combinarlo con ropa, solo con lo que se ve: tamaño "
+           "aparente de la caja (pequeño, mediano, grande), color de la caja, la esfera y la correa o el brazalete, "
+           "detalles que destaquen (subesferas, bisel, colores vivos, números grandes) y si resulta discreto, "
+           "elegante, deportivo o llamativo.")
+
 INSTRUCCION_RELOJ = f"""\
 Eres un relojero tasador. Estas fotos son de un mismo reloj de la colección familiar de Eloy (la primera es la \
 principal; puede haber otras de la trasera, el movimiento o el cierre). Identifícalo y valóralo con lo que se ve, sin \
@@ -54,6 +60,7 @@ inventar: si algo no se distingue, dilo. Devuelve SOLO un objeto JSON con estas 
 - "destino": uno de {json.dumps(DESTINOS_RELOJ)}: colección si tiene valor o historia, uso si es para diario, decidir \
 si no está claro.
 - "resumen": una o dos frases: qué es y qué lo hace especial.
+- "aspecto": {ASPECTO}
 - "estado_visible": cómo se ve (esfera, cristal, caja, correa).
 - "razon_destino": una frase sobre el destino.
 - "valor_min", "valor_max": euros que vale hoy, tal como está, en el mercado de segunda mano en España (números).
@@ -70,6 +77,10 @@ estar vacía.
 - "descripcion_en": en inglés, una descripción precisa de la primera foto para que un modelo de imagen lo redibuje \
 sin inventar nada: forma y color de la caja y el bisel, color y acabado de la esfera, índices, agujas, ventanas de \
 fecha o subesferas, corona y pulsadores, y la correa o el brazalete (material, color, eslabones o costuras).\
+"""
+
+INSTRUCCION_ASPECTO = f"""\
+Mira esta foto de un reloj. Devuelve SOLO un objeto JSON {{"aspecto": "…"}}, donde aspecto es {ASPECTO}\
 """
 
 INSTRUCCION_FICHA = f"""\
@@ -218,6 +229,7 @@ def _limpiar_reloj(d: dict) -> dict:
              "material": texto("material"), "categoria": de("categoria", CATEGORIAS_RELOJ, "otro"),
              "interes": de("interes", INTERES, ""), "estado": de("estado", ESTADOS_RELOJ, "sin_revisar"),
              "destino": de("destino", DESTINOS_RELOJ, "decidir")}
+    ficha["aspecto"] = texto("aspecto", 300)
     ia = {"resumen": texto("resumen", 400), "estado_visible": texto("estado_visible", 400),
           "razon_destino": texto("razon_destino", 300), "razon_valor": texto("razon_valor", 400),
           "alertas": lista("alertas"), "pistas": lista("pistas"), "fotos_que_faltan": lista("fotos_que_faltan"),
@@ -231,6 +243,11 @@ def _limpiar_reloj(d: dict) -> dict:
 async def identificar_reloj(fotos: list[bytes]) -> dict:
     """Ficha y análisis del reloj (ver INSTRUCCION_RELOJ). `fotos`: ya derechas, la principal primero."""
     return _limpiar_reloj(await _preguntar(fotos, INSTRUCCION_RELOJ))
+
+
+async def aspecto_reloj(foto: bytes) -> str:
+    """Cómo se ve el reloj (ver ASPECTO), para los que ya tienen ficha. `foto`: ya derecha."""
+    return str((await _preguntar(foto, INSTRUCCION_ASPECTO)).get("aspecto") or "").strip()[:300]
 
 
 def instrucciones(ficha: dict, indicacion: str = "", espalda: bool = False) -> str:

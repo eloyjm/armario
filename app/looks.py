@@ -43,7 +43,8 @@ polo), nunca en su lugar. Como mucho dos capas (p. ej. sudadera y abrigo encima)
 {siluetas}- Ajusta la formalidad y el abrigo a la ocasión y a la época; cuida que los colores combinen.
 - Reloj: el que mejor vaya con cada look (referencia r…), o null si no hay relojes. Los de colección, solo para \
 ocasiones que lo merezcan.
-- «porque»: una o dos frases concretas en español (colores, formalidad, por qué el reloj), sin adornos.
+- «porque»: una o dos frases concretas en español (colores, formalidad, por qué el reloj), sin adornos. De cada \
+reloj, di solo lo que cuenta su línea (no ves las fotos): no le atribuyas un tamaño, un color o un estilo que no ponga.
 - Antes de contestar, repasa cada look con estas reglas y descarta el que no las cumpla: mejor menos looks que uno que no pega.
 - «aviso»: si al armario le falta algo para esta petición (p. ej. no hay calzado formal), dilo en una frase; si no, "". \
 Va una sola vez, fuera de los looks.
@@ -75,7 +76,8 @@ def _linea_prenda(ref: str, p: dict) -> str:
 
 
 def _linea_reloj(ref: str, r: dict) -> str:
-    partes = [r["nombre"], r["modelo"], r["material"], DESTINOS.get(r["destino"], ""), r["resumen"]]
+    partes = [r["nombre"], r["modelo"], r["material"], DESTINOS.get(r["destino"], ""),
+              f"aspecto: {r['aspecto']}" if r.get("aspecto") else "", r["resumen"]]
     return f"{ref}: " + " · ".join(x for x in partes if x)
 
 
@@ -162,7 +164,8 @@ def instruccion_opinion(prendas: list[dict], relojes_: list[dict], titulo: str, 
                         hoy: date, perfil: str = "") -> str:
     por_id = {p["id"]: p for p in prendas}
     if reloj:
-        linea_reloj, formato = f"Reloj: {reloj['nombre']}.", "null"
+        linea_reloj = f"Reloj: {_linea_reloj('', reloj)[2:]}. De él, di solo lo que cuenta esta línea."
+        formato = "null"
     else:
         linea_reloj = ("No ha elegido reloj: propón el que mejor le vaya (referencia r…), o null.\nRelojes:\n"
                        + ("\n".join(_linea_reloj(f"r{i}", r) for i, r in enumerate(relojes_, 1)) or "(ninguno)"))
@@ -176,7 +179,8 @@ def instruccion_opinion(prendas: list[dict], relojes_: list[dict], titulo: str, 
 
 INSTRUCCION_RELOJES = """\
 Eres un estilista personal. Estos looks guardados llevan un reloj que ya no se puede poner. Para cada uno, elige el \
-reloj que mejor le vaya de los disponibles y reescribe su explicación con el reloj nuevo (lo demás, igual).
+reloj que mejor le vaya de los disponibles y reescribe su explicación con el reloj nuevo (lo demás, igual). Del \
+reloj, di solo lo que cuenta su línea (no ves las fotos).
 {perfil}
 Relojes disponibles:
 {relojes}

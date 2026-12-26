@@ -13,6 +13,7 @@ IDENTIFICADO = {
     "interes": "alto", "estado": "raro", "destino": "coleccion", "resumen": "Un clásico.", "valor_min": "300",
     "valor_max": 500.4, "coste_min": -5, "tareas": ["Revisión completa", ""], "alertas": ["No pulir"],
     "confianza": "media", "textos": ["OMEGA", "AUTOMATIC"], "descripcion_en": "Gold round case, champagne dial.",
+    "aspecto": "Pequeño y dorado, esfera champán; elegante y discreto.",
 }
 
 
@@ -43,6 +44,7 @@ def test_alta_de_un_reloj_nuevo(armario, claude):
     r = armario.reloj(id)
     assert r["alta"] == "pendiente" and r["nombre"] == "Omega dorado" and r["notas"] == "Del abuelo"
     assert r["ia"]["resumen"] == "Un clásico." and r["ia"]["fecha"] and r["rotacion"] == 90
+    assert r["aspecto"].startswith("Pequeño y dorado")              # para elegirlo en los looks sin ver la foto
     assert (armario.fotos_relojes / r["catalogo"]).is_file()
     prompt = vistas_o[0].content
     assert b"front view of the watch" in prompt and b"1024x1024" in prompt and b"Gold round case" in prompt
@@ -65,7 +67,7 @@ def test_foto_de_catalogo_de_uno_de_pelucos(armario, claude):
     r = armario.reloj("seiko")
     # La ficha no se toca: solo se apunta lo que hace falta para la imagen
     assert r["nombre"] == "Seiko" and r["ia"] == {"resumen": "Mío"} and r["tareas"] == [{"t": "Pila", "hecho": True}]
-    assert r["foto"] == "" and r["descripcion_en"] and r["catalogo"]
+    assert r["foto"] == "" and r["descripcion_en"] and r["catalogo"] and r["aspecto"].startswith("Pequeño y dorado")
     primera = r["catalogo"]
     relojes.pedir_foto(armario, "seiko", "más de frente")
     with pytest.raises(ValueError):
@@ -76,6 +78,17 @@ def test_foto_de_catalogo_de_uno_de_pelucos(armario, claude):
     assert b"m\xc3\xa1s de frente" in vistas_o[0].content
     nueva = armario.reloj("seiko")["catalogo"]
     assert nueva != primera and not (armario.fotos_relojes / primera).exists()
+
+
+def test_a_uno_con_descripcion_sin_aspecto_se_le_saca_el_aspecto(armario, claude):
+    original = armario.foto_reloj(fotos.normalizar(jpeg(60, 40)))
+    armario.poner_reloj("citizen", {"alta": "aprobado", "nombre": "Citizen", "fotos": [original], "original": original,
+                                    "descripcion_en": "Titanium chronograph."})
+    relojes.pedir_foto(armario, "citizen")
+    claude.respuestas = [{"aspecto": "Cronógrafo grande; llamativo."}]
+    assert correr(armario) == "hecha"
+    assert armario.reloj("citizen")["aspecto"] == "Cronógrafo grande; llamativo."
+    assert len(claude.vistas) == 1 and "combinarlo con ropa" in claude.vistas[0][0]
 
 
 def test_errores_de_la_cola_de_relojes(armario, claude):

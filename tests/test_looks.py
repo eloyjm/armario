@@ -13,6 +13,7 @@ from conftest import FICHA, jpeg
 COLECCION = [
     {"id": "seiko-kinetic", "nombre": "Seiko Kinetic negro", "marca": "Seiko", "modelo": "Kinetic", "tipo": "pulsera",
      "material": "Acero", "destino": "uso", "fotos": ["a" * 32], "ia": {"resumen": "Diario y sobrio."}, "ponible": True,
+     "aspecto": "Mediano, esfera negra; discreto",
      "alta": "aprobado"},
     {"id": "rolex", "nombre": "Rolex Oyster", "tipo": "pulsera", "destino": "coleccion", "fotos": [], "ponible": True,
      "alta": "aprobado"},
@@ -45,6 +46,10 @@ def test_en_los_looks_solo_los_de_pulsera_ponibles():
     assert [r["id"] for r in RELOJES] == ["seiko-kinetic", "rolex"]
     assert RELOJES[0]["foto"] == "a" * 32 and RELOJES[1]["foto"] == ""
     assert RELOJES[0]["modelo"] == "Seiko Kinetic" and RELOJES[0]["resumen"] == "Diario y sobrio."
+    assert RELOJES[0]["aspecto"] == "Mediano, esfera negra; discreto" and RELOJES[1]["aspecto"] == ""
+    # Claude no ve las fotos: de cada reloj le llega cómo se ve
+    assert "aspecto: Mediano, esfera negra; discreto" in looks._linea_reloj("r1", RELOJES[0])
+    assert "aspecto" not in looks._linea_reloj("r2", RELOJES[1])
 
 
 def test_instruccion_con_referencias_cortas_y_prenda_fija():
@@ -54,7 +59,7 @@ def test_instruccion_con_referencias_cortas_y_prenda_fija():
     assert "Pantalón ancho" in texto and "Siluetas que casen" in texto
     assert "p3: Zapatilla blanca · polo · calzado · rojo (negro, blanco) · letras · piqué · formalidad 2" in texto
     assert "tienen que llevar esta prenda: Chino beige (referencia p2)" in texto
-    assert "r1: Seiko Kinetic negro · Seiko Kinetic · Acero · de diario · Diario y sobrio." in texto
+    assert "r1: Seiko Kinetic negro · Seiko Kinetic · Acero · de diario · aspecto: Mediano, esfera negra; discreto · Diario y sobrio." in texto
     assert "r2: Rolex Oyster · de colección" in texto
     assert "a" * 32 not in texto                                    # los ids largos no se le pasan
     assert "(ninguno)" in looks.instruccion(PRENDAS, [], "oficina", None, date(2026, 7, 1))
@@ -167,7 +172,8 @@ def test_propio_sin_opinion_y_con_opinion(claude):
     assert "r1: Seiko Kinetic" in texto and "Siluetas que casen" in texto
     claude.respuestas = [{"opinion": "Vale.", "reloj": "r2"}]                    # con reloj elegido no lo cambia
     l = asyncio.run(looks.propio(PRENDAS, RELOJES, "Cena", ids, "seiko-kinetic", True))["looks"][0]
-    assert l["reloj"]["id"] == "seiko-kinetic" and "Reloj: Seiko Kinetic negro." in claude.vistas[-1][0]
+    assert l["reloj"]["id"] == "seiko-kinetic" and "Reloj: Seiko Kinetic negro · Seiko Kinetic · Acero" in claude.vistas[-1][0]
+    assert "aspecto: Mediano, esfera negra; discreto" in claude.vistas[-1][0]
 
 
 @pytest.mark.parametrize("ids, reloj", [([], None), (["a" * 32], None), (["a" * 32, "z" * 32], None),

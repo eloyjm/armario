@@ -168,15 +168,17 @@ async def _alta_reloj(armario: Armario, r: dict, clave_openai: str, to) -> None:
 
 async def _foto_reloj(armario: Armario, r: dict, clave_openai: str, to) -> None:
     """La foto de catálogo de un reloj que ya tiene ficha (los que venían de pelucos o al repetirla). Si no tiene la
-    descripción para la imagen, Claude la saca de la foto (sin tocar el resto de la ficha)."""
+    descripción para la imagen o la de su aspecto (para los looks), Claude las saca de la foto (sin tocar el resto de
+    la ficha). Antes de pagar la imagen: si Claude falla, no se ha gastado nada."""
     original = (armario.fotos_relojes / (r.get("original") or r["fotos"][0])).read_bytes()
     if r.get("descripcion_en"):
         derecha = await asyncio.to_thread(fotos.para_ia, original, r.get("rotacion", 0))
-        extra = {}
+        extra = {} if r.get("aspecto") else {"aspecto": await ia.aspecto_reloj(derecha)}
     else:
         derecha, rotacion = await _derecha(original, reloj=True)
         ficha = await ia.identificar_reloj([derecha])
-        extra = {"descripcion_en": ficha["descripcion_en"], "textos": ficha["textos"], "rotacion": rotacion}
+        extra = {"descripcion_en": ficha["descripcion_en"], "textos": ficha["textos"], "rotacion": rotacion,
+                 "aspecto": r.get("aspecto") or ficha["aspecto"]}
     catalogo = await _catalogo_reloj(armario, {**r, **extra}, derecha, clave_openai, to)
     armario.cambiar_reloj(r["id"], **extra, catalogo=catalogo, foto="", indicacion="", error="")
     log.info("Foto de catálogo del reloj %s lista", r["id"])
