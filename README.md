@@ -54,7 +54,9 @@ Se guarda en el mismo historial («Creado por ti») con su vista en vertical. «
 opinión sincera (con las mismas reglas de siluetas y el perfil) y, si no has elegido reloj, que proponga uno. Cada look
 tiene «Retocar este look» (o «Editar» en los tuyos), que abre el editor con esas prendas para cambiar alguna.
 
-En los looks solo entran los relojes de pulsera marcados como disponibles para ponérselos (ver «Relojes»).
+En los looks solo entran los relojes de pulsera marcados como disponibles para ponérselos (ver «Relojes»). Claude no ve
+sus fotos: de cada reloj le llega su línea de `aspecto` (tamaño, colores, si es discreto o llamativo), que se saca de
+la foto al darlo de alta o al hacer su foto de catálogo.
 
 ## Relojes
 

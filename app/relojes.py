@@ -55,7 +55,8 @@ def para_looks(armario: Armario) -> list[dict]:
         salida.append({"id": x["id"], "nombre": str(x.get("nombre") or x.get("modelo") or x["id"]),
                        "modelo": " ".join(str(x.get(k) or "") for k in ("marca", "modelo")).strip(),
                        "material": str(x.get("material") or ""), "destino": str(x.get("destino") or ""),
-                       "resumen": str((x.get("ia") or {}).get("resumen") or ""), "foto": fotos[0] if fotos else ""})
+                       "aspecto": str(x.get("aspecto") or ""), "resumen": str((x.get("ia") or {}).get("resumen") or ""),
+                       "foto": fotos[0] if fotos else ""})
     return salida
 
 
