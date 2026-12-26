@@ -4,6 +4,7 @@ import pytest
 
 from app import ia, looks, perfil
 from conftest import FICHA, jpeg
+from test_looks import esperar_looks
 
 
 @pytest.fixture
@@ -55,10 +56,12 @@ def test_el_perfil_va_en_los_looks(cliente, claude):
         cliente.app.state.armario.cambiar(id, estado="aprobada", ficha={**FICHA, "nombre": nombre, "categoria": categoria})
     claude.respuestas = [{"looks": [{"titulo": "A", "prendas": ["p1", "p2"]}]}]
     cliente.post("/api/looks", json={"peticion": "cena"})
+    esperar_looks(cliente)
     assert "Quién lo lleva" not in claude.vistas[-1][0]                    # sin perfil, nada
     cliente.put("/api/perfil", json={"estilo": "urbano oversize", "nunca": "pitillos"})
     claude.respuestas = [{"looks": [{"titulo": "A", "prendas": ["p1", "p2"]}]}]
     cliente.post("/api/looks", json={"peticion": "cena"})
+    esperar_looks(cliente)
     texto = claude.vistas[-1][0]
     assert "Quién lo lleva" in texto and "- Tu estilo: urbano oversize" in texto and "- Lo que nunca te pondrías: pitillos" in texto
 

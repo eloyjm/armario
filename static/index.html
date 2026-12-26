@@ -872,7 +872,7 @@ $("#form-subir").onsubmit = async e => {
 };
 
 // --- Looks: una petición y Claude monta hasta 3 con las prendas aprobadas y un reloj disponible -----------------
-let historial = [], fija = "", montando = false;
+let historial = [], fija = "", montando = false, peticionMontando = "";
 
 const tarjetaPrenda = id => {
   const p = prendas.find(x => x.id === id);
@@ -934,7 +934,7 @@ function pintarLooks() {
     const p = t.prenda && prendas.find(x => x.id === t.prenda);
     return esc(t.peticion || "Un look") + (p ? ` · con ${esc(p.ficha.nombre)}` : "");
   };
-  $("#looks").innerHTML = (montando ? `<div class="cargando"><i></i>Montando looks con tu armario…</div>` : "") +
+  $("#looks").innerHTML = (montando ? `<div class="cargando"><i></i>Montando looks${peticionMontando ? ` para «${esc(peticionMontando)}»` : ""} con tu armario… (puede tardar un minuto; puedes salir y volver)</div>` : "") +
     (historial.length ? historial.map(t => `<section class="tanda" data-look="${t.id}">
       <div class="cabecera"><strong>${titulo(t)}</strong><span class="nota">${cuando(t.creado)}
         <button class="enlace" data-borrar-look="${t.id}" style="border:0;background:none;color:var(--tenue);text-decoration:underline;font-size:13px;padding:6px 2px;cursor:pointer">Borrar</button></span></div>
@@ -944,11 +944,22 @@ function pintarLooks() {
 }
 
 let temporizadorLooks;
-async function cargarLooks() {
-  try { historial = await api("/api/looks"); } catch (e) { $("#error-look").textContent = e.message; }
+// Los looks se montan en segundo plano: mientras, se pregunta cada pocos segundos y al acabar se abre el nuevo
+function ponerLooks(r) {
+  const conocidos = new Set(historial.map(t => t.id)), estaba = montando;
+  historial = r.looks; montando = r.montando; peticionMontando = r.peticion;
+  $("#boton-look").disabled = montando;
+  if (estaba && !montando) {
+    if (r.error) $("#error-look").textContent = r.error;
+    historial.filter(t => !conocidos.has(t.id)).forEach(t => t.resultado.looks.forEach((_, i) => desplegados.add(`${t.id}:${i}`)));
+  }
   pintarLooks();
   clearTimeout(temporizadorLooks);
-  if (historial.some(t => t.resultado.looks.some(l => l.probador?.estado === "procesando"))) temporizadorLooks = setTimeout(cargarLooks, 6000);
+  if (montando) temporizadorLooks = setTimeout(cargarLooks, 3000);
+  else if (historial.some(t => t.resultado.looks.some(l => l.probador?.estado === "procesando"))) temporizadorLooks = setTimeout(cargarLooks, 6000);
+}
+async function cargarLooks() {
+  try { ponerLooks(await api("/api/looks")); } catch (e) { $("#error-look").textContent = e.message; }
 }
 
 async function probar(tanda, n, repetir) {
@@ -1631,16 +1642,14 @@ $("#form-look").onsubmit = async e => {
   const peticion = $("#peticion").value.trim();
   $("#error-look").textContent = "";
   if (!peticion && !fija) { $("#error-look").textContent = "Escribe para qué es el look."; return; }
-  montando = true; $("#boton-look").disabled = true; pintarLooks();
+  $("#boton-look").disabled = true;
   try {
-    const nuevo = await api("/api/looks", json("POST", { peticion, prenda: fija }));
-    historial = [nuevo, ...historial.filter(t => t.id !== nuevo.id)];
-    nuevo.resultado.looks.forEach((_, i) => desplegados.add(`${nuevo.id}:${i}`));
+    ponerLooks(await api("/api/looks", json("POST", { peticion, prenda: fija })));
     $("#peticion").value = ""; ponerFija("");
   } catch (err) {
     $("#error-look").textContent = err.message;
+    $("#boton-look").disabled = montando;
   }
-  montando = false; $("#boton-look").disabled = false; pintarLooks();
   window.scrollTo(0, 0);
 };
 $("#quitar-fija").onclick = () => ponerFija("");

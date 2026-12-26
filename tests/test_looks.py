@@ -1,6 +1,7 @@
 import asyncio
 import json
 import tempfile
+import time
 from datetime import date
 from pathlib import Path
 
@@ -125,15 +126,15 @@ def test_api_looks(cliente, monkeypatch):
     assert cliente.post("/api/looks", json={}).status_code == 400
     assert cliente.post("/api/looks", json={"prenda": "f" * 32}).status_code == 400
     r = cliente.post("/api/looks", json={"peticion": "cena un poco formal"})
-    assert r.status_code == 200
-    look = r.json()
+    assert r.status_code == 202 and r.json()["montando"] and r.json()["peticion"] == "cena un poco formal"
+    look = esperar_looks(cliente)["looks"][0]
     assert look["peticion"] == "cena un poco formal" and look["resultado"]["looks"][0]["prendas"] == [polo, chino]
-    r = cliente.post("/api/looks", json={"prenda": chino})
-    assert r.status_code == 200 and "referencia p2" in preguntas[-1]
-    assert [l["prenda"] for l in cliente.get("/api/looks").json()] == [chino, ""]      # lo último, primero
+    assert cliente.post("/api/looks", json={"prenda": chino}).status_code == 202
+    assert [l["prenda"] for l in esperar_looks(cliente)["looks"]] == [chino, ""]      # lo último, primero
+    assert "referencia p2" in preguntas[-1]
     assert cliente.delete(f"/api/looks/{look['id']}").status_code == 204
     assert cliente.delete(f"/api/looks/{look['id']}").status_code == 404
-    assert len(cliente.get("/api/looks").json()) == 1
+    assert len(cliente.get("/api/looks").json()["looks"]) == 1
 
 
 def test_api_looks_con_claude_saturado_o_mal(cliente, monkeypatch):
@@ -142,14 +143,31 @@ def test_api_looks_con_claude_saturado_o_mal(cliente, monkeypatch):
     async def saturado(*a, **k):
         raise ia.Saturado("Claude no está disponible ahora mismo.")
     monkeypatch.setattr(ia, "_preguntar", saturado)
-    r = cliente.post("/api/looks", json={"peticion": "cena"})
-    assert r.status_code == 503 and "Prueba en un minuto" in r.json()["detail"]
+    assert cliente.post("/api/looks", json={"peticion": "cena"}).status_code == 202
+    assert "Prueba en un minuto" in esperar_looks(cliente)["error"]
 
     async def nada(*a, **k):
         return {"looks": []}
     monkeypatch.setattr(ia, "_preguntar", nada)
-    assert cliente.post("/api/looks", json={"peticion": "cena"}).status_code == 502
-    assert cliente.get("/api/looks").json() == []
+    assert cliente.post("/api/looks", json={"peticion": "cena"}).status_code == 202
+    r = esperar_looks(cliente)
+    assert "ningún look" in r["error"] and r["looks"] == []
+
+
+def test_api_looks_de_uno_en_uno(cliente, monkeypatch):
+    _aprobar(cliente, "Polo", "arriba"), _aprobar(cliente, "Chino", "abajo")
+    from app import main
+    monkeypatch.setitem(main._looks, "montando", True)                      # como si hubiera otros en marcha
+    assert cliente.post("/api/looks", json={"peticion": "cena"}).status_code == 409
+
+
+def esperar_looks(cliente):
+    for _ in range(100):
+        r = cliente.get("/api/looks").json()
+        if not r["montando"]:
+            return r
+        time.sleep(0.05)
+    raise AssertionError(r)
 
 
 def test_foto_de_reloj_solo_con_id_valido(cliente):
@@ -192,7 +210,7 @@ def test_api_propio(cliente, claude):
     claude.respuestas = [ia.Saturado("Claude no está disponible ahora mismo.")]
     r = cliente.post("/api/looks/propio", json={"prendas": [polo, chino], "opinar": True})
     assert r.status_code == 503 and "sin opinión" in r.json()["detail"]
-    assert len(cliente.get("/api/looks").json()) == 1                         # sin opinión no se guarda
+    assert len(cliente.get("/api/looks").json()["looks"]) == 1                # sin opinión no se guarda
     assert [x["id"] for x in cliente.get("/api/relojes/ponibles").json()] == ["rolex", "seiko-kinetic"]
 
 
