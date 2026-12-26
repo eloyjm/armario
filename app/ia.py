@@ -279,20 +279,27 @@ def tamano(ficha: dict) -> str:
 async def planchar(foto: bytes, ficha: dict, clave: str, indicacion: str = "",
                    transport: httpx.AsyncBaseTransport | None = None, espalda: bool = False) -> tuple[bytes, dict]:
     """Foto de catálogo (PNG) y el uso de tokens que ha cobrado OpenAI. `foto`: JPEG ya derecho."""
-    if not clave:
-        raise SinSaldo("Falta la clave de OpenAI (ARMARIO_OPENAI_CLAVE).")
     datos = {"model": MODELO_IMAGEN, "prompt": instrucciones(ficha, indicacion, espalda), "size": tamano(ficha),
              "quality": "medium", "n": "1"}
+    return await imagen(datos, [("image", ("prenda.jpg", foto, "image/jpeg"))], clave, transport)
+
+
+async def imagen(datos: dict, ficheros: list, clave: str,
+                 transport: httpx.AsyncBaseTransport | None = None) -> tuple[bytes, dict]:
+    """Una imagen de OpenAI (images/edits) y el uso de tokens que ha cobrado. `ficheros`: las fotos de referencia
+    como los acepta httpx («image» si es una, «image[]» si son varias)."""
+    if not clave:
+        raise SinSaldo("Falta la clave de OpenAI (ARMARIO_OPENAI_CLAVE).")
     try:
         async with httpx.AsyncClient(timeout=300, transport=transport) as c:
-            r = await c.post(URL_OPENAI, headers={"Authorization": f"Bearer {clave}"}, data=datos,
-                             files={"image": ("prenda.jpg", foto, "image/jpeg")})
+            r = await c.post(URL_OPENAI, headers={"Authorization": f"Bearer {clave}"}, data=datos, files=ficheros)
     except httpx.HTTPError as e:
         raise Saturado(f"No se ha podido contactar con OpenAI ({type(e).__name__}).") from None
     error = (r.json().get("error") or {}) if r.headers.get("content-type", "").startswith("application/json") else {}
     if r.status_code == 401 or error.get("code") == "invalid_api_key":
         raise SinSaldo("OpenAI rechaza la clave (ARMARIO_OPENAI_CLAVE).")
-    if error.get("code") in ("insufficient_quota", "billing_hard_limit_reached"):
+    if error.get("code") in ("insufficient_quota", "billing_hard_limit_reached", "credit_balance_exhausted") \
+            or error.get("type") == "insufficient_quota":
         raise SinSaldo("La cuenta de OpenAI no tiene saldo: recárgala en platform.openai.com → Billing.")
     if r.status_code in (429, 500, 502, 503):
         raise Saturado(f"OpenAI no está disponible ahora mismo ({r.status_code}).")

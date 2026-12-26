@@ -245,6 +245,13 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 .figura .lado img { width: 64px; }
 .figura .lado .esfera { width: 68px; height: 68px; border-radius: 50%; object-fit: cover; mix-blend-mode: normal; filter: none; box-shadow: 0 2px 10px rgb(0 0 0 / .12); }
 .figura .lado small { font-size: 11px; color: var(--tenue); text-align: center; line-height: 1.2; }
+.probador { display: grid; gap: 8px; justify-items: start; }
+.probador .foto-probador { width: 100%; max-width: 360px; justify-self: center; border-radius: 18px; background: var(--suave); aspect-ratio: 2 / 3; object-fit: cover; border: 0; padding: 0; cursor: zoom-in; }
+.probador .foto-probador img { width: 100%; height: 100%; object-fit: cover; border-radius: 18px; display: block; }
+.probador .nota { font-size: 13px; color: var(--tenue); margin: 0; }
+.refs-probador { display: flex; gap: 10px; flex-wrap: wrap; }
+.refs-probador figure { margin: 0; display: grid; gap: 4px; justify-items: center; font-size: 12px; color: var(--tenue); }
+.refs-probador img, .refs-probador .hueco { width: 84px; height: 112px; object-fit: cover; border-radius: 12px; background: #eee9df; }
 .look .cabecera-look { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .look .cabecera-look .boton { flex: none; white-space: nowrap; }
 .hoja h2 { font-size: 24px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
@@ -852,8 +859,21 @@ function pintarLook(l, tanda, i) {
     ${l.reloj ? `<div class="reloj${relojLookDisponible(l) ? "" : " no-disponible"}">${fotoRelojLook(l) ? `<img src="${fotoRelojLook(l)}" alt="" loading="lazy">` : ""}
       <span><small>${relojLookDisponible(l) ? "Reloj" : "Reloj · ahora no está disponible"}</small>${esc(nombreRelojLook(l))}</span></div>` : ""}
     ${l.porque ? `<p class="porque">${l.propio ? "<strong>Claude:</strong> " : ""}${esc(l.porque)}</p>` : ""}
+    ${pintarProbador(l, tanda, i)}
     <button class="retocar" data-retocar="${tanda}" data-n="${i}">${l.propio ? "Editar" : "Retocar este look"}</button>
   </article>`;
+}
+
+// «Cómo me queda»: la foto de Eloy con el look puesto (OpenAI, con sus fotos de referencia del perfil)
+function pintarProbador(l, tanda, i) {
+  const p = l.probador || {};
+  const boton = texto => `<button class="boton pequeno" data-probar="${tanda}" data-n="${i}">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="7" r="3.5"></circle><path d="M5 21c0-4 3-7 7-7s7 3 7 7"></path></svg>${texto}</button>`;
+  if (p.estado === "procesando") return `<div class="probador"><div class="cargando"><i></i>Preparando cómo te queda… (alrededor de un minuto)</div></div>`;
+  const foto = p.foto ? `<button class="foto-probador" data-ver-probador="${p.foto}" aria-label="Ver en grande"><img src="/probador/${p.foto}" alt="Tú con este look" loading="lazy"></button>` : "";
+  if (p.estado === "error") return `<div class="probador">${foto}<p class="error" style="margin:0">${esc(p.error || "No se ha podido hacer")}</p>${boton("Volver a intentarlo")}</div>`;
+  if (foto) return `<div class="probador">${foto}<button class="retocar" data-probar="${tanda}" data-n="${i}" data-repetir>Repetir la foto (unos 10 céntimos)</button></div>`;
+  return `<div class="probador">${boton("Cómo me queda")}</div>`;
 }
 
 function pintarLooks() {
@@ -871,9 +891,25 @@ function pintarLooks() {
     </section>`).join("") : (montando ? "" : `<div class="vacio">Escribe para qué te vistes y se montan looks con tu armario y tus relojes.</div>`));
 }
 
+let temporizadorLooks;
 async function cargarLooks() {
   try { historial = await api("/api/looks"); } catch (e) { $("#error-look").textContent = e.message; }
   pintarLooks();
+  clearTimeout(temporizadorLooks);
+  if (historial.some(t => t.resultado.looks.some(l => l.probador?.estado === "procesando"))) temporizadorLooks = setTimeout(cargarLooks, 6000);
+}
+
+async function probar(tanda, n, repetir) {
+  if (repetir && !confirm("¿Hacer otra foto? Cuesta unos 10 céntimos y sustituye a esta.")) return;
+  try { await api(`/api/looks/${tanda}/${n}/probar`, { method: "POST" }); }
+  catch (e) {
+    if (/foto de cuerpo entero/.test(e.message)) {
+      if (confirm(`${e.message}. ¿Abrir tu perfil?`)) $("#abrir-perfil").click();
+      return;
+    }
+    alert(e.message);
+  }
+  await cargarLooks();
 }
 
 function verFigura(tanda, n) {
@@ -1302,9 +1338,37 @@ function pintarPerfil(aviso = "", grupoAviso = "", analizando = "") {
       <h2 style="font-size:19px;flex:1">Tu perfil</h2>
     </div>
     <p class="nota" style="font-size:14px">Claude lo tiene en cuenta al montar tus looks: tu estilo, los colores que te favorecen y los cortes que te sientan bien. Todo se puede corregir.</p>
-    <form id="form-perfil" class="ficha" style="display:grid;gap:14px;grid-template-columns:1fr">${["tu", "cara", "cuerpo"].map(bloque).join("")}</form>
+    <form id="form-perfil" class="ficha" style="display:grid;gap:14px;grid-template-columns:1fr">${["tu", "cara", "cuerpo"].map(bloque).join("")}${bloqueProbador()}</form>
     <p class="error" id="error-perfil"></p>
     <div class="pie"><button class="boton principal" id="guardar-perfil">Guardar</button></div>`;
+}
+
+let refsProbador = null, subiendoRefs = false;
+function bloqueProbador() {
+  const r = refsProbador || {}, v = Date.now();
+  const ref = (clave, texto) => `<figure>${r[clave] ? `<img src="/probador/${clave}?v=${v}" alt="">` : `<span class="hueco"></span>`}${texto}</figure>`;
+  return `<section class="bloque-perfil">
+    <h3>Para «Cómo me queda»</h3>
+    <p class="nota">Con estas fotos se hace la foto de cada look puesto. Se guardan en tu servidor y solo se mandan a OpenAI al pedir una. Mejor de frente, con buena luz y sin el móvil delante de la cara.</p>
+    <div class="refs-probador">${ref("cuerpo", "Cuerpo entero")}${ref("cara-1", "Cara")}${ref("cara-2", "Cara (otra)")}</div>
+    ${subiendoRefs ? `<div class="cargando"><i></i>Guardando las fotos…</div>` : `<div style="display:flex;gap:8px;flex-wrap:wrap">
+      <label class="boton pequeno subir-foto">${r.cuerpo ? "Cambiar la de cuerpo entero" : "Foto de cuerpo entero"}<input type="file" accept="image/*" data-ref-probador="cuerpo"></label>
+      <label class="boton pequeno subir-foto">${r["cara-1"] ? "Cambiar las de la cara" : "Fotos de tu cara (hasta 2)"}<input type="file" accept="image/*" multiple data-ref-probador="caras"></label></div>`}
+  </section>`;
+}
+
+async function subirRefsProbador(campo, ficheros) {
+  try {
+    await guardarPerfil();
+    subiendoRefs = true; pintarPerfil();
+    const datos = new FormData();
+    [...ficheros].slice(0, campo === "caras" ? 2 : 1).forEach(f => datos.append(campo, f));
+    refsProbador = await api("/api/probador", { method: "POST", body: datos });
+    subiendoRefs = false; pintarPerfil();
+  } catch (e) {
+    subiendoRefs = false; pintarPerfil();
+    $("#error-perfil").textContent = e.message;
+  }
 }
 
 function leerPerfil() {
@@ -1336,12 +1400,14 @@ async function fotoPerfil(tipo, fichero) {
 
 $("#abrir-perfil").onclick = async () => {
   if (!perfilDatos) await cargarPerfil();
+  refsProbador = await api("/api/probador").catch(() => refsProbador);
   pintarPerfil();
   $("#perfil").showModal();
   $("#perfil-contenido").scrollTop = 0;
 };
 document.addEventListener("change", e => {
   if (e.target.matches("[data-foto-perfil]") && e.target.files[0]) fotoPerfil(e.target.dataset.fotoPerfil, e.target.files[0]);
+  if (e.target.matches("[data-ref-probador]") && e.target.files.length) subirRefsProbador(e.target.dataset.refProbador, e.target.files);
 });
 document.addEventListener("click", async e => {
   const t = e.target.closest("button");
@@ -1388,6 +1454,13 @@ document.addEventListener("click", async e => {
   if (!t) return;
   if (t.dataset.sugerencia) { $("#peticion").value = t.dataset.sugerencia; $("#form-look").requestSubmit(); }
   else if (t.dataset.figura) verFigura(t.dataset.figura, +t.dataset.n);
+  else if (t.dataset.probar) probar(t.dataset.probar, +t.dataset.n, t.dataset.repetir !== undefined);
+  else if (t.dataset.verProbador) {
+    $("#figura-contenido").innerHTML = `<div class="arriba-hoja" style="display:flex;align-items:center;gap:10px">
+      <button class="boton redondo" data-cerrar-figura aria-label="Volver a los looks">←</button><h2 style="font-size:19px;flex:1">Cómo te queda</h2></div>
+      <img src="/probador/${t.dataset.verProbador}" alt="Tú con este look" style="width:100%;border-radius:18px;margin-top:12px">`;
+    $("#figura").showModal();
+  }
   else if (t.dataset.cerrarFigura !== undefined) $("#figura").close();
   else if (t.dataset.lookCon) { $("#hoja").close(); $("#figura").close(); ponerFija(t.dataset.lookCon); irA("looks"); $("#peticion").focus(); }
   else if (t.dataset.borrarLook) {

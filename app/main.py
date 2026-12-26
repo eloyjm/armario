@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 
-from . import compras, fotos, ia, looks, perfil, proceso, relojes
+from . import compras, fotos, ia, looks, perfil, probador, proceso, relojes
 from .datos import ESTADOS, FOTOS, Armario
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -38,6 +38,7 @@ log = logging.getLogger("armario")
 @asynccontextmanager
 async def vida(app: FastAPI):
     app.state.armario = Armario(DATOS)
+    probador.recuperar(app.state.armario)
     tarea = asyncio.create_task(proceso.bucle(app.state.armario, CLAVE_OPENAI)) if COLA else None
     yield
     if tarea:
@@ -255,6 +256,8 @@ async def relojes_de_looks(armario: Armario) -> int:
     tocados = {}
     for (g, i), c in zip(pendientes, cambios):
         if c:
+            probador.borrar_foto(armario, g["resultado"]["looks"][i])   # la foto llevaba el reloj de antes
+            g["resultado"]["looks"][i].pop("probador", None)
             g["resultado"]["looks"][i].update(c)
             tocados[g["id"]] = g
     for g in tocados.values():
@@ -471,9 +474,91 @@ def listar_looks(request: Request):
 
 @app.delete("/api/looks/{id}")
 def borrar_look(request: Request, id: str):
-    if not ID.match(id) or not _armario(request).borrar_look(id):
+    armario = _armario(request)
+    guardado = armario.look(id) if ID.match(id) else None
+    if not guardado or not armario.borrar_look(id):
         raise HTTPException(404, "No existe ese look")
+    for l in guardado["resultado"].get("looks") or []:
+        probador.borrar_foto(armario, l)
     return Response(status_code=204)
+
+
+@app.get("/api/probador")
+def ver_probador(request: Request):
+    """Qué fotos de referencia hay para «Cómo me queda»."""
+    return probador.referencias(_armario(request))
+
+
+@app.post("/api/probador")
+async def subir_probador(request: Request, cuerpo: UploadFile | None = File(None),
+                         caras: list[UploadFile] | None = File(None)):
+    """Las fotos de referencia: una de cuerpo entero y hasta dos de la cara (las que lleguen sustituyen a las de antes)."""
+    async def leer(f: UploadFile) -> bytes:
+        datos = await f.read(MAX_FOTO + 1)
+        if len(datos) > MAX_FOTO:
+            raise HTTPException(413, "La foto pesa más de 30 MB")
+        return datos
+    cuerpo_ = await leer(cuerpo) if cuerpo else None
+    caras_ = [await leer(f) for f in (caras or [])[:2]]
+    if cuerpo_ is None and not caras_:
+        raise HTTPException(400, "Elige alguna foto")
+    try:
+        return await asyncio.to_thread(probador.poner_referencias, _armario(request), cuerpo_, caras_)
+    except fotos.FotoError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/looks/{id}/{n}/probar", status_code=202)
+async def probar_look(request: Request, id: str, n: int):
+    """Pide la foto de «Cómo me queda» de un look (o la repite). Se hace en segundo plano (~1 min)."""
+    armario = _armario(request)
+    guardado = armario.look(id) if ID.match(id) else None
+    looks_ = guardado["resultado"].get("looks") or [] if guardado else []
+    if not 0 <= n < len(looks_):
+        raise HTTPException(404, "No existe ese look")
+    if (looks_[n].get("probador") or {}).get("estado") == "procesando":
+        raise HTTPException(409, "Ya se está haciendo")
+    if not probador.referencias(armario)["cuerpo"]:
+        raise HTTPException(409, "Sube primero tu foto de cuerpo entero (en tu perfil)")
+    looks_[n]["probador"] = {**(looks_[n].get("probador") or {}), "estado": "procesando", "error": ""}
+    armario.cambiar_look(id, guardado["resultado"])
+    _en_segundo_plano(_probar_luego(armario, id, n))
+    return looks_[n]
+
+
+async def _probar_luego(armario: Armario, id: str, n: int) -> None:
+    guardado = armario.look(id)
+    if not guardado:
+        return
+    look = guardado["resultado"]["looks"][n]
+    try:
+        foto_ = await probador.generar(armario, look, perfil.leer(armario), CLAVE_OPENAI)
+        nuevo = {"estado": "lista", "foto": foto_, "error": ""}
+    except (ValueError, ia.IAError) as e:
+        nuevo = {**(look.get("probador") or {}), "estado": "error", "error": str(e)}
+    except Exception:   # noqa: BLE001 — que no se quede «procesando» para siempre
+        log.exception("Cómo me queda")
+        nuevo = {**(look.get("probador") or {}), "estado": "error", "error": "Ha fallado algo; prueba otra vez"}
+    guardado = armario.look(id)   # puede haber cambiado mientras (p. ej. el reloj)
+    if not guardado or n >= len(guardado["resultado"]["looks"]):
+        probador.borrar_foto(armario, {"probador": nuevo})
+        return
+    actual = guardado["resultado"]["looks"][n]
+    if nuevo.get("foto") and (actual.get("probador") or {}).get("foto") != nuevo["foto"]:
+        probador.borrar_foto(armario, actual)   # la anterior, si se ha repetido
+    actual["probador"] = nuevo
+    armario.cambiar_look(id, guardado["resultado"])
+
+
+@app.get("/probador/{nombre}")
+def foto_probador(request: Request, nombre: str):
+    """Las fotos de referencia (cuerpo, cara-1, cara-2) y las generadas (por su id)."""
+    if nombre not in probador.REFERENCIAS and not probador.ID_FOTO.match(nombre):
+        raise HTTPException(404, "No existe esa foto")
+    ruta = probador.carpeta(_armario(request)) / f"{nombre}.jpg"
+    if not ruta.is_file():
+        raise HTTPException(404, "No existe esa foto")
+    return FileResponse(ruta, media_type="image/jpeg", headers={"Cache-Control": "private, no-cache"})
 
 
 @app.get("/relojes/foto/{id}")
