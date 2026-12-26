@@ -45,7 +45,7 @@ looks con las prendas aprobadas, cada uno con un reloj de la colección y una o 
 frases de por qué; si al armario le falta algo para esa ocasión, lo avisa. Desde la ficha de una prenda, «Montar un
 look con esta prenda» hace que vaya en todos. Es una sola pregunta de texto a Claude (sin coste aparte): no se genera ninguna
 imagen, se enseñan las fotos de catálogo. Lo que devuelve se comprueba (solo prendas y relojes que existen) y se
-guarda para volver a verlo. Cada look tiene «Ver en vertical»: las prendas montadas como extendidas en la cama
+guarda para volver a verlo. En el historial cada look sale plegado: el título y sus prendas en miniatura de fuera adentro y de arriba abajo, con el reloj a la derecha (y tu foto de «Cómo me queda» delante, si la tiene); al tocarlo se despliega entero. Los de la tanda recién montada salen ya desplegados. Cada look tiene «Ver en vertical»: las prendas montadas como extendidas en la cama
 (capa y parte de arriba, debajo la de abajo y el calzado; el reloj y los accesorios al lado), a escala aproximada,
 con las fotos de catálogo recortadas (`/fotos/<id>/recorte`: sin el blanco de alrededor y con el fondo en blanco puro).
 
