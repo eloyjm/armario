@@ -260,3 +260,15 @@ def test_looks_antiguos_cambian_el_reloj_que_ya_no_esta(cliente, monkeypatch):
     look = next(g for g in armario.listar_looks() if g["id"] == viejo["id"])["resultado"]["looks"]
     assert look[0]["reloj"]["id"] == "rolex" and look[0]["porque"] == "El Rolex lo sube." and look[1]["reloj"] == rolex
     assert cliente.post("/api/looks/cambiar-relojes").json() == {"cambiados": 0} and len(preguntas) == 1
+
+
+def test_los_looks_dicen_cuanto_ha_salido_cada_prenda():
+    guardados = [{"resultado": {"looks": [{"prendas": [PRENDAS[0]["id"], PRENDAS[3]["id"]]},
+                                          {"prendas": [PRENDAS[0]["id"]]}]}}]
+    usadas = looks.usos(guardados)
+    assert usadas == {PRENDAS[0]["id"]: 2, PRENDAS[3]["id"]: 1}
+    texto = looks.instruccion(PRENDAS, RELOJES, "cena", None, date(2026, 12, 26), usadas=usadas)
+    lineas = {l.split(":")[0]: l for l in texto.splitlines() if l[:1] == "p" and ":" in l[:4]}
+    assert lineas["p1"].endswith("en 2 de sus últimos looks")
+    assert lineas["p2"].endswith("no ha salido en sus últimos looks")
+    assert "Varía" in texto
