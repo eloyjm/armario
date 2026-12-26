@@ -1015,7 +1015,7 @@ function pintarCompras(error = "") {
   $("#compras-contenido").innerHTML = `
     <h2 class="seccion">¿Qué te falta?</h2>
     ${perfilDatos && !perfilDatos.perfil.rumbo ? `<div class="entrada-estilo"><strong>¿Quieres renovar tu estilo?</strong><p class="nota">Vota unas fotos de conjuntos y Claude encuentra hacia dónde quieres ir; luego lo que te falta te lleva hacia ahí.</p><div><button class="boton pequeno" data-abrir-estilo>Encontrar mi estilo</button></div></div>` : ""}
-    ${analizando ? `<div class="cargando"><i></i>Claude está mirando tu armario y buscando en Zara, Pull&amp;Bear y Bershka… (alrededor de un minuto)</div>` : ""}
+    ${analizando ? `<div class="cargando"><i></i>Claude está mirando tu armario y buscando en Zara, Pull&amp;Bear y Bershka… (unos minutos; puedes salir y volver)</div>` : ""}
     ${!c && !analizando ? `<p class="nota" style="font-size:14px">Claude mira tus prendas y tu perfil, te dice qué te falta y de qué tienes de más, y busca en Zara, Pull&amp;Bear y Bershka lo que mejor combina con lo que ya tienes.</p>` : ""}
     ${c ? `<p class="porque" style="font-size:15px">${esc(c.resumen)}</p>
       ${c.faltan.map(falta).join("")}
@@ -1025,19 +1025,25 @@ function pintarCompras(error = "") {
     <button class="boton ${c ? "" : "principal"}" id="analizar-compras" ${analizando ? "disabled" : ""}>${c ? "Volver a analizar" : "Analizar mi armario"}</button>`;
 }
 
+// El análisis va en segundo plano en el servidor: se pide y se pregunta cada pocos segundos hasta que acaba
+let esperaCompras = null;
+function ponerCompras(r) {
+  comprasDatos = r.compras; analizando = r.analizando;
+  if (!$("#vista-compras").hidden) pintarCompras(r.error);
+  clearTimeout(esperaCompras);
+  if (analizando) esperaCompras = setTimeout(() => api("/api/compras").then(ponerCompras).catch(() => { esperaCompras = setTimeout(() => api("/api/compras").then(ponerCompras), 8000); }), 5000);
+}
+
 async function analizarCompras() {
   if (analizando) return;
   analizando = true;
   pintarCompras();
-  let error = "";
-  try { comprasDatos = (await api("/api/compras", json("POST"))).compras; }
-  catch (e) { error = e.message; }
-  analizando = false;
-  pintarCompras(error);
+  try { ponerCompras(await api("/api/compras", json("POST"))); }
+  catch (e) { analizando = false; pintarCompras(e.message); }
 }
 
 document.addEventListener("click", e => { if (e.target.closest("#analizar-compras")) analizarCompras(); });
-api("/api/compras").then(r => { comprasDatos = r.compras; if (!$("#vista-compras").hidden) pintarCompras(); }).catch(() => {});
+api("/api/compras").then(ponerCompras).catch(() => {});
 
 // --- Relojes: la colección (antes la web aparte pelucos), con el check de disponible para ponérselo ------------------
 const RL = {

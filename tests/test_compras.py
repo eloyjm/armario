@@ -1,4 +1,5 @@
 import asyncio
+import time
 
 import httpx
 import pytest
@@ -121,7 +122,7 @@ def cliente(tmp_path, monkeypatch):
 
 
 def test_api_compras(cliente, claude, monkeypatch):
-    assert cliente.get("/api/compras").json() == {"compras": None}
+    assert cliente.get("/api/compras").json() == {"compras": None, "analizando": False, "error": ""}
     assert cliente.post("/api/compras").status_code == 409                     # armario vacío
     prendas_aprobadas(cliente.app.state.armario)
 
@@ -129,8 +130,18 @@ def test_api_compras(cliente, claude, monkeypatch):
         return []
     monkeypatch.setattr(tiendas, "buscar", nada)
     claude.respuestas = [ia.Saturado("Claude no está disponible ahora mismo.")]
-    assert cliente.post("/api/compras").status_code == 503
+    assert cliente.post("/api/compras").status_code == 202
+    assert "Prueba en un minuto" in _esperar(cliente)["error"]
     claude.respuestas = [{"resumen": "Bien.", "faltan": [], "sobran": []}]
     r = cliente.post("/api/compras")
-    assert r.status_code == 200 and r.json()["compras"]["resumen"] == "Bien."
-    assert cliente.get("/api/compras").json()["compras"]["resumen"] == "Bien."
+    assert r.status_code == 202 and r.json()["analizando"] and r.json()["error"] == ""
+    assert _esperar(cliente)["compras"]["resumen"] == "Bien."
+
+
+def _esperar(cliente):
+    for _ in range(100):
+        r = cliente.get("/api/compras").json()
+        if not r["analizando"]:
+            return r
+        time.sleep(0.05)
+    raise AssertionError(r)

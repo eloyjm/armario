@@ -294,24 +294,43 @@ async def cambiar_relojes_looks(request: Request):
         raise HTTPException(502, str(e))
 
 
+# El análisis tarda unos minutos: va en segundo plano (el móvil corta las peticiones largas) y la web pregunta
+_compras = {"analizando": False, "error": ""}
+
+
 @app.get("/api/compras")
 def ver_compras(request: Request):
-    """El último análisis de «Qué te falta» (o null si no se ha hecho)."""
-    return {"compras": compras.leer(_armario(request))}
+    """El último análisis de «Qué te falta» (o null si no se ha hecho) y si se está haciendo uno."""
+    return {"compras": compras.leer(_armario(request)), **_compras}
 
 
-@app.post("/api/compras")
+@app.post("/api/compras", status_code=202)
 async def analizar_compras(request: Request):
-    """Qué le falta al armario, qué sobra y qué comprar en Zara, Pull&Bear y Bershka. Tarda alrededor de un minuto."""
+    """Qué le falta al armario, qué sobra y qué comprar en Zara, Pull&Bear y Bershka. Tarda unos minutos."""
     armario = _armario(request)
+    if _compras["analizando"]:
+        raise HTTPException(409, "Ya se está analizando tu armario")
     try:
-        return {"compras": await compras.analizar(armario, perfil.texto(perfil.leer(armario)))}
+        compras.comprobar(armario)
     except ValueError as e:
         raise HTTPException(409, str(e))
+    _compras.update(analizando=True, error="")
+    _en_segundo_plano(_analizar_luego(armario))
+    return ver_compras(request)
+
+
+async def _analizar_luego(armario: Armario) -> None:
+    try:
+        await compras.analizar(armario, perfil.texto(perfil.leer(armario)))
     except ia.Saturado as e:
-        raise HTTPException(503, f"{e} Prueba en un minuto.")
-    except ia.IAError as e:
-        raise HTTPException(502, str(e))
+        _compras["error"] = f"{e} Prueba en un minuto."
+    except (ValueError, ia.IAError) as e:
+        _compras["error"] = str(e)
+    except Exception:   # noqa: BLE001 — que no se quede analizando para siempre
+        log.exception("Qué te falta")
+        _compras["error"] = "Ha fallado algo; prueba otra vez"
+    finally:
+        _compras["analizando"] = False
 
 
 @app.get("/api/perfil")
