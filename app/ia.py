@@ -8,8 +8,11 @@ lado) e inventó el texto de un escudo.
 """
 import base64
 import json
+import logging
 
 import httpx
+
+log = logging.getLogger("armario")
 
 MODELO_IMAGEN = "gpt-image-2"
 URL_OPENAI = "https://api.openai.com/v1/images/edits"
@@ -155,6 +158,7 @@ def _json(texto: str) -> dict:
     try:
         datos = json.loads(texto[inicio:fin + 1] if 0 <= inicio < fin else texto)
     except ValueError:
+        log.warning("Respuesta de Claude que no es JSON: %.300s", texto)
         raise IAError("Claude no ha devuelto una respuesta válida.") from None
     if not isinstance(datos, dict):
         raise IAError("Claude no ha devuelto una respuesta válida.")

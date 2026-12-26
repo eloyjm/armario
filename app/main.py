@@ -216,14 +216,20 @@ def borrar(request: Request, id: str):
     return Response(status_code=204)
 
 
-@app.post("/api/looks")
+# Claude puede tardar más de un minuto en montarlos: va en segundo plano (el móvil corta las peticiones largas) y la
+# web pregunta con GET /api/looks
+_looks = {"montando": False, "peticion": "", "prenda": "", "error": ""}
+
+
+@app.post("/api/looks", status_code=202)
 async def montar_looks(request: Request):
     """Looks para una petición («cena un poco formal»), opcionalmente con una prenda que tiene que ir en todos.
-    Tarda unos segundos (una pregunta a Claude); se guardan para volver a verlos."""
+    Se montan en segundo plano y se guardan para volver a verlos."""
     datos = await _json(request)
     peticion = str(datos.get("peticion") or "").strip()[:300]
     prenda = str(datos.get("prenda") or "")
-    aprobadas = _armario(request).listar(("aprobada",))
+    armario = _armario(request)
+    aprobadas = armario.listar(("aprobada",))
     fija = next((p for p in aprobadas if p["id"] == prenda), None) if prenda else None
     if prenda and not fija:
         raise HTTPException(400, "Esa prenda no está en el armario")
@@ -231,14 +237,28 @@ async def montar_looks(request: Request):
         raise HTTPException(400, "Escribe para qué es el look")
     if len(aprobadas) < 2:
         raise HTTPException(409, "Hacen falta al menos dos prendas aprobadas en el armario")
+    if _looks["montando"]:
+        raise HTTPException(409, "Ya se están montando unos looks")
+    _looks.update(montando=True, peticion=peticion, prenda=prenda, error="")
+    _en_segundo_plano(_montar_luego(armario, aprobadas, peticion, fija))
+    return listar_looks(request)
+
+
+async def _montar_luego(armario: Armario, aprobadas: list[dict], peticion: str, fija: dict | None) -> None:
     try:
-        resultado = await looks.montar(aprobadas, relojes.para_looks(_armario(request)), peticion, fija,
-                                       perfil=perfil.texto(perfil.leer(_armario(request))))
+        resultado = await looks.montar(aprobadas, relojes.para_looks(armario), peticion, fija,
+                                       perfil=perfil.texto(perfil.leer(armario)))
+        armario.guardar_look(peticion, fija["id"] if fija else "", resultado)
     except ia.Saturado as e:
-        raise HTTPException(503, f"{e} Prueba en un minuto.")
+        _looks["error"] = f"{e} Prueba en un minuto."
     except ia.IAError as e:
-        raise HTTPException(502, str(e))
-    return _armario(request).guardar_look(peticion, prenda, resultado)
+        log.warning("Looks: %s", e)
+        _looks["error"] = str(e)
+    except Exception:   # noqa: BLE001 — que no se quede montando para siempre
+        log.exception("Looks")
+        _looks["error"] = "Ha fallado algo; prueba otra vez"
+    finally:
+        _looks["montando"] = False
 
 
 async def relojes_de_looks(armario: Armario) -> int:
@@ -489,7 +509,8 @@ async def borrar_reloj(request: Request, id: str):
 
 @app.get("/api/looks")
 def listar_looks(request: Request):
-    return _armario(request).listar_looks()
+    """Los looks guardados (lo último, primero) y si se están montando otros (con su petición y, si falló, el error)."""
+    return {"looks": _armario(request).listar_looks(), **_looks}
 
 
 @app.delete("/api/looks/{id}")
