@@ -84,7 +84,8 @@ def _linea_reloj(ref: str, r: dict) -> str:
 PERFIL = """
 Quién lo lleva (tenlo en cuenta: elige lo que va con su estilo, con los colores que le favorecen y con los cortes que \
 le sientan bien, y nunca le propongas lo que dice que no se pone; si dice hacia dónde quiere ir, acércale a ese estilo \
-con lo que tiene):
+con lo que tiene, como una dirección y no como reglas: no descartes ni critiques una prenda suya por un detalle menor, \
+como un logo pequeño):
 {}
 """
 
