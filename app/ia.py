@@ -39,10 +39,11 @@ DESTINOS_RELOJ = ["coleccion", "uso", "vender", "decidir"]
 INTERES = ["alto", "medio", "bajo"]
 
 # Lo que lee el estilista de los looks para elegir reloj (no ve las fotos): sin esto se inventaba cómo era
-ASPECTO = ("en español, una frase de cómo se ve puesto para combinarlo con ropa, solo con lo que se ve: tamaño "
-           "aparente de la caja (pequeño, mediano, grande), color de la caja, la esfera y la correa o el brazalete, "
-           "detalles que destaquen (subesferas, bisel, colores vivos, números grandes) y si resulta discreto, "
-           "elegante, deportivo o llamativo.")
+ASPECTO = ("en español, una frase corta (25 palabras como mucho) de cómo se ve puesto para combinarlo con ropa, solo "
+           "con lo que se ve. Empieza por si resulta discreto, elegante, deportivo o llamativo, y sigue con el tamaño "
+           "aparente de la caja, los colores de la caja, la esfera y la correa o el brazalete, y lo que destaque "
+           "(p. ej. «Deportivo y llamativo: caja grande de acero, esfera negra con subesferas y toques rojos, brazalete "
+           "de acero»).")
 
 INSTRUCCION_RELOJ = f"""\
 Eres un relojero tasador. Estas fotos son de un mismo reloj de la colección familiar de Eloy (la primera es la \
@@ -229,7 +230,7 @@ def _limpiar_reloj(d: dict) -> dict:
              "material": texto("material"), "categoria": de("categoria", CATEGORIAS_RELOJ, "otro"),
              "interes": de("interes", INTERES, ""), "estado": de("estado", ESTADOS_RELOJ, "sin_revisar"),
              "destino": de("destino", DESTINOS_RELOJ, "decidir")}
-    ficha["aspecto"] = texto("aspecto", 300)
+    ficha["aspecto"] = texto("aspecto", 400)
     ia = {"resumen": texto("resumen", 400), "estado_visible": texto("estado_visible", 400),
           "razon_destino": texto("razon_destino", 300), "razon_valor": texto("razon_valor", 400),
           "alertas": lista("alertas"), "pistas": lista("pistas"), "fotos_que_faltan": lista("fotos_que_faltan"),
@@ -247,7 +248,7 @@ async def identificar_reloj(fotos: list[bytes]) -> dict:
 
 async def aspecto_reloj(foto: bytes) -> str:
     """Cómo se ve el reloj (ver ASPECTO), para los que ya tienen ficha. `foto`: ya derecha."""
-    return str((await _preguntar(foto, INSTRUCCION_ASPECTO)).get("aspecto") or "").strip()[:300]
+    return str((await _preguntar(foto, INSTRUCCION_ASPECTO)).get("aspecto") or "").strip()[:400]
 
 
 def instrucciones(ficha: dict, indicacion: str = "", espalda: bool = False) -> str:
