@@ -214,13 +214,14 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 .look-compacto { width: 100%; text-align: left; border: 1px solid var(--linea); border-radius: 18px; background: var(--fondo); padding: 12px; display: grid; gap: 8px; cursor: pointer; color: inherit; font: inherit; }
 .look-compacto h3 { font-size: 15.5px; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .look-compacto h3 small { color: var(--tenue); font-weight: 400; font-size: 18px; line-height: 1; }
-.look-compacto .tira { display: flex; align-items: center; gap: 6px; }
-.look-compacto .prendas { display: flex; gap: 6px; flex: 1; min-width: 0; overflow: hidden; }
-.look-compacto .mini { width: 46px; height: 46px; flex: none; border-radius: 10px; background: var(--suave); overflow: hidden; }
+.look-compacto .tira { display: flex; gap: 8px; align-items: stretch; }
+.look-compacto .yo { flex: none; width: 92px; border-radius: 12px; overflow: hidden; background: var(--suave); }
+.look-compacto .yo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.look-compacto .prendas { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px; }
+.look-compacto .mini { aspect-ratio: 1; border-radius: 12px; background: var(--suave); overflow: hidden; }
 .look-compacto .mini img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
-.look-compacto .mini.yo img { object-fit: cover; mix-blend-mode: normal; }
-.look-compacto .reloj-mini { flex: none; display: flex; align-items: center; padding-left: 8px; border-left: 1px solid var(--linea); }
-.look-compacto .reloj-mini.no-disponible { opacity: .5; }
+.look-compacto .mini.reloj { box-shadow: inset 0 0 0 1.5px var(--linea); }
+.look-compacto .mini.reloj.no-disponible { opacity: .5; }
 .look .plegar { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 6px; }
 .look .plegar small { color: var(--tenue); font-size: 18px; line-height: 1; }
 .collage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -875,11 +876,11 @@ const rangoPrenda = p => {
 
 function pintarLookCompacto(l, tanda, i) {
   const ps = l.prendas.map(id => prendas.find(p => p.id === id)).filter(Boolean).sort((a, b) => rangoPrenda(a) - rangoPrenda(b));
-  const yo = l.probador?.foto ? `<span class="mini yo"><img src="/probador/${l.probador.foto}" alt="" loading="lazy"></span>` : "";
-  const reloj = l.reloj && fotoRelojLook(l) ? `<span class="reloj-mini${relojLookDisponible(l) ? "" : " no-disponible"}"><span class="mini"><img src="${fotoRelojLook(l)}" alt="" loading="lazy"></span></span>` : "";
+  const yo = l.probador?.foto ? `<span class="yo"><img src="/probador/${l.probador.foto}" alt="" loading="lazy"></span>` : "";
+  const reloj = l.reloj && fotoRelojLook(l) ? `<span class="mini reloj${relojLookDisponible(l) ? "" : " no-disponible"}"><img src="${fotoRelojLook(l)}" alt="" loading="lazy"></span>` : "";
   return `<button class="look-compacto" data-desplegar="${tanda}:${i}" aria-expanded="false" aria-label="${esc(l.titulo)}: ver el look">
     <h3>${esc(l.titulo)}<small aria-hidden="true">▾</small></h3>
-    <span class="tira"><span class="prendas">${yo}${ps.map(p => `<span class="mini"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></span>`).join("")}</span>${reloj}</span>
+    <span class="tira">${yo}<span class="prendas">${ps.map(p => `<span class="mini"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></span>`).join("")}${reloj}</span></span>
   </button>`;
 }
 
