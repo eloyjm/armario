@@ -26,9 +26,11 @@ CAMPOS = [
     ("colores_menos", "Colores que te favorecen menos", "", "cara"),
     ("cuerpo", "Proporciones", "", "cuerpo"),
     ("cortes", "Cortes que te sientan bien", "", "cuerpo"),
+    ("rumbo", "Hacia dónde quieres ir", "", "estilo"),
 ]
 CLAVES = [c[0] for c in CAMPOS]
 MAX = 300
+MAX_CAMPO = {"rumbo": 800}   # lo escribe Claude al acabar «Encuentra tu estilo»
 
 INSTRUCCION_CARA = """\
 Eres un asesor de imagen. Esta es una foto de la cara de la persona que lleva el armario. Mira solo lo que se ve \
@@ -63,7 +65,7 @@ def leer(armario: Armario) -> dict:
 
 def limpiar(datos: dict) -> dict:
     """Solo las claves conocidas, como texto corto."""
-    return {k: str(datos.get(k) or "").strip()[:MAX] for k in CLAVES}
+    return {k: str(datos.get(k) or "").strip()[:MAX_CAMPO.get(k, MAX)] for k in CLAVES}
 
 
 def guardar(armario: Armario, datos: dict) -> dict:

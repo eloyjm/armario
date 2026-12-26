@@ -13,6 +13,7 @@ import httpx
 
 MODELO_IMAGEN = "gpt-image-2"
 URL_OPENAI = "https://api.openai.com/v1/images/edits"
+URL_OPENAI_NUEVA = "https://api.openai.com/v1/images/generations"
 
 TIPOS = ["camiseta", "polo", "camisa", "sudadera", "jersey", "chaqueta", "abrigo", "chaleco", "pantalón", "vaqueros",
          "pantalón corto", "chándal", "ropa de deporte", "bañador", "zapatillas", "zapatos", "botas", "sandalias",
@@ -286,13 +287,15 @@ async def planchar(foto: bytes, ficha: dict, clave: str, indicacion: str = "",
 
 async def imagen(datos: dict, ficheros: list, clave: str,
                  transport: httpx.AsyncBaseTransport | None = None) -> tuple[bytes, dict]:
-    """Una imagen de OpenAI (images/edits) y el uso de tokens que ha cobrado. `ficheros`: las fotos de referencia
-    como los acepta httpx («image» si es una, «image[]» si son varias)."""
+    """Una imagen de OpenAI y el uso de tokens que ha cobrado. `ficheros`: las fotos de referencia como los acepta
+    httpx («image» si es una, «image[]» si son varias; images/edits); sin ninguna, se crea de cero (images/generations)."""
     if not clave:
         raise SinSaldo("Falta la clave de OpenAI (ARMARIO_OPENAI_CLAVE).")
     try:
         async with httpx.AsyncClient(timeout=300, transport=transport) as c:
-            r = await c.post(URL_OPENAI, headers={"Authorization": f"Bearer {clave}"}, data=datos, files=ficheros)
+            cabeceras = {"Authorization": f"Bearer {clave}"}
+            r = (await c.post(URL_OPENAI, headers=cabeceras, data=datos, files=ficheros) if ficheros
+                 else await c.post(URL_OPENAI_NUEVA, headers=cabeceras, json=datos))
     except httpx.HTTPError as e:
         raise Saturado(f"No se ha podido contactar con OpenAI ({type(e).__name__}).") from None
     error = (r.json().get("error") or {}) if r.headers.get("content-type", "").startswith("application/json") else {}

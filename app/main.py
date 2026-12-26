@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 
-from . import compras, fotos, ia, looks, perfil, probador, proceso, relojes
+from . import compras, estilo, fotos, ia, looks, perfil, probador, proceso, relojes
 from .datos import ESTADOS, FOTOS, Armario
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -39,6 +39,7 @@ log = logging.getLogger("armario")
 async def vida(app: FastAPI):
     app.state.armario = Armario(DATOS)
     probador.recuperar(app.state.armario)
+    estilo.recuperar(app.state.armario)
     tarea = asyncio.create_task(proceso.bucle(app.state.armario, CLAVE_OPENAI)) if COLA else None
     yield
     if tarea:
@@ -559,6 +560,97 @@ def foto_probador(request: Request, nombre: str):
     if not ruta.is_file():
         raise HTTPException(404, "No existe esa foto")
     return FileResponse(ruta, media_type="image/jpeg", headers={"Cache-Control": "private, no-cache"})
+
+
+@app.get("/api/estilo")
+def ver_estilo(request: Request):
+    return {**estilo.leer(_armario(request)), "motivos": estilo.MOTIVOS}
+
+
+@app.post("/api/estilo/ronda", status_code=202)
+async def ronda_estilo(request: Request):
+    """La ronda siguiente (la primera, si no hay ninguna) o, si la última se quedó a medias, sus fotos que faltan.
+    Va en segundo plano: Claude la prepara (salvo la primera) y OpenAI hace las fotos; la web lo vuelve a pedir."""
+    armario = _armario(request)
+    actual = estilo.leer(armario)
+    rondas = actual["rondas"]
+    if rondas and rondas[-1]["estado"] in ("pensando", "generando"):
+        raise HTTPException(409, "Ya se está preparando una ronda")
+    if rondas and rondas[-1]["estado"] == "error" and rondas[-1]["tarjetas"]:
+        rondas[-1].update(estado="generando", error="")
+    elif not rondas:
+        rondas.append(estilo.ronda_inicial())
+    elif not estilo.hay_votos(actual):
+        raise HTTPException(409, "Vota antes alguna foto")
+    else:
+        if rondas[-1]["estado"] == "error":
+            rondas.pop()   # se quedó sin preparar: se vuelve a pedir a Claude
+        rondas.append({"estado": "pensando", "error": "", "lectura": "", "tarjetas": []})
+    estilo.guardar(armario, actual)
+    _en_segundo_plano(_ronda_luego(armario, len(rondas) - 1))
+    return {**actual, "motivos": estilo.MOTIVOS}
+
+
+async def _ronda_luego(armario: Armario, n: int) -> None:
+    datos_perfil = perfil.leer(armario)
+    try:
+        actual = estilo.leer(armario)
+        if actual["rondas"][n]["estado"] == "pensando":
+            actual["rondas"][n] = await estilo.siguiente_ronda(actual, perfil.texto(datos_perfil))
+            estilo.guardar(armario, actual)
+        await estilo.generar_fotos(armario, n, datos_perfil, CLAVE_OPENAI)
+    except Exception as e:   # noqa: BLE001 — que no se quede preparándose para siempre
+        if not isinstance(e, ia.IAError):
+            log.exception("Encuentra tu estilo")
+        actual = estilo.leer(armario)
+        if n < len(actual["rondas"]):
+            actual["rondas"][n].update(estado="error", error=str(e) if isinstance(e, ia.IAError)
+                                       else "Ha fallado algo; prueba otra vez")
+            estilo.guardar(armario, actual)
+
+
+@app.put("/api/estilo/voto")
+async def votar_estilo(request: Request):
+    datos = await _json(request)
+    try:
+        actual = estilo.votar(_armario(request), int(datos.get("ronda", -1)), str(datos.get("id", "")),
+                              str(datos.get("voto", "")), datos.get("motivos") or [], str(datos.get("nota", "")))
+    except (KeyError, ValueError):
+        raise HTTPException(404, "No existe esa foto")
+    return {**actual, "motivos": estilo.MOTIVOS}
+
+
+@app.post("/api/estilo/rumbo")
+async def rumbo_estilo(request: Request):
+    """Claude escribe «Hacia dónde quieres ir» con todos los votos y lo guarda en el perfil."""
+    armario = _armario(request)
+    actual = estilo.leer(armario)
+    if not estilo.hay_votos(actual):
+        raise HTTPException(409, "Vota antes alguna foto")
+    datos_perfil = perfil.leer(armario)
+    try:
+        texto = await estilo.rumbo(actual, perfil.texto({**datos_perfil, "rumbo": ""}))
+    except ia.IAError as e:
+        raise HTTPException(503, str(e))
+    return {"perfil": perfil.guardar(armario, {**datos_perfil, "rumbo": texto})}
+
+
+@app.delete("/api/estilo")
+def empezar_estilo(request: Request):
+    """Empezar de cero: borra las rondas y sus fotos (lo escrito en el perfil se queda)."""
+    armario = _armario(request)
+    if any(r["estado"] in ("pensando", "generando") for r in estilo.leer(armario)["rondas"]):
+        raise HTTPException(409, "Espera a que acabe la ronda")
+    estilo.borrar(armario)
+    return {"rondas": [], "motivos": estilo.MOTIVOS}
+
+
+@app.get("/estilo/{id}")
+def foto_estilo(request: Request, id: str):
+    ruta = estilo.carpeta(_armario(request)) / f"{id}.jpg"
+    if not estilo.ID_FOTO.match(id) or not ruta.is_file():
+        raise HTTPException(404, "No existe esa foto")
+    return FileResponse(ruta, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
 @app.get("/relojes/foto/{id}")

@@ -236,6 +236,20 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 .tanda { display: grid; gap: 12px; }
 .tanda .cabecera { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .tanda .cabecera strong { font-size: 15px; }
+.tarjetas-estilo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tarjeta-estilo { display: grid; gap: 6px; align-content: start; }
+.tarjeta-estilo .foto-estilo { aspect-ratio: 2 / 3; border-radius: 14px; overflow: hidden; background: var(--suave); display: grid; place-items: center; border: 0; padding: 0; }
+.tarjeta-estilo .foto-estilo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tarjeta-estilo h3 { font-size: 14.5px; font-weight: 700; }
+.tarjeta-estilo .desc { font-size: 12.5px; color: var(--tenue); margin: 0; line-height: 1.35; }
+.votos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.votos button { min-height: 36px; border: 1px solid var(--linea); border-radius: 10px; background: var(--fondo); font: inherit; font-size: 12.5px; color: inherit; padding: 0; }
+.votos button[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: #fff; font-weight: 600; }
+.motivos { display: flex; flex-wrap: wrap; gap: 4px; }
+.motivos .chip { padding: 5px 9px; font-size: 12px; }
+.tarjeta-estilo input { font: inherit; font-size: 13px; border: 1px solid var(--linea); border-radius: 10px; padding: 7px 9px; background: var(--fondo); color: inherit; width: 100%; }
+.lectura { background: var(--suave); border-radius: 14px; padding: 12px 14px; font-size: 14.5px; margin: 0; }
+.entrada-estilo { border: 1px solid var(--linea); border-radius: 18px; padding: 14px; display: grid; gap: 8px; }
 .cargando { display: flex; align-items: center; gap: 10px; color: var(--tenue); font-size: 14px; padding: 8px 0; }
 .cargando i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--linea); border-top-color: var(--verde); animation: gira 1s linear infinite; }
 @keyframes gira { to { transform: rotate(360deg); } }
@@ -396,6 +410,7 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 <dialog id="reloj" aria-label="Ficha del reloj"><div class="hoja" id="reloj-contenido"></div></dialog>
 <dialog id="crear" aria-label="Crear tu conjunto"><div class="hoja" id="crear-contenido"></div></dialog>
 <dialog id="perfil" aria-label="Tu perfil"><div class="hoja" id="perfil-contenido"></div></dialog>
+<dialog id="estilo" aria-label="Encuentra tu estilo"><div class="hoja" id="estilo-contenido"></div></dialog>
 <dialog id="hoja" aria-label="Ficha de la prenda"><div class="hoja" id="hoja-contenido"></div></dialog>
 
 <script>
@@ -999,6 +1014,7 @@ function pintarCompras(error = "") {
     </section>`;
   $("#compras-contenido").innerHTML = `
     <h2 class="seccion">¿Qué te falta?</h2>
+    ${perfilDatos && !perfilDatos.perfil.rumbo ? `<div class="entrada-estilo"><strong>¿Quieres renovar tu estilo?</strong><p class="nota">Vota unas fotos de conjuntos y Claude encuentra hacia dónde quieres ir; luego lo que te falta te lleva hacia ahí.</p><div><button class="boton pequeno" data-abrir-estilo>Encontrar mi estilo</button></div></div>` : ""}
     ${analizando ? `<div class="cargando"><i></i>Claude está mirando tu armario y buscando en Zara, Pull&amp;Bear y Bershka… (alrededor de un minuto)</div>` : ""}
     ${!c && !analizando ? `<p class="nota" style="font-size:14px">Claude mira tus prendas y tu perfil, te dice qué te falta y de qué tienes de más, y busca en Zara, Pull&amp;Bear y Bershka lo que mejor combina con lo que ya tienes.</p>` : ""}
     ${c ? `<p class="porque" style="font-size:15px">${esc(c.resumen)}</p>
@@ -1374,9 +1390,19 @@ function pintarPerfil(aviso = "", grupoAviso = "", analizando = "") {
       <h2 style="font-size:19px;flex:1">Tu perfil</h2>
     </div>
     <p class="nota" style="font-size:14px">Claude lo tiene en cuenta al montar tus looks: tu estilo, los colores que te favorecen y los cortes que te sientan bien. Todo se puede corregir.</p>
-    <form id="form-perfil" class="ficha" style="display:grid;gap:14px;grid-template-columns:1fr">${["tu", "cara", "cuerpo"].map(bloque).join("")}${bloqueProbador()}</form>
+    <form id="form-perfil" class="ficha" style="display:grid;gap:14px;grid-template-columns:1fr">${bloqueEstilo()}${["tu", "cara", "cuerpo"].map(bloque).join("")}${bloqueProbador()}</form>
     <p class="error" id="error-perfil"></p>
     <div class="pie"><button class="boton principal" id="guardar-perfil">Guardar</button></div>`;
+}
+
+function bloqueEstilo() {
+  const rumbo = perfilDatos.perfil.rumbo;
+  return `<section class="bloque-perfil">
+    <h3>Hacia dónde quieres ir</h3>
+    <p class="nota">Vota fotos de conjuntos de estilos distintos y Claude va afinando hasta escribir el estilo que buscas. Los looks y «Qué te falta» te llevan hacia ahí.</p>
+    ${rumbo ? `<label class="ancho"><textarea name="rumbo" maxlength="800" rows="6">${esc(rumbo)}</textarea></label>` : ""}
+    <div><button type="button" class="boton pequeno" data-abrir-estilo>${rumbo ? "Volver al cuestionario" : "Encontrar mi estilo"}</button></div>
+  </section>`;
 }
 
 let refsProbador = null, subiendoRefs = false;
@@ -1457,6 +1483,132 @@ document.addEventListener("click", async e => {
 });
 document.addEventListener("submit", e => { if (e.target.id === "form-perfil") e.preventDefault(); });
 cargarPerfil().catch(() => {});
+
+// «Encuentra tu estilo»: rondas de fotos que se votan; Claude afina y al final escribe el rumbo en el perfil.
+let estiloDatos = null, estiloEspera = null, estiloRumbo = "", estiloOcupado = "";
+const VOTOS_ESTILO = [["si", "Sí"], ["regular", "Regular"], ["no", "No"]];
+
+async function abrirEstilo() {
+  if (!perfilDatos) await cargarPerfil().catch(() => {});
+  estiloRumbo = ""; estiloOcupado = "";
+  $("#estilo-contenido").innerHTML = `<div class="cargando"><i></i>Cargando…</div>`;
+  if (!$("#estilo").open) $("#estilo").showModal();
+  try { estiloDatos = await api("/api/estilo"); } catch (e) { $("#estilo-contenido").innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  pintarEstilo();
+  $("#estilo-contenido").scrollTop = 0;
+}
+
+function preparandoEstilo() {
+  const r = estiloDatos?.rondas.at(-1);
+  return r && (r.estado === "pensando" || r.estado === "generando");
+}
+
+function pintarEstilo(error = "") {
+  const rondas = estiloDatos.rondas, n = rondas.length - 1, r = rondas[n];
+  const votadas = r ? r.tarjetas.filter(t => t.voto).length : 0;
+  const algunVoto = rondas.some(x => x.tarjetas.some(t => t.voto));
+  const tarjeta = t => `<article class="tarjeta-estilo" data-tarjeta="${t.id}">
+      ${t.foto ? `<button class="foto-estilo" data-ver-estilo="${t.foto}" aria-label="Ver en grande"><img src="/estilo/${t.foto}" alt="${esc(t.nombre)}" loading="lazy"></button>`
+        : `<div class="foto-estilo">${r.estado === "generando" ? `<div class="cargando"><i></i></div>` : `<span class="nota">Sin foto</span>`}</div>`}
+      <h3>${esc(t.nombre)}</h3>
+      <p class="desc">${esc(t.descripcion)}</p>
+      <div class="votos">${VOTOS_ESTILO.map(([v, txt]) => `<button data-voto="${v}" aria-pressed="${t.voto === v}">${txt}</button>`).join("")}</div>
+      ${t.voto ? `<div class="motivos" aria-label="${t.voto === "no" ? "Qué no te gusta" : "Qué te gusta"}">${estiloDatos.motivos.map(m => `<button class="chip" data-motivo="${esc(m)}" aria-pressed="${t.motivos.includes(m)}">${esc(m)}</button>`).join("")}</div>
+        <input data-nota value="${esc(t.nota)}" maxlength="200" placeholder="${t.voto === "no" ? "¿Qué no te convence?" : "¿Qué te gusta?"} (opcional)">` : ""}
+    </article>`;
+  let cuerpo;
+  if (estiloRumbo) cuerpo = `<h3 style="font-size:16px">Tu estilo</h3><p class="lectura">${esc(estiloRumbo)}</p>
+      <p class="nota">Guardado en tu perfil, en «Hacia dónde quieres ir». Puedes corregirlo ahí cuando quieras. A partir de ahora, los looks y «Qué te falta» lo tienen en cuenta.</p>
+      <div class="pie"><button class="boton principal" data-cerrar-estilo>Hecho</button></div>`;
+  else if (!r) cuerpo = `<p style="font-size:15px;margin:0">Te enseño 12 conjuntos de estilos muy distintos. Marca si te gustan y, si quieres, qué te gusta o no de cada uno. Con eso preparo otra ronda más afinada, y así hasta dar con lo tuyo.</p>
+      <p class="nota">Las fotos las genera OpenAI (menos de 1 céntimo cada una) y tardan alrededor de un minuto.</p>
+      <div class="pie"><button class="boton principal" data-ronda-estilo>Empezar</button></div>`;
+  else cuerpo = `
+      <p class="nota">Ronda ${n + 1}${r.tarjetas.length ? ` · has votado ${votadas} de ${r.tarjetas.length}` : ""}</p>
+      ${r.lectura ? `<p class="lectura">${esc(r.lectura)}</p>` : ""}
+      ${r.estado === "pensando" ? `<div class="cargando"><i></i>Claude está preparando la ronda siguiente con lo que has votado…</div>` : ""}
+      ${r.estado === "generando" ? `<div class="cargando"><i></i>Preparando las fotos… (alrededor de un minuto)</div>` : ""}
+      ${r.estado === "error" ? `<p class="error">${esc(r.error)}</p><div><button class="boton pequeno" data-ronda-estilo>Volver a intentarlo</button></div>` : ""}
+      ${r.tarjetas.length ? `<div class="tarjetas-estilo">${r.tarjetas.map(tarjeta).join("")}</div>` : ""}
+      <p class="error">${esc(error)}</p>
+      ${estiloOcupado === "rumbo" ? `<div class="cargando"><i></i>Claude está escribiendo tu estilo…</div>` : ""}
+      <div class="pie">
+        <button class="boton" data-ronda-estilo ${preparandoEstilo() || !votadas || estiloOcupado ? "disabled" : ""}>Otra ronda</button>
+        <button class="boton principal" data-rumbo-estilo ${preparandoEstilo() || !algunVoto || estiloOcupado ? "disabled" : ""}>Ya lo tengo</button>
+      </div>
+      <button class="enlace" data-reiniciar-estilo style="justify-self:start;border:0;background:none;color:var(--tenue);text-decoration:underline;font-size:13px;padding:6px 2px;cursor:pointer">Empezar de cero</button>`;
+  $("#estilo-contenido").innerHTML = `
+    <div class="arriba-hoja" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <button class="boton redondo" data-cerrar-estilo aria-label="Volver">←</button>
+      <h2 style="font-size:19px;flex:1">Encuentra tu estilo</h2>
+    </div>${cuerpo}`;
+  clearTimeout(estiloEspera);
+  if (preparandoEstilo() && $("#estilo").open) estiloEspera = setTimeout(refrescarEstilo, 4000);
+}
+
+async function refrescarEstilo() {
+  if (!$("#estilo").open) return;
+  const nota = document.activeElement?.matches?.("#estilo [data-nota]");
+  try { estiloDatos = await api("/api/estilo"); } catch { estiloEspera = setTimeout(refrescarEstilo, 8000); return; }
+  if (nota) { estiloEspera = setTimeout(refrescarEstilo, 4000); return; }   // no pisar lo que se está escribiendo
+  pintarEstilo();
+}
+
+async function votarEstilo(id, cambios) {
+  const n = estiloDatos.rondas.length - 1, t = estiloDatos.rondas[n].tarjetas.find(x => x.id === id);
+  Object.assign(t, cambios);
+  try {
+    const r = await api("/api/estilo/voto", json("PUT", { ronda: n, id, voto: t.voto, motivos: t.motivos, nota: t.nota }));
+    if (!preparandoEstilo()) estiloDatos = r;
+  } catch (e) { pintarEstilo(e.message); return; }
+}
+
+document.addEventListener("click", async e => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  if (t.dataset.abrirEstilo !== undefined) {
+    if ($("#perfil").open) { try { await guardarPerfil(); } catch {} $("#perfil").close(); }
+    abrirEstilo();
+    return;
+  }
+  if (!t.closest("#estilo")) return;
+  e.preventDefault();
+  const tarjeta = t.closest("[data-tarjeta]")?.dataset.tarjeta;
+  if (t.dataset.cerrarEstilo !== undefined) { clearTimeout(estiloEspera); $("#estilo").close(); if (!$("#vista-compras").hidden) pintarCompras(); }
+  else if (t.dataset.voto && tarjeta) {
+    const actual = estiloDatos.rondas.at(-1).tarjetas.find(x => x.id === tarjeta);
+    const voto = actual.voto === t.dataset.voto ? "" : t.dataset.voto;
+    await votarEstilo(tarjeta, { voto, motivos: voto ? actual.motivos : [], nota: voto ? actual.nota : "" });
+    pintarEstilo();
+  } else if (t.dataset.motivo && tarjeta) {
+    const actual = estiloDatos.rondas.at(-1).tarjetas.find(x => x.id === tarjeta);
+    const m = t.dataset.motivo, motivos = actual.motivos.includes(m) ? actual.motivos.filter(x => x !== m) : [...actual.motivos, m];
+    t.setAttribute("aria-pressed", String(motivos.includes(m)));
+    await votarEstilo(tarjeta, { motivos });
+  } else if (t.dataset.verEstilo) {
+    $("#figura-contenido").innerHTML = `<div class="arriba-hoja"><button class="boton redondo" data-cerrar-figura aria-label="Volver">←</button></div>
+      <img src="/estilo/${t.dataset.verEstilo}" alt="" style="width:100%;border-radius:18px">`;
+    $("#figura").showModal();
+  } else if (t.dataset.rondaEstilo !== undefined) {
+    try { estiloDatos = await api("/api/estilo/ronda", { method: "POST" }); pintarEstilo(); $("#estilo-contenido").scrollTop = 0; }
+    catch (err) { pintarEstilo(err.message); }
+  } else if (t.dataset.rumboEstilo !== undefined) {
+    estiloOcupado = "rumbo"; pintarEstilo();
+    try {
+      const r = await api("/api/estilo/rumbo", { method: "POST" });
+      perfilDatos = { ...(perfilDatos || {}), perfil: r.perfil };
+      estiloRumbo = r.perfil.rumbo; estiloOcupado = ""; pintarEstilo();
+    } catch (err) { estiloOcupado = ""; pintarEstilo(err.message); }
+  } else if (t.dataset.reiniciarEstilo !== undefined) {
+    if (!confirm("¿Borrar todas las rondas y empezar de cero? Lo escrito en tu perfil se queda.")) return;
+    try { estiloDatos = await api("/api/estilo", { method: "DELETE" }); pintarEstilo(); }
+    catch (err) { pintarEstilo(err.message); }
+  }
+});
+document.addEventListener("change", e => {
+  const campo = e.target.closest("#estilo [data-nota]");
+  if (campo) votarEstilo(campo.closest("[data-tarjeta]").dataset.tarjeta, { nota: campo.value.trim() });
+});
 
 function ponerFija(id) {
   fija = id || "";

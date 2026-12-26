@@ -106,6 +106,14 @@ que le gustan o no, lo que nunca se pondría, para qué se viste) y lo que Claud
 cortes que le sientan bien). Las fotos no se guardan: Claude las mira una vez y queda la descripción, que se puede
 corregir. El perfil se guarda en `ajustes` (clave `perfil`) y va en cada petición de looks.
 
+**Encuentra tu estilo** (`app/estilo.py`, desde el perfil o «Qué te falta»): un cuestionario para saber hacia dónde
+quiere ir. La primera ronda son doce conjuntos de estilos muy distintos; Eloy vota cada foto (sí, regular, no) y, si
+quiere, qué le pesa (colores, corte, una prenda…) y una nota. Con los votos, Claude prepara otra ronda de ocho más
+afinada, y así las que quiera; con «Ya lo tengo» escribe «Hacia dónde quieres ir» en el perfil (campo `rumbo`, hasta 800
+caracteres), que los looks y «Qué te falta» usan para acercarle a ese estilo. Las fotos las crea OpenAI de cero
+(images/generations, calidad baja, menos de 1 céntimo) con un modelo de su complexión, en segundo plano; van en
+`datos/estilo/` y el estado en `ajustes` (clave `estilo`).
+
 ## Cómo está hecho
 
 | Fichero | Qué hace |
