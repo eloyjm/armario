@@ -210,6 +210,19 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 .fija button { border: 0; background: #fff; border-radius: 999px; width: 28px; height: 28px; }
 .look { border: 1px solid var(--linea); border-radius: 22px; padding: 14px; display: grid; gap: 12px; }
 .look h3 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+/* Look plegado: las prendas en miniatura de arriba abajo y el reloj a la derecha; al tocarlo se despliega */
+.look-compacto { width: 100%; text-align: left; border: 1px solid var(--linea); border-radius: 18px; background: var(--fondo); padding: 12px; display: grid; gap: 8px; cursor: pointer; color: inherit; font: inherit; }
+.look-compacto h3 { font-size: 15.5px; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.look-compacto h3 small { color: var(--tenue); font-weight: 400; font-size: 18px; line-height: 1; }
+.look-compacto .tira { display: flex; align-items: center; gap: 6px; }
+.look-compacto .prendas { display: flex; gap: 6px; flex: 1; min-width: 0; overflow: hidden; }
+.look-compacto .mini { width: 46px; height: 46px; flex: none; border-radius: 10px; background: var(--suave); overflow: hidden; }
+.look-compacto .mini img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+.look-compacto .mini.yo img { object-fit: cover; mix-blend-mode: normal; }
+.look-compacto .reloj-mini { flex: none; display: flex; align-items: center; padding-left: 8px; border-left: 1px solid var(--linea); }
+.look-compacto .reloj-mini.no-disponible { opacity: .5; }
+.look .plegar { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.look .plegar small { color: var(--tenue); font-size: 18px; line-height: 1; }
 .collage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .collage .tarjeta .nombre { font-size: 12.5px; }
 .collage .foto { border-radius: 12px; }
@@ -850,9 +863,30 @@ const tarjetaPrenda = id => {
     <span class="nombre">${esc(p.ficha.nombre)}</span></button>`;
 };
 
+// Looks desplegados («tanda:n»): por defecto plegados; los de la tanda recién montada, desplegados
+const desplegados = new Set();
+// De fuera adentro y de arriba abajo, como se ve puesto: abrigo o chaqueta, sudadera o jersey, camiseta, pantalón…
+const EXTERIOR = /abrigo|chaqueta|cazadora|plum|gabardina|blazer|americana|parka|chaleco/i;
+const rangoPrenda = p => {
+  const f = p.ficha;
+  return f.categoria === "capa" ? (EXTERIOR.test(`${f.tipo} ${f.nombre}`) ? 0 : 1)
+    : ({ conjunto: 2, arriba: 2, abajo: 3, calzado: 4, accesorio: 5 }[f.categoria] ?? 6);
+};
+
+function pintarLookCompacto(l, tanda, i) {
+  const ps = l.prendas.map(id => prendas.find(p => p.id === id)).filter(Boolean).sort((a, b) => rangoPrenda(a) - rangoPrenda(b));
+  const yo = l.probador?.foto ? `<span class="mini yo"><img src="/probador/${l.probador.foto}" alt="" loading="lazy"></span>` : "";
+  const reloj = l.reloj && fotoRelojLook(l) ? `<span class="reloj-mini${relojLookDisponible(l) ? "" : " no-disponible"}"><span class="mini"><img src="${fotoRelojLook(l)}" alt="" loading="lazy"></span></span>` : "";
+  return `<button class="look-compacto" data-desplegar="${tanda}:${i}" aria-expanded="false" aria-label="${esc(l.titulo)}: ver el look">
+    <h3>${esc(l.titulo)}<small aria-hidden="true">▾</small></h3>
+    <span class="tira"><span class="prendas">${yo}${ps.map(p => `<span class="mini"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></span>`).join("")}</span>${reloj}</span>
+  </button>`;
+}
+
 function pintarLook(l, tanda, i) {
+  if (!desplegados.has(`${tanda}:${i}`)) return pintarLookCompacto(l, tanda, i);
   return `<article class="look">
-    <div class="cabecera-look"><h3>${esc(l.titulo)}</h3>
+    <div class="cabecera-look"><button class="plegar" data-plegar="${tanda}:${i}" aria-expanded="true"><h3>${esc(l.titulo)}</h3><small aria-hidden="true">▴</small></button>
       <button class="boton pequeno" data-figura="${tanda}" data-n="${i}">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3h8l3 5-3 1v12H8V9L5 8z"></path></svg>Vertical</button></div>
     <div class="collage">${l.prendas.map(tarjetaPrenda).join("")}</div>
@@ -1270,7 +1304,8 @@ async function guardarPropio(opinar) {
     // En el orden del armario: capas, arriba, abajo, calzado… (así se ven igual que los de Claude)
     const orden = Object.keys(CATEGORIAS);
     const ids = [...seleccion].sort((a, b) => orden.indexOf(prendas.find(p => p.id === a)?.ficha.categoria) - orden.indexOf(prendas.find(p => p.id === b)?.ficha.categoria));
-    await api("/api/looks/propio", json("POST", { titulo: $("#crear-titulo").value, prendas: ids, reloj: relojElegido || null, opinar }));
+    const nuevo = await api("/api/looks/propio", json("POST", { titulo: $("#crear-titulo").value, prendas: ids, reloj: relojElegido || null, opinar }));
+    desplegados.add(`${nuevo.id}:0`);
     $("#crear").close();
     irA("looks");
   } catch (e) {
@@ -1439,6 +1474,7 @@ $("#form-look").onsubmit = async e => {
   try {
     const nuevo = await api("/api/looks", json("POST", { peticion, prenda: fija }));
     historial = [nuevo, ...historial.filter(t => t.id !== nuevo.id)];
+    nuevo.resultado.looks.forEach((_, i) => desplegados.add(`${nuevo.id}:${i}`));
     $("#peticion").value = ""; ponerFija("");
   } catch (err) {
     $("#error-look").textContent = err.message;
@@ -1454,6 +1490,8 @@ document.addEventListener("click", async e => {
   if (!t) return;
   if (t.dataset.sugerencia) { $("#peticion").value = t.dataset.sugerencia; $("#form-look").requestSubmit(); }
   else if (t.dataset.figura) verFigura(t.dataset.figura, +t.dataset.n);
+  else if (t.dataset.desplegar) { desplegados.add(t.dataset.desplegar); pintarLooks(); }
+  else if (t.dataset.plegar) { desplegados.delete(t.dataset.plegar); pintarLooks(); }
   else if (t.dataset.probar) probar(t.dataset.probar, +t.dataset.n, t.dataset.repetir !== undefined);
   else if (t.dataset.verProbador) {
     $("#figura-contenido").innerHTML = `<div class="arriba-hoja" style="display:flex;align-items:center;gap:10px">
