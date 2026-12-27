@@ -215,7 +215,8 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 .look-compacto h3 { font-size: 15.5px; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .look-compacto h3 small { color: var(--tenue); font-weight: 400; font-size: 18px; line-height: 1; }
 .look-compacto .tira { display: flex; gap: 8px; align-items: stretch; }
-.look-compacto .yo { flex: none; width: 92px; border-radius: 12px; overflow: hidden; background: var(--suave); }
+.look-compacto .yo { flex: none; width: 92px; border-radius: 12px; overflow: hidden; background: var(--suave); position: relative; }
+.look-compacto .yo i { position: absolute; right: 5px; bottom: 5px; width: 22px; height: 22px; border-radius: 50%; background: rgb(255 255 255 / .85); color: var(--texto); font-style: normal; font-size: 13px; display: grid; place-items: center; }
 .look-compacto .yo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .look-compacto .prendas { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px; }
 .look-compacto .mini { aspect-ratio: 1; border-radius: 12px; background: var(--suave); overflow: hidden; }
@@ -893,7 +894,8 @@ const rangoPrenda = p => {
 
 function pintarLookCompacto(l, tanda, i) {
   const ps = l.prendas.map(id => prendas.find(p => p.id === id)).filter(Boolean).sort((a, b) => rangoPrenda(a) - rangoPrenda(b));
-  const yo = l.probador?.foto ? `<span class="yo"><img src="/probador/${l.probador.foto}" alt="" loading="lazy"></span>` : "";
+  // la foto se amplía al tocarla (el resto de la tarjeta despliega el look)
+  const yo = l.probador?.foto ? `<span class="yo" data-ver-probador="${l.probador.foto}" title="Ver en grande"><img src="/probador/${l.probador.foto}" alt="" loading="lazy"><i aria-hidden="true">⤢</i></span>` : "";
   const reloj = l.reloj && fotoRelojLook(l) ? `<span class="mini reloj${relojLookDisponible(l) ? "" : " no-disponible"}"><img src="${fotoRelojLook(l)}" alt="" loading="lazy"></span>` : "";
   return `<button class="look-compacto" data-desplegar="${tanda}:${i}" aria-expanded="false" aria-label="${esc(l.titulo)}: ver el look">
     <h3>${esc(l.titulo)}<small aria-hidden="true">▾</small></h3>
@@ -1656,7 +1658,7 @@ $("#quitar-fija").onclick = () => ponerFija("");
 $("#peticion").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#form-look").requestSubmit(); } });
 
 document.addEventListener("click", async e => {
-  const t = e.target.closest("button");
+  const t = e.target.closest("[data-ver-probador], button");
   if (!t) return;
   if (t.dataset.sugerencia) { $("#peticion").value = t.dataset.sugerencia; $("#form-look").requestSubmit(); }
   else if (t.dataset.figura) verFigura(t.dataset.figura, +t.dataset.n);
