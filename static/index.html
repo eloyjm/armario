@@ -23,7 +23,7 @@
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--fondo); color: var(--texto); font-family: var(--f); font-size: 15px; line-height: 1.45; }
+body { margin: 0; background: var(--fondo); color: var(--texto); font-family: var(--f); font-size: 16px; line-height: 1.45; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .5; }
@@ -32,137 +32,137 @@ img { display: block; max-width: 100%; }
 [hidden] { display: none !important; }
 h1, h2, h3 { margin: 0; }
 
-.pagina { max-width: 1100px; margin: 0 auto; display: grid; gap: 14px;
-  padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 120px max(16px, env(safe-area-inset-left)); }
+.pagina { max-width: 1100px; margin: 0 auto; display: grid; gap: 16px;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 120px max(16px, env(safe-area-inset-left)); }
 .marca { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .marca h1 { font-size: 30px; font-weight: 800; letter-spacing: -.04em; }
 .marca h1 span span { color: var(--ocre); }
-.marca h1.logo { display: flex; align-items: center; gap: 10px; }
+.marca h1.logo { display: flex; align-items: center; gap: 12px; }
 .marca h1.logo img { width: 38px; height: 38px; flex: none; }
-.marca p { margin: 0; font-size: 13px; color: var(--tenue); text-align: right; }
-.marca .derecha { display: flex; align-items: center; gap: 10px; }
+.marca p { margin: 0; font-size: 14px; color: var(--tenue); text-align: right; }
+.marca .derecha { display: flex; align-items: center; gap: 12px; }
 .marca .perfil { position: relative; border-color: var(--linea); }
 .punto-perfil { position: absolute; top: 2px; right: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--ocre); border: 2px solid var(--fondo); }
 .bloque-perfil { display: grid; gap: 12px; border: 1px solid var(--linea); border-radius: 22px; padding: 16px; }
-.bloque-perfil h3 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
-.bloque-perfil .subir-foto { justify-self: start; cursor: pointer; display: inline-flex; color: var(--texto); font-size: 13.5px; }
+.bloque-perfil h3 { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.bloque-perfil .subir-foto { justify-self: start; cursor: pointer; display: inline-flex; color: var(--texto); font-size: 14px; }
 .bloque-perfil .subir-foto input { display: none; }
 .elegir .tarjeta .foto { position: relative; }
 .elegir .tarjeta[aria-pressed="true"] .foto { box-shadow: inset 0 0 0 3px var(--verde); }
-.elegir .tarjeta[aria-pressed="true"] .foto::after { content: "✓"; position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; background: var(--verde); color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.elegir .tarjeta[aria-pressed="true"] .foto::after { content: "✓"; position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; background: var(--verde); color: #fff; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
 .elegir .tarjeta[aria-pressed="true"] .nombre { font-weight: 700; }
-.grupo-elegir { display: grid; gap: 10px; }
-.grupo-elegir h3 { font-size: 15px; font-weight: 700; }
+.grupo-elegir { display: grid; gap: 12px; }
+.grupo-elegir h3 { font-size: 16px; font-weight: 700; }
 .reloj-chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; }
 .reloj-chip img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
-#pie-crear .boton:not(.principal) { flex: none; padding: 0 26px; }
-.retocar { justify-self: start; border: 0; background: none; color: var(--tenue); font-size: 13px; text-decoration: underline; padding: 4px 2px; cursor: pointer; }
-.falta { display: grid; gap: 10px; border-top: 1px solid var(--linea); padding-top: 16px; }
-.falta h3 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
-.productos { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 4px; }
+#pie-crear .boton:not(.principal) { flex: none; padding: 0 24px; }
+.retocar { justify-self: start; border: 0; background: none; color: var(--tenue); font-size: 14px; text-decoration: underline; padding: 4px 4px; cursor: pointer; }
+.falta { display: grid; gap: 12px; border-top: 1px solid var(--linea); padding-top: 16px; }
+.falta h3 { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.productos { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 4px 16px 4px; }
 .productos::-webkit-scrollbar { display: none; }
-.producto { flex: none; width: 152px; display: grid; gap: 5px; align-content: start; color: inherit; text-decoration: none; }
+.producto { flex: none; width: 152px; display: grid; gap: 4px; align-content: start; color: inherit; text-decoration: none; }
 .producto img { width: 152px; height: 203px; object-fit: cover; border-radius: 14px; background: var(--suave); }
-.producto .tienda { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--tenue); }
-.producto .nombre { font-size: 13.5px; font-weight: 500; line-height: 1.25; }
+.producto .tienda { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--tenue); }
+.producto .nombre { font-size: 14px; font-weight: 500; line-height: 1.25; }
 .producto .precio { font-size: 14px; font-weight: 700; }
 .producto small { font-size: 12px; color: var(--tenue); line-height: 1.35; }
-.sobra { background: var(--suave); border-radius: 14px; padding: 10px 12px; display: grid; gap: 2px; }
+.sobra { background: var(--suave); border-radius: 14px; padding: 12px 12px; display: grid; gap: 4px; }
 .sobra strong { font-size: 14px; }
-.sobra span { font-size: 13px; color: var(--tenue); }
+.sobra span { font-size: 14px; color: var(--tenue); }
 /* relojes */
 /* la colección como un estuche: pequeños, cuadrados, sobre el crema */
 .rejilla.estuche { grid-template-columns: repeat(3, 1fr); gap: 12px 8px; }
 .estuche .coleccion { margin-bottom: 4px; }
-.tarjeta-reloj { gap: 5px; }
+.tarjeta-reloj { gap: 4px; }
 .tarjeta-reloj .foto { aspect-ratio: 1; border-radius: 12px; }
 .tarjeta-reloj .foto img { mix-blend-mode: normal; }
 .tarjeta-reloj .foto img.catalogo { object-fit: contain; mix-blend-mode: multiply; padding: 6%; }
 .tarjeta-reloj .nombre { font-size: 12px; line-height: 1.25; color: var(--tenue); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tarjeta-reloj.no-ponible .foto img { opacity: .5; }
-.tarjeta-reloj .equis { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .9); color: var(--tenue); font-size: 11px; line-height: 1; }
-.coleccion { grid-column: 1 / -1; display: grid; gap: 12px; background: var(--suave); border-radius: 14px; padding: 10px 14px; }
-.coleccion summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; cursor: pointer; }
+.tarjeta-reloj .equis { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .9); color: var(--tenue); font-size: 12px; line-height: 1; }
+.coleccion { grid-column: 1 / -1; display: grid; gap: 12px; background: var(--suave); border-radius: 14px; padding: 12px 16px; }
+.coleccion summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; font-weight: 500; cursor: pointer; }
 .coleccion summary::-webkit-details-marker { display: none; }
 .coleccion:not([open]) { gap: 0; }
 .coleccion summary .nota::after { content: " ▾"; }
 .coleccion[open] summary .nota::after { content: " ▴"; }
-.coleccion .fila-valor { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.coleccion .grande { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
-.coleccion ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; }
+.coleccion .fila-valor { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.coleccion .grande { font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
+.coleccion ol { margin: 0; padding-left: 24px; display: grid; gap: 8px; font-size: 14px; }
 .coleccion ol button { display: block; border: 0; background: none; padding: 0; text-align: left; font: inherit; color: inherit; }
-.coleccion ol small { display: block; color: var(--tenue); font-size: 12.5px; }
-.ponible { display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--linea); border-radius: 16px; padding: 12px 14px; cursor: pointer; }
+.coleccion ol small { display: block; color: var(--tenue); font-size: 12px; }
+.ponible { display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--linea); border-radius: 16px; padding: 12px 16px; cursor: pointer; }
 .ponible.on { border-color: var(--verde); background: #eef3ef; }
 .ponible input { width: 24px; height: 24px; accent-color: var(--verde); margin: 0; flex: none; }
-.ponible strong { display: block; font-size: 15px; }
-.ponible small { color: var(--tenue); font-size: 12.5px; }
+.ponible strong { display: block; font-size: 16px; }
+.ponible small { color: var(--tenue); font-size: 12px; }
 .miniaturas { display: flex; gap: 8px; overflow-x: auto; }
 .miniaturas button { flex: none; width: 58px; height: 58px; border-radius: 10px; overflow: hidden; border: 2px solid transparent; padding: 0; background: var(--suave); }
 .miniaturas button[aria-current="true"] { border-color: var(--tinta); }
 .miniaturas img { width: 100%; height: 100%; object-fit: cover; }
-.datos-reloj { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 0; font-size: 13.5px; }
+.datos-reloj { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin: 0; font-size: 14px; }
 .datos-reloj dt { color: var(--tenue); font-size: 12px; }
 .datos-reloj dd { margin: 0; overflow-wrap: anywhere; }
 .bloque { display: grid; gap: 8px; }
-.bloque h3 { font-size: 15px; font-weight: 700; }
-.alerta-reloj { background: var(--ocre-suave); border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; font-size: 13.5px; }
-.alerta-reloj ul, .bloque ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13.5px; }
-.tarea { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
-.tarea input { width: 18px; height: 18px; accent-color: var(--verde); margin: 2px 0 0; flex: none; }
+.bloque h3 { font-size: 16px; font-weight: 700; }
+.alerta-reloj { background: var(--ocre-suave); border-radius: 14px; padding: 12px 16px; display: grid; gap: 8px; font-size: 14px; }
+.alerta-reloj ul, .bloque ul { margin: 0; padding-left: 16px; display: grid; gap: 4px; font-size: 14px; }
+.tarea { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; }
+.tarea input { width: 18px; height: 18px; accent-color: var(--verde); margin: 4px 0 0; flex: none; }
 .tarea.hecha span { color: var(--tenue); text-decoration: line-through; }
 .tarea .quitar { margin-left: auto; border: 0; background: none; color: var(--tenue); font-size: 18px; padding: 0 4px; }
 .valores-reloj { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.valores-reloj div { border: 1px solid var(--linea); border-radius: 12px; padding: 10px; display: grid; gap: 2px; }
+.valores-reloj div { border: 1px solid var(--linea); border-radius: 12px; padding: 12px; display: grid; gap: 4px; }
 .valores-reloj span { font-size: 12px; color: var(--tenue); }
 .valores-reloj b { font-size: 16px; }
-.aviso-perfil { background: var(--ocre-suave); border-radius: 14px; padding: 10px 12px; font-size: 13.5px; margin: 0; }
-.buscar { display: flex; align-items: center; gap: 10px; background: var(--suave); border-radius: 999px; padding: 0 16px; min-height: 46px; }
-.buscar input { border: 0; background: none; outline: none; flex: 1; min-width: 0; font-size: 15px; padding: 12px 0; }
+.aviso-perfil { background: var(--ocre-suave); border-radius: 14px; padding: 12px 12px; font-size: 14px; margin: 0; }
+.buscar { display: flex; align-items: center; gap: 12px; background: var(--suave); border-radius: 999px; padding: 0 16px; min-height: 46px; }
+.buscar input { border: 0; background: none; outline: none; flex: 1; min-width: 0; font-size: 16px; padding: 12px 0; }
 .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
 .chips::-webkit-scrollbar { display: none; }
-.chip { flex: none; border: 1px solid var(--linea); background: var(--fondo); border-radius: 999px; padding: 8px 14px; font-size: 13.5px; white-space: nowrap; }
+.chip { flex: none; border: 1px solid var(--linea); background: var(--fondo); border-radius: 999px; padding: 8px 16px; font-size: 14px; white-space: nowrap; }
 .chip[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: #fff; font-weight: 500; }
 
-.aviso { display: flex; align-items: center; gap: 12px; border-radius: 16px; padding: 12px 14px; border: 0; width: 100%; text-align: left; }
+.aviso { display: flex; align-items: center; gap: 12px; border-radius: 16px; padding: 12px 16px; border: 0; width: 100%; text-align: left; }
 .aviso.ocre { background: var(--ocre-suave); color: var(--texto); }
 .aviso.rojo { background: var(--rojo-suave); color: var(--rojo); }
 .aviso .numero { width: 36px; height: 36px; flex: none; border-radius: 999px; background: var(--ocre); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; }
 .aviso .cuerpo { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .aviso strong { font-size: 14px; }
-.aviso small { font-size: 12.5px; color: var(--ocre-texto); }
+.aviso small { font-size: 12px; color: var(--ocre-texto); }
 
-.rejilla { display: grid; gap: 14px 10px; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); }
+.rejilla { display: grid; gap: 16px 12px; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); }
 .tarjeta { border: 0; background: none; padding: 0; text-align: left; display: flex; flex-direction: column; gap: 8px; }
 .foto { position: relative; aspect-ratio: 4 / 5; background: var(--suave); border-radius: 14px; overflow: hidden; width: 100%; }
 .foto img { width: 100%; height: 100%; object-fit: cover; mix-blend-mode: multiply; }
-.etiqueta { position: absolute; top: 8px; left: 8px; background: #fff; border-radius: 999px; padding: 3px 9px; font-size: 11.5px; font-weight: 500; }
-.tarjeta .nombre { font-size: 14px; font-weight: 500; line-height: 1.3; padding: 0 2px; }
-.tarjeta .detalle { font-size: 12.5px; color: var(--tenue); padding: 0 2px; margin-top: -6px; }
-.vacio { grid-column: 1 / -1; padding: 36px 20px; text-align: center; color: var(--tenue); background: var(--suave); border-radius: 18px; }
+.etiqueta { position: absolute; top: 8px; left: 8px; background: #fff; border-radius: 999px; padding: 4px 8px; font-size: 12px; font-weight: 500; }
+.tarjeta .nombre { font-size: 14px; font-weight: 500; line-height: 1.3; padding: 0 4px; }
+.tarjeta .detalle { font-size: 12px; color: var(--tenue); padding: 0 4px; margin-top: -8px; }
+.vacio { grid-column: 1 / -1; padding: 40px 24px; text-align: center; color: var(--tenue); background: var(--suave); border-radius: 18px; }
 
-.boton { border: 1px solid var(--tinta); background: var(--fondo); border-radius: 999px; min-height: 46px; padding: 0 20px; font-weight: 700; font-size: 14.5px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.boton { border: 1px solid var(--tinta); background: var(--fondo); border-radius: 999px; min-height: 46px; padding: 0 24px; font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .boton.principal { background: var(--verde); border-color: var(--verde); color: #fff; }
 .boton.peligro { border-color: transparent; color: var(--rojo); }
-.boton.pequeno { min-height: 38px; padding: 0 14px; font-size: 13.5px; }
+.boton.pequeno { min-height: 38px; padding: 0 16px; font-size: 14px; }
 .boton.redondo { width: 46px; padding: 0; flex: none; }
 .acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.nota { font-size: 13px; color: var(--tenue); margin: 0; }
-.error { color: var(--rojo); font-size: 13px; margin: 0; }
-h2.seccion { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+.nota { font-size: 14px; color: var(--tenue); margin: 0; }
+.error { color: var(--rojo); font-size: 14px; margin: 0; }
+h2.seccion { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
 
-.revision { display: grid; gap: 16px; border: 1px solid var(--linea); border-radius: 22px; padding: 14px; }
+.revision { display: grid; gap: 16px; border: 1px solid var(--linea); border-radius: 22px; padding: 16px; }
 @media (min-width: 760px) { .revision { grid-template-columns: 300px minmax(0, 1fr); } }
 .par { display: grid; grid-template-columns: 1fr 84px; gap: 8px; align-items: start; }
 .par .original { aspect-ratio: 3 / 4; border-radius: 12px; object-fit: cover; width: 100%; }
 .par figure { margin: 0; display: grid; gap: 4px; }
-.par figcaption { font-size: 11.5px; color: var(--tenue); text-align: center; }
+.par figcaption { font-size: 12px; color: var(--tenue); text-align: center; }
 
-form.ficha { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
-form.ficha label { display: grid; gap: 4px; font-size: 12.5px; color: var(--tenue); }
+form.ficha { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+form.ficha label { display: grid; gap: 4px; font-size: 12px; color: var(--tenue); }
 form.ficha .ancho { grid-column: 1 / -1; }
 form.ficha input, form.ficha select, form.ficha textarea, .corregir textarea, .subir input[type=text] {
-  border: 1px solid var(--linea); background: var(--fondo); border-radius: 12px; padding: 10px 12px; font-size: 15px; color: var(--texto); width: 100%; }
+  border: 1px solid var(--linea); background: var(--fondo); border-radius: 12px; padding: 12px 12px; font-size: 16px; color: var(--texto); width: 100%; }
 form.ficha textarea, .corregir textarea { resize: vertical; min-height: 64px; }
 .corregir { display: grid; gap: 8px; }
 
@@ -171,87 +171,87 @@ form.ficha textarea, .corregir textarea { resize: vertical; min-height: 64px; }
 .fila .texto { flex: 1; min-width: 0; }
 .fila h3 { font-size: 14px; font-weight: 500; }
 
-.subir { display: grid; gap: 14px; border: 1px solid var(--linea); border-radius: 22px; padding: 18px; }
+.subir { display: grid; gap: 16px; border: 1px solid var(--linea); border-radius: 22px; padding: 16px; }
 .previas { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
 .previa { position: relative; margin: 0; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--suave); }
 .previa img { width: 100%; height: 100%; object-fit: cover; }
 .previa button { position: absolute; top: 5px; right: 5px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgb(0 0 0 / .6); color: #fff; font-size: 16px; line-height: 1; }
-.previa .etiqueta { top: auto; bottom: 6px; left: 6px; font-size: 10.5px; }
+.previa .etiqueta { top: auto; bottom: 6px; left: 6px; font-size: 12px; }
 .segmento { display: grid; grid-template-columns: 1fr 1fr; background: var(--suave); border-radius: 999px; padding: 4px; }
-.segmento button { border: 0; background: none; border-radius: 999px; padding: 9px; font-weight: 500; font-size: 14px; color: var(--tenue); }
+.segmento button { border: 0; background: none; border-radius: 999px; padding: 8px; font-weight: 500; font-size: 14px; color: var(--tenue); }
 .segmento button[aria-pressed="true"] { background: var(--fondo); color: var(--texto); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
-.zona { display: grid; place-items: center; gap: 6px; text-align: center; background: var(--suave); border-radius: 18px; padding: 28px 16px; cursor: pointer; }
+.zona { display: grid; place-items: center; gap: 8px; text-align: center; background: var(--suave); border-radius: 18px; padding: 32px 16px; cursor: pointer; }
 .zona input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.zona strong { font-size: 15px; }
-code { font-size: 12.5px; background: var(--suave); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
+.zona strong { font-size: 16px; }
+code { font-size: 12px; background: var(--suave); padding: 4px 8px; border-radius: 6px; word-break: break-all; }
 
 nav.barra { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(14px, env(safe-area-inset-bottom)); width: min(420px, calc(100% - 24px));
-  background: var(--tinta); border-radius: 22px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 6px; z-index: 5; box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
-nav.barra button { border: 0; background: none; color: #b8c2bb; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; font-size: 11.5px; border-radius: 16px; position: relative; }
+  background: var(--tinta); border-radius: 22px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 8px; z-index: 5; box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
+nav.barra button { border: 0; background: none; color: #b8c2bb; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; font-size: 12px; border-radius: 16px; position: relative; }
 nav.barra button[aria-selected="true"] { color: #fff; font-weight: 700; }
-nav.barra .punto { position: absolute; top: 4px; left: calc(50% + 8px); min-width: 18px; height: 18px; border-radius: 999px; background: var(--ocre); color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0 5px; }
+nav.barra .punto { position: absolute; top: 4px; left: calc(50% + 8px); min-width: 18px; height: 18px; border-radius: 999px; background: var(--ocre); color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
 
 dialog { border: 0; padding: 0; margin: 0 auto; width: 100%; max-width: 560px; height: 100dvh; max-height: 100dvh; background: var(--fondo); color: var(--texto); }
 @media (min-width: 620px) { dialog { margin: auto; height: auto; max-height: calc(100dvh - 40px); border-radius: 24px; } }
 dialog::backdrop { background: rgb(0 0 0 / .4); }
-.hoja { display: grid; gap: 16px; padding: max(14px, env(safe-area-inset-top)) 16px 110px; }
+.hoja { display: grid; gap: 16px; padding: max(16px, env(safe-area-inset-top)) 16px 110px; }
 .hoja .arriba { display: flex; justify-content: space-between; align-items: center; }
 .hoja .foto { border-radius: 22px; }
-.hoja .alternar { position: absolute; top: 12px; right: 12px; border: 0; background: #fff; border-radius: 999px; padding: 7px 12px; font-size: 12.5px; }
+.hoja .alternar { position: absolute; top: 12px; right: 12px; border: 0; background: #fff; border-radius: 999px; padding: 8px 12px; font-size: 12px; }
 .lados { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: -4px; }
 .lados .chip { min-height: 38px; }
-.lados label.chip { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-.lados .enlace { border: 0; background: none; color: var(--tenue); font-size: 13px; text-decoration: underline; padding: 8px 2px; cursor: pointer; }
-.pedir { display: grid; gap: 10px; }
-.pedir .caja { display: flex; gap: 8px; align-items: center; background: var(--suave); border-radius: 22px; padding: 6px 6px 6px 16px; }
-.pedir textarea { flex: 1; border: 0; background: none; outline: none; resize: none; font-size: 15px; padding: 8px 0; min-height: 22px; max-height: 120px; }
+.lados label.chip { cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.lados .enlace { border: 0; background: none; color: var(--tenue); font-size: 14px; text-decoration: underline; padding: 8px 4px; cursor: pointer; }
+.pedir { display: grid; gap: 12px; }
+.pedir .caja { display: flex; gap: 8px; align-items: center; background: var(--suave); border-radius: 22px; padding: 8px 8px 8px 16px; }
+.pedir textarea { flex: 1; border: 0; background: none; outline: none; resize: none; font-size: 16px; padding: 8px 0; min-height: 22px; max-height: 120px; }
 .pedir .boton.principal { flex: none; }
-.fija { display: inline-flex; align-items: center; gap: 8px; background: var(--ocre-suave); border-radius: 999px; padding: 4px 4px 4px 12px; font-size: 13.5px; justify-self: start; }
+.fija { display: inline-flex; align-items: center; gap: 8px; background: var(--ocre-suave); border-radius: 999px; padding: 4px 4px 4px 12px; font-size: 14px; justify-self: start; }
 .fija button { border: 0; background: #fff; border-radius: 999px; width: 28px; height: 28px; }
-.look { border: 1px solid var(--linea); border-radius: 22px; padding: 14px; display: grid; gap: 12px; }
-.look h3 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.look { border: 1px solid var(--linea); border-radius: 22px; padding: 16px; display: grid; gap: 12px; }
+.look h3 { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
 /* Look plegado: las prendas en miniatura de arriba abajo y el reloj a la derecha; al tocarlo se despliega */
 .look-compacto { width: 100%; text-align: left; border: 1px solid var(--linea); border-radius: 18px; background: var(--fondo); padding: 12px; display: grid; gap: 8px; cursor: pointer; color: inherit; font: inherit; }
-.look-compacto h3 { font-size: 15.5px; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.look-compacto h3 { font-size: 16px; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .look-compacto h3 small { color: var(--tenue); font-weight: 400; font-size: 18px; line-height: 1; }
 .look-compacto .tira { display: flex; gap: 8px; align-items: stretch; }
 .look-compacto .yo { flex: none; width: 92px; border-radius: 12px; overflow: hidden; background: var(--suave); position: relative; }
-.look-compacto .yo i { position: absolute; right: 5px; bottom: 5px; width: 22px; height: 22px; border-radius: 50%; background: rgb(255 255 255 / .85); color: var(--texto); font-style: normal; font-size: 13px; display: grid; place-items: center; }
+.look-compacto .yo i { position: absolute; right: 5px; bottom: 5px; width: 22px; height: 22px; border-radius: 50%; background: rgb(255 255 255 / .85); color: var(--texto); font-style: normal; font-size: 14px; display: grid; place-items: center; }
 .look-compacto .yo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.look-compacto .prendas { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px; }
+.look-compacto .prendas { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 8px; }
 .look-compacto .mini { aspect-ratio: 1; border-radius: 12px; background: var(--suave); overflow: hidden; }
 .look-compacto .mini img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
 .look-compacto .mini.reloj { box-shadow: inset 0 0 0 1.5px var(--linea); }
 .look-compacto .mini.reloj.no-disponible { opacity: .5; }
-.look .plegar { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.look .plegar { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 8px; }
 .look .plegar small { color: var(--tenue); font-size: 18px; line-height: 1; }
 .collage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.collage .tarjeta .nombre { font-size: 12.5px; }
+.collage .tarjeta .nombre { font-size: 12px; }
 .collage .foto { border-radius: 12px; }
-.reloj { display: flex; align-items: center; gap: 10px; background: var(--suave); border-radius: 14px; padding: 8px; }
+.reloj { display: flex; align-items: center; gap: 12px; background: var(--suave); border-radius: 14px; padding: 8px; }
 .reloj img { width: 48px; height: 48px; border-radius: 10px; object-fit: contain; mix-blend-mode: multiply; flex: none; }
-.reloj span { font-size: 13.5px; }
+.reloj span { font-size: 14px; }
 .reloj small { display: block; color: var(--tenue); font-size: 12px; }
 .reloj.no-disponible { opacity: .6; }
 .porque { margin: 0; font-size: 14px; line-height: 1.5; color: #4c4a44; }
 .tanda { display: grid; gap: 12px; }
-.tanda .cabecera { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.tanda .cabecera strong { font-size: 15px; }
+.tanda .cabecera { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.tanda .cabecera strong { font-size: 16px; }
 .tarjetas-estilo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.tarjeta-estilo { display: grid; gap: 6px; align-content: start; }
+.tarjeta-estilo { display: grid; gap: 8px; align-content: start; }
 .tarjeta-estilo .foto-estilo { aspect-ratio: 2 / 3; border-radius: 14px; overflow: hidden; background: var(--suave); display: grid; place-items: center; border: 0; padding: 0; }
 .tarjeta-estilo .foto-estilo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.tarjeta-estilo h3 { font-size: 14.5px; font-weight: 700; }
-.tarjeta-estilo .desc { font-size: 12.5px; color: var(--tenue); margin: 0; line-height: 1.35; }
+.tarjeta-estilo h3 { font-size: 14px; font-weight: 700; }
+.tarjeta-estilo .desc { font-size: 12px; color: var(--tenue); margin: 0; line-height: 1.35; }
 .votos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.votos button { min-height: 36px; border: 1px solid var(--linea); border-radius: 10px; background: var(--fondo); font: inherit; font-size: 12.5px; color: inherit; padding: 0; }
+.votos button { min-height: 36px; border: 1px solid var(--linea); border-radius: 10px; background: var(--fondo); font: inherit; font-size: 12px; color: inherit; padding: 0; }
 .votos button[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: #fff; font-weight: 600; }
 .motivos { display: flex; flex-wrap: wrap; gap: 4px; }
-.motivos .chip { padding: 5px 9px; font-size: 12px; }
-.tarjeta-estilo input { font: inherit; font-size: 13px; border: 1px solid var(--linea); border-radius: 10px; padding: 7px 9px; background: var(--fondo); color: inherit; width: 100%; }
-.lectura { background: var(--suave); border-radius: 14px; padding: 12px 14px; font-size: 14.5px; margin: 0; }
-.entrada-estilo { border: 1px solid var(--linea); border-radius: 18px; padding: 14px; display: grid; gap: 8px; }
-.cargando { display: flex; align-items: center; gap: 10px; color: var(--tenue); font-size: 14px; padding: 8px 0; }
+.motivos .chip { padding: 4px 8px; font-size: 12px; }
+.tarjeta-estilo input { font: inherit; font-size: 14px; border: 1px solid var(--linea); border-radius: 10px; padding: 8px 8px; background: var(--fondo); color: inherit; width: 100%; }
+.lectura { background: var(--suave); border-radius: 14px; padding: 12px 16px; font-size: 14px; margin: 0; }
+.entrada-estilo { border: 1px solid var(--linea); border-radius: 18px; padding: 16px; display: grid; gap: 8px; }
+.cargando { display: flex; align-items: center; gap: 12px; color: var(--tenue); font-size: 14px; padding: 8px 0; }
 .cargando i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--linea); border-top-color: var(--verde); animation: gira 1s linear infinite; }
 @keyframes gira { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .cargando i { animation: none; } }
@@ -270,33 +270,39 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 .figura .abajo { width: 44%; }
 .figura .conjunto { width: 62%; }
 .figura .pies { width: 34%; margin-top: 4%; }
-.figura .lado { position: absolute; right: 0; top: 12%; display: grid; gap: 10px; justify-items: center; width: 74px; }
+.figura .lado { position: absolute; right: 0; top: 12%; display: grid; gap: 12px; justify-items: center; width: 74px; }
 .figura .lado img { width: 64px; }
 .figura .lado .esfera { width: 68px; height: 68px; border-radius: 50%; object-fit: cover; mix-blend-mode: normal; filter: none; box-shadow: 0 2px 10px rgb(0 0 0 / .12); }
-.figura .lado small { font-size: 11px; color: var(--tenue); text-align: center; line-height: 1.2; }
+.figura .lado small { font-size: 12px; color: var(--tenue); text-align: center; line-height: 1.2; }
 .probador { display: grid; gap: 8px; justify-items: start; }
 .probador .foto-probador { width: 100%; max-width: 360px; justify-self: center; border-radius: 18px; background: var(--suave); aspect-ratio: 2 / 3; object-fit: cover; border: 0; padding: 0; cursor: zoom-in; }
 .probador .foto-probador img { width: 100%; height: 100%; object-fit: cover; border-radius: 18px; display: block; }
-.probador .nota { font-size: 13px; color: var(--tenue); margin: 0; }
-.refs-probador { display: flex; gap: 10px; flex-wrap: wrap; }
+.probador .nota { font-size: 14px; color: var(--tenue); margin: 0; }
+.refs-probador { display: flex; gap: 12px; flex-wrap: wrap; }
 .refs-probador figure { margin: 0; display: grid; gap: 4px; justify-items: center; font-size: 12px; color: var(--tenue); }
 .refs-probador img, .refs-probador .hueco { width: 66px; height: 88px; object-fit: cover; border-radius: 12px; background: #eee9df; }
 .look .cabecera-look { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .look .cabecera-look .boton { flex: none; white-space: nowrap; }
 .hoja h2 { font-size: 24px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
 .pastillas { display: flex; flex-wrap: wrap; gap: 8px; }
-.pastilla { background: var(--suave); border-radius: 999px; padding: 7px 12px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
-.medidas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.medida { border: 1px solid var(--linea); border-radius: 14px; padding: 12px; display: grid; gap: 6px; }
-.medida span { font-size: 12.5px; color: var(--tenue); }
+.pastilla { background: var(--suave); border-radius: 999px; padding: 8px 12px; font-size: 14px; display: inline-flex; gap: 8px; align-items: center; }
+.medidas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.medida { border: 1px solid var(--linea); border-radius: 14px; padding: 12px; display: grid; gap: 8px; }
+.medida span { font-size: 12px; color: var(--tenue); }
 .barras { display: flex; gap: 4px; }
 .barras i { flex: 1; height: 6px; border-radius: 3px; background: var(--linea); }
 .barras.verde i.on { background: var(--verde); }
 .barras.ocre i.on { background: var(--ocre); }
-.pie { position: sticky; bottom: 0; display: flex; gap: 10px; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--fondo) 30%); margin-bottom: -110px; }
+.pie { position: sticky; bottom: 0; display: flex; gap: 12px; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--fondo) 30%); margin-bottom: -110px; }
 .pie .boton.principal { flex: 1; }
 /* Safari del iPhone amplía la página al escribir en un campo de menos de 16px */
 input, textarea, select { font-size: 16px !important; }
+.resumen-compras { font-size: 16px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+.resumen-compras.abierto { -webkit-line-clamp: unset; display: block; }
+.combina { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.combina > span { font-size: 12px; color: var(--tenue); margin-right: 4px; }
+.combina .mini { width: 48px; height: 48px; padding: 0; border: 1px solid var(--linea); border-radius: 12px; background: var(--suave); overflow: hidden; cursor: pointer; }
+.combina .mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
 </style>
 </head>
 <body>
@@ -763,6 +769,7 @@ document.addEventListener("change", e => {
 function irA(vista, desdeAviso = false) {
   document.querySelectorAll("nav.barra button").forEach(b => b.setAttribute("aria-selected", b.dataset.vista === vista));
   ["armario", "relojes", "looks", "compras", "subir"].forEach(v => $(`#vista-${v}`).hidden = v !== vista);
+  $("#resumen").style.visibility = vista === "armario" ? "" : "hidden";
   if (vista === "looks") cargarLooks();
   if (vista === "compras") pintarCompras();
   if (vista === "subir" && desdeAviso) $("#bloque-revisar").scrollIntoView();
@@ -939,7 +946,7 @@ function pintarLooks() {
   $("#looks").innerHTML = (montando ? `<div class="cargando"><i></i>Montando looks${peticionMontando ? ` para «${esc(peticionMontando)}»` : ""} con tu armario… (puede tardar un minuto; puedes salir y volver)</div>` : "") +
     (historial.length ? historial.map(t => `<section class="tanda" data-look="${t.id}">
       <div class="cabecera"><strong>${titulo(t)}</strong><span class="nota">${cuando(t.creado)}
-        <button class="enlace" data-borrar-look="${t.id}" style="border:0;background:none;color:var(--tenue);text-decoration:underline;font-size:13px;padding:6px 2px;cursor:pointer">Borrar</button></span></div>
+        <button class="enlace" data-borrar-look="${t.id}" style="border:0;background:none;color:var(--tenue);text-decoration:underline;font-size: 14px;padding:6px 2px;cursor:pointer">Borrar</button></span></div>
       ${t.resultado.aviso ? `<div class="aviso ocre"><span class="cuerpo"><strong>Te falta algo</strong><small>${esc(t.resultado.aviso)}</small></span></div>` : ""}
       ${t.resultado.looks.map((l, i) => pintarLook(l, t.id, i)).join("")}
     </section>`).join("") : (montando ? "" : `<div class="vacio">Escribe para qué te vistes y se montan looks con tu armario y tus relojes.</div>`));
@@ -993,7 +1000,7 @@ function verFigura(tanda, n) {
   $("#figura-contenido").innerHTML = `
     <div class="arriba-hoja" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <button class="boton redondo" data-cerrar-figura aria-label="Volver a los looks">←</button>
-      <h2 style="font-size:19px;flex:1">${esc(l.titulo)}</h2>
+      <h2 style="font-size: 20px;flex:1">${esc(l.titulo)}</h2>
     </div>
     <div class="figura">
       <div class="cuerpo">${cuerpo.replace(/(<img class="(?:abajo|conjunto)"[^>]*>)/, `<div class="medio">$1${lado ? `<div class="lado">${lado}</div>` : ""}</div>`)}
@@ -1013,7 +1020,7 @@ const euros = n => n == null ? "" : n.toLocaleString("es-ES", { style: "currency
 
 function pintarCompras(error = "") {
   const c = comprasDatos;
-  const nombre = id => prendas.find(p => p.id === id)?.ficha.nombre;
+  const prenda = id => prendas.find(p => p.id === id);
   const producto = p => `<a class="producto" href="${esc(p.url)}" target="_blank" rel="noopener">
       <img src="${esc(p.foto)}" alt="" loading="lazy" referrerpolicy="no-referrer">
       <span class="tienda">${esc(TIENDAS[p.tienda] || p.tienda)}</span>
@@ -1023,7 +1030,8 @@ function pintarCompras(error = "") {
   const falta = f => `<section class="falta">
       <h3>${esc(f.que)}</h3>
       <p class="porque">${esc(f.por_que)}</p>
-      ${f.combina.length ? `<div class="pastillas">${f.combina.map(nombre).filter(Boolean).map(n => `<span class="pastilla">Con ${esc(n)}</span>`).join("")}</div>` : ""}
+      ${f.combina.map(prenda).filter(Boolean).length ? `<div class="combina"><span>Combina con</span>${f.combina.map(prenda).filter(Boolean).map(p =>
+        `<button class="mini" data-abrir="${p.id}" title="${esc(p.ficha.nombre)}" aria-label="${esc(p.ficha.nombre)}"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
       ${f.productos.length ? `<div class="productos">${f.productos.map(producto).join("")}</div>`
         : `<p class="nota">No he encontrado nada que valga ahora en las tres tiendas.</p>`}
     </section>`;
@@ -1031,8 +1039,8 @@ function pintarCompras(error = "") {
     <h2 class="seccion">¿Qué te falta?</h2>
     ${perfilDatos && !perfilDatos.perfil.rumbo ? `<div class="entrada-estilo"><strong>¿Quieres renovar tu estilo?</strong><p class="nota">Vota unas fotos de conjuntos y Claude encuentra hacia dónde quieres ir; luego lo que te falta te lleva hacia ahí.</p><div><button class="boton pequeno" data-abrir-estilo>Encontrar mi estilo</button></div></div>` : ""}
     ${analizando ? `<div class="cargando"><i></i>Claude está mirando tu armario y buscando en Zara, Pull&amp;Bear y Bershka… (unos minutos; puedes salir y volver)</div>` : ""}
-    ${!c && !analizando ? `<p class="nota" style="font-size:14px">Claude mira tus prendas y tu perfil, te dice qué te falta y de qué tienes de más, y busca en Zara, Pull&amp;Bear y Bershka lo que mejor combina con lo que ya tienes.</p>` : ""}
-    ${c ? `<p class="porque" style="font-size:15px">${esc(c.resumen)}</p>
+    ${!c && !analizando ? `<p class="nota" style="font-size: 14px">Claude mira tus prendas y tu perfil, te dice qué te falta y de qué tienes de más, y busca en Zara, Pull&amp;Bear y Bershka lo que mejor combina con lo que ya tienes.</p>` : ""}
+    ${c ? `<p class="porque resumen-compras" tabindex="0" title="Tócalo para leerlo entero">${esc(c.resumen)}</p>
       ${c.faltan.map(falta).join("")}
       ${c.sobran.length ? `<section class="falta"><h3>De esto tienes de más</h3>${c.sobran.map(s => `<div class="sobra"><strong>${esc(s.que)}</strong><span>${esc(s.por_que)}</span></div>`).join("")}</section>` : ""}
       <p class="nota">Análisis del ${new Date(c.fecha).toLocaleString("es-ES", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. Precios y existencias de ese momento.</p>` : ""}
@@ -1058,6 +1066,7 @@ async function analizarCompras() {
 }
 
 document.addEventListener("click", e => { if (e.target.closest("#analizar-compras")) analizarCompras(); });
+document.addEventListener("click", e => { const r = e.target.closest(".resumen-compras"); if (r) r.classList.toggle("abierto"); });
 api("/api/compras").then(ponerCompras).catch(() => {});
 
 // --- Relojes: la colección (antes la web aparte pelucos), con el check de disponible para ponérselo ------------------
@@ -1110,7 +1119,7 @@ function pintarRelojes() {
   const empezar = relojes.filter(r => r.fase !== "listo" && (r.interes === "alto" || r.interes === "medio")).sort((a, b) => medioReloj(b) - medioReloj(a)).slice(0, 3);
   // el resumen va plegado: no es algo que mirar cada vez que se entra en los relojes
   const cabecera = !relojes.length ? "" : `<details class="coleccion" id="resumen-relojes"${resumenAbierto ? " open" : ""}>
-      <summary><span>${ponibles.length} de ${pulsera.length} disponibles para ponerte</span><span class="nota">Valor y relojero</span></summary>
+      <summary><span><strong>${ponibles.length}</strong> de ${pulsera.length} para ponerte</span><span class="nota">Valor y relojero</span></summary>
       <div class="fila-valor"><div><span class="nota">Valor de la colección</span><div class="grande">${verValor ? (vmax ? rango(vmin, vmax) : "—") : "•••••"}</div></div>
         <button class="boton pequeno" data-ver-valor>${verValor ? "Ocultar" : "Mostrar"}</button></div>
       ${sinCatalogo ? `<button class="boton pequeno" data-fotos-todas>Hacer las fotos de catálogo que faltan (${sinCatalogo})</button>` : ""}
@@ -1308,7 +1317,7 @@ function pintarCrear(titulo) {
   $("#crear-contenido").innerHTML = `
     <div class="arriba-hoja" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <button class="boton redondo" data-cerrar-crear aria-label="Volver a los looks">←</button>
-      <h2 style="font-size:19px;flex:1">Tu conjunto</h2>
+      <h2 style="font-size: 20px;flex:1">Tu conjunto</h2>
       <span class="nota" id="crear-n"></span>
     </div>
     <form class="ficha" style="grid-template-columns:1fr" onsubmit="return false">
@@ -1408,9 +1417,9 @@ function pintarPerfil(aviso = "", grupoAviso = "", analizando = "") {
   $("#perfil-contenido").innerHTML = `
     <div class="arriba-hoja" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <button class="boton redondo" data-cerrar-perfil aria-label="Volver">←</button>
-      <h2 style="font-size:19px;flex:1">Tu perfil</h2>
+      <h2 style="font-size: 20px;flex:1">Tu perfil</h2>
     </div>
-    <p class="nota" style="font-size:14px">Claude lo tiene en cuenta al montar tus looks: tu estilo, los colores que te favorecen y los cortes que te sientan bien. Todo se puede corregir.</p>
+    <p class="nota" style="font-size: 14px">Claude lo tiene en cuenta al montar tus looks: tu estilo, los colores que te favorecen y los cortes que te sientan bien. Todo se puede corregir.</p>
     <form id="form-perfil" class="ficha" style="display:grid;gap:14px;grid-template-columns:1fr">${bloqueEstilo()}${["tu", "cara", "cuerpo"].map(bloque).join("")}${bloqueProbador()}</form>
     <p class="error" id="error-perfil"></p>
     <div class="pie"><button class="boton principal" id="guardar-perfil">Guardar</button></div>`;
@@ -1538,10 +1547,10 @@ function pintarEstilo(error = "") {
         <input data-nota value="${esc(t.nota)}" maxlength="200" placeholder="${t.voto === "no" ? "¿Qué no te convence?" : "¿Qué te gusta?"} (opcional)">` : ""}
     </article>`;
   let cuerpo;
-  if (estiloRumbo) cuerpo = `<h3 style="font-size:16px">Tu estilo</h3><p class="lectura">${esc(estiloRumbo)}</p>
+  if (estiloRumbo) cuerpo = `<h3 style="font-size: 16px">Tu estilo</h3><p class="lectura">${esc(estiloRumbo)}</p>
       <p class="nota">Guardado en tu perfil, en «Hacia dónde quieres ir». Puedes corregirlo ahí cuando quieras. A partir de ahora, los looks y «Qué te falta» lo tienen en cuenta.</p>
       <div class="pie"><button class="boton principal" data-cerrar-estilo>Hecho</button></div>`;
-  else if (!r) cuerpo = `<p style="font-size:15px;margin:0">Te enseño 12 conjuntos de estilos muy distintos. Marca si te gustan y, si quieres, qué te gusta o no de cada uno. Con eso preparo otra ronda más afinada, y así hasta dar con lo tuyo.</p>
+  else if (!r) cuerpo = `<p style="font-size: 16px;margin:0">Te enseño 12 conjuntos de estilos muy distintos. Marca si te gustan y, si quieres, qué te gusta o no de cada uno. Con eso preparo otra ronda más afinada, y así hasta dar con lo tuyo.</p>
       <p class="nota">Las fotos las genera OpenAI (menos de 1 céntimo cada una) y tardan alrededor de un minuto.</p>
       <div class="pie"><button class="boton principal" data-ronda-estilo>Empezar</button></div>`;
   else cuerpo = `
@@ -1557,11 +1566,11 @@ function pintarEstilo(error = "") {
         <button class="boton" data-ronda-estilo ${preparandoEstilo() || !votadas || estiloOcupado ? "disabled" : ""}>Otra ronda</button>
         <button class="boton principal" data-rumbo-estilo ${preparandoEstilo() || !algunVoto || estiloOcupado ? "disabled" : ""}>Ya lo tengo</button>
       </div>
-      <button class="enlace" data-reiniciar-estilo style="justify-self:start;border:0;background:none;color:var(--tenue);text-decoration:underline;font-size:13px;padding:6px 2px;cursor:pointer">Empezar de cero</button>`;
+      <button class="enlace" data-reiniciar-estilo style="justify-self:start;border:0;background:none;color:var(--tenue);text-decoration:underline;font-size: 14px;padding:6px 2px;cursor:pointer">Empezar de cero</button>`;
   $("#estilo-contenido").innerHTML = `
     <div class="arriba-hoja" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <button class="boton redondo" data-cerrar-estilo aria-label="Volver">←</button>
-      <h2 style="font-size:19px;flex:1">Encuentra tu estilo</h2>
+      <h2 style="font-size: 20px;flex:1">Encuentra tu estilo</h2>
     </div>${cuerpo}`;
   clearTimeout(estiloEspera);
   if (preparandoEstilo() && $("#estilo").open) estiloEspera = setTimeout(refrescarEstilo, 4000);
@@ -1667,7 +1676,7 @@ document.addEventListener("click", async e => {
   else if (t.dataset.probar) probar(t.dataset.probar, +t.dataset.n, t.dataset.repetir !== undefined);
   else if (t.dataset.verProbador) {
     $("#figura-contenido").innerHTML = `<div class="arriba-hoja" style="display:flex;align-items:center;gap:10px">
-      <button class="boton redondo" data-cerrar-figura aria-label="Volver a los looks">←</button><h2 style="font-size:19px;flex:1">Cómo te queda</h2></div>
+      <button class="boton redondo" data-cerrar-figura aria-label="Volver a los looks">←</button><h2 style="font-size: 20px;flex:1">Cómo te queda</h2></div>
       <img src="/probador/${t.dataset.verProbador}" alt="Tú con este look" style="width:100%;border-radius:18px;margin-top:12px">`;
     $("#figura").showModal();
   }
