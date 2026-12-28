@@ -306,6 +306,8 @@ input, textarea, select { font-size: 16px !important; }
 /* camisetas de fútbol: una vitrina de dos en fondo crema, agrupadas por equipo */
 .rejilla.vitrina { grid-template-columns: 1fr 1fr; gap: 16px 12px; }
 .camiseta .detalle { margin-top: -4px; }
+ul.reglas { display: grid; gap: 8px; margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.4; }
+ul.reglas li::marker { color: var(--tenue); }
 .grupo-club { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; margin-top: 8px; }
 .grupo-club h3 { font-size: 16px; font-weight: 700; }
 .linea-tiempo { display: flex; gap: 4px; align-items: flex-end; height: 40px; }
@@ -1473,7 +1475,7 @@ function pintarPerfil(aviso = "", grupoAviso = "", analizando = "") {
       <h2 style="font-size: 20px;flex:1">Tu perfil</h2>
     </div>
     <p class="nota" style="font-size: 14px">Claude lo tiene en cuenta al montar tus looks: tu estilo, los colores que te favorecen y los cortes que te sientan bien. Todo se puede corregir.</p>
-    <form id="form-perfil" class="ficha" style="display:grid;gap:14px;grid-template-columns:1fr">${bloqueEstilo()}${["tu", "cara", "cuerpo"].map(bloque).join("")}${bloqueProbador()}</form>
+    <form id="form-perfil" class="ficha" style="display:grid;gap:14px;grid-template-columns:1fr">${bloqueEstilo()}${bloqueReglas()}${["tu", "cara", "cuerpo"].map(bloque).join("")}${bloqueProbador()}</form>
     <p class="error" id="error-perfil"></p>
     <div class="pie"><button class="boton principal" id="guardar-perfil">Guardar</button></div>`;
 }
@@ -1485,6 +1487,20 @@ function bloqueEstilo() {
     <p class="nota">Vota fotos de conjuntos de estilos distintos y Claude va afinando hasta escribir el estilo que buscas. Los looks y «Qué te falta» te llevan hacia ahí.</p>
     ${rumbo ? `<label class="ancho"><textarea name="rumbo" maxlength="800" rows="6">${esc(rumbo)}</textarea></label>` : ""}
     <div><button type="button" class="boton pequeno" data-abrir-estilo>${rumbo ? "Volver al cuestionario" : "Encontrar mi estilo"}</button></div>
+  </section>`;
+}
+
+let editandoReglas = false;
+function bloqueReglas() {
+  const reglas = (perfilDatos.perfil.reglas || "").split("\n").filter(Boolean);
+  const editar = editandoReglas || !reglas.length;
+  return `<section class="bloque-perfil">
+    <h3>Reglas de estilo</h3>
+    <p class="nota">Reglas de color y proporción. Claude las sigue al montar los looks y en «Qué te falta».</p>
+    ${editar
+      ? `<label class="ancho">Una regla por línea<textarea name="reglas" maxlength="2000" rows="${Math.min(14, reglas.length * 2 + 3)}" placeholder="p. ej. Con vaquero claro y camiseta crema, chaqueta marrón">${esc(reglas.join("\n"))}</textarea></label>`
+      : `<ul class="reglas">${reglas.map(r => `<li>${esc(r)}</li>`).join("")}</ul>
+         <div><button type="button" class="boton pequeno" data-editar-reglas>Editar las reglas</button></div>`}
   </section>`;
 }
 
@@ -1545,6 +1561,7 @@ async function fotoPerfil(tipo, fichero) {
 
 $("#abrir-perfil").onclick = async () => {
   if (!perfilDatos) await cargarPerfil();
+  editandoReglas = false;
   refsProbador = await api("/api/probador").catch(() => refsProbador);
   pintarPerfil();
   $("#perfil").showModal();
@@ -1558,6 +1575,10 @@ document.addEventListener("click", async e => {
   const t = e.target.closest("button");
   if (!t) return;
   if (t.dataset.cerrarPerfil !== undefined) $("#perfil").close();
+  if (t.dataset.editarReglas !== undefined) {
+    perfilDatos.perfil = leerPerfil(); editandoReglas = true; pintarPerfil();
+    $("#form-perfil textarea[name=reglas]").focus();
+  }
   else if (t.id === "guardar-perfil") {
     e.preventDefault();
     try { await guardarPerfil(); $("#perfil").close(); }

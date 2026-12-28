@@ -27,10 +27,12 @@ CAMPOS = [
     ("cuerpo", "Proporciones", "", "cuerpo"),
     ("cortes", "Cortes que te sientan bien", "", "cuerpo"),
     ("rumbo", "Hacia dónde quieres ir", "", "estilo"),
+    ("reglas", "Reglas de estilo que sigue", "una por línea", "reglas"),
 ]
 CLAVES = [c[0] for c in CAMPOS]
 MAX = 300
-MAX_CAMPO = {"rumbo": 800}   # lo escribe Claude al acabar «Encuentra tu estilo»
+MAX_CAMPO = {"rumbo": 800,     # lo escribe Claude al acabar «Encuentra tu estilo»
+             "reglas": 2000}   # de color y proporción, sacadas de vídeos de moda; una por línea
 
 INSTRUCCION_CARA = """\
 Eres un asesor de imagen. Esta es una foto de la cara de la persona que lleva el armario. Mira solo lo que se ve \
@@ -64,8 +66,10 @@ def leer(armario: Armario) -> dict:
 
 
 def limpiar(datos: dict) -> dict:
-    """Solo las claves conocidas, como texto corto."""
-    return {k: str(datos.get(k) or "").strip()[:MAX_CAMPO.get(k, MAX)] for k in CLAVES}
+    """Solo las claves conocidas, como texto corto. Las reglas, una por línea y sin líneas vacías."""
+    limpio = {k: str(datos.get(k) or "").strip() for k in CLAVES}
+    limpio["reglas"] = "\n".join(l.strip() for l in limpio["reglas"].splitlines() if l.strip())
+    return {k: v[:MAX_CAMPO.get(k, MAX)] for k, v in limpio.items()}
 
 
 def guardar(armario: Armario, datos: dict) -> dict:
@@ -85,5 +89,14 @@ async def analizar(foto: bytes, tipo: str) -> tuple[dict, str]:
 
 
 def texto(perfil: dict) -> str:
-    """El perfil para la petición de looks: una línea por campo relleno; vacío si no hay nada."""
-    return "\n".join(f"- {etiqueta}: {perfil[k]}" for k, etiqueta, *_ in CAMPOS if perfil.get(k))
+    """El perfil para la petición de looks: una línea por campo relleno (las reglas, cada una en la suya); vacío si
+    no hay nada."""
+    lineas = []
+    for k, etiqueta, *_ in CAMPOS:
+        if not perfil.get(k):
+            continue
+        if k == "reglas":
+            lineas += [f"- {etiqueta}:"] + [f"  · {r}" for r in perfil[k].splitlines()]
+        else:
+            lineas.append(f"- {etiqueta}: {perfil[k]}")
+    return "\n".join(lineas)
