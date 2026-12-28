@@ -84,6 +84,30 @@ sin inventar nada: forma y color de la caja y el bisel, color y acabado de la es
 fecha o subesferas, corona y pulsadores, y la correa o el brazalete (material, color, eslabones o costuras).\
 """
 
+EQUIPACIONES = ["local", "visitante", "tercera", "portero", "entrenamiento", "otra"]
+VERSIONES = ["jugador", "aficionado", "desconocida"]
+
+INSTRUCCION_CAMISETA = f"""\
+Eres un experto en camisetas de fútbol. Estas fotos son de una camiseta original de la colección de Eloy (la primera, \
+el delantero; si hay otra, la espalda). Identifícala con lo que se ve (escudo, patrocinador, marca, diseño, parches, \
+dorsal) y lo que sepas de las equipaciones de cada temporada, sin inventar: si algo no es seguro, dilo con «probable» \
+o déjalo vacío. Devuelve SOLO un objeto JSON con estas claves:
+- "club": el equipo o la selección, con su nombre habitual en España (p. ej. «Sevilla FC», «España», «Boca Juniors»).
+- "seleccion": true si es de una selección nacional; false si es de un club.
+- "temporada": la temporada (p. ej. «2005/06») o el año del torneo en selecciones (p. ej. «2010»).
+- "equipacion": una de {json.dumps(EQUIPACIONES)}.
+- "version": una de {json.dumps(VERSIONES)} (la de jugador es la de partido, más ajustada y con tejido técnico).
+- "marca": el fabricante (Adidas, Nike, Kappa, Joma…).
+- "patrocinador": el del pecho, literal.
+- "dorsal": el número de la espalda, como texto ("" si no se ve o no lleva).
+- "jugador": el nombre de la espalda, literal ("" si no lleva).
+- "competicion": la que indiquen los parches (Liga, Champions, UEFA, Mundial…), o "".
+- "resumen": una o dos frases: qué camiseta es y qué la hace especial (un título, un jugador, un diseño recordado).
+- "valor_min", "valor_max": euros que vale hoy en el mercado de segunda mano en España, en buen estado (números).
+- "razon_valor": de dónde sale el valor (a qué precios se venden camisetas así).
+- "confianza": "alta", "media" o "baja".\
+"""
+
 INSTRUCCION_ASPECTO = f"""\
 Mira esta foto de un reloj. Devuelve SOLO un objeto JSON {{"aspecto": "…"}}, donde aspecto es {ASPECTO}\
 """
@@ -254,6 +278,40 @@ async def identificar_reloj(fotos: list[bytes]) -> dict:
 async def aspecto_reloj(foto: bytes) -> str:
     """Cómo se ve el reloj (ver ASPECTO), para los que ya tienen ficha. `foto`: ya derecha."""
     return str((await _preguntar(foto, INSTRUCCION_ASPECTO)).get("aspecto") or "").strip()[:400]
+
+
+def _euros(v) -> int | None:
+    try:
+        v = round(float(v))
+    except (TypeError, ValueError):
+        return None
+    return v if v >= 0 else None
+
+
+def limpiar_camiseta(d: dict) -> dict:
+    """Los datos de colección de una camiseta de fútbol (ver INSTRUCCION_CAMISETA), con los tipos en su sitio. También
+    vale para lo que cambia Eloy a mano: lo que no viene no se toca (ver main)."""
+    texto = lambda k, n=80: str(d.get(k) or "").strip()[:n]
+    salida = {"club": texto("club"), "seleccion": d.get("seleccion") is True, "temporada": texto("temporada", 20),
+              "equipacion": d.get("equipacion") if d.get("equipacion") in EQUIPACIONES else "otra",
+              "version": d.get("version") if d.get("version") in VERSIONES else "desconocida",
+              "marca": texto("marca", 40), "patrocinador": texto("patrocinador"), "dorsal": texto("dorsal", 4),
+              "jugador": texto("jugador", 40), "competicion": texto("competicion"), "resumen": texto("resumen", 400),
+              "valor_min": _euros(d.get("valor_min")), "valor_max": _euros(d.get("valor_max")),
+              "razon_valor": texto("razon_valor", 400),
+              "confianza": d.get("confianza") if d.get("confianza") in ("alta", "media", "baja") else "baja"}
+    return salida
+
+
+def nombre_camiseta(f: dict) -> str:
+    """«Sevilla FC 2005/06 · local»: como se reconoce en las listas (y en los looks)."""
+    base = " ".join(x for x in (f.get("club"), f.get("temporada")) if x) or "Camiseta de fútbol"
+    return f"{base} · {f['equipacion']}" if f.get("equipacion") not in (None, "", "otra") else base
+
+
+async def identificar_camiseta(fotos: list[bytes]) -> dict:
+    """Club, temporada, dorsal, valor… (ver INSTRUCCION_CAMISETA). `fotos`: ya derechas, el delantero primero."""
+    return limpiar_camiseta(await _preguntar(fotos, INSTRUCCION_CAMISETA))
 
 
 def instrucciones(ficha: dict, indicacion: str = "", espalda: bool = False) -> str:

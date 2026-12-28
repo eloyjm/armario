@@ -177,7 +177,7 @@ form.ficha textarea, .corregir textarea { resize: vertical; min-height: 64px; }
 .previa img { width: 100%; height: 100%; object-fit: cover; }
 .previa button { position: absolute; top: 5px; right: 5px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgb(0 0 0 / .6); color: #fff; font-size: 16px; line-height: 1; }
 .previa .etiqueta { top: auto; bottom: 6px; left: 6px; font-size: 12px; }
-.segmento { display: grid; grid-template-columns: 1fr 1fr; background: var(--suave); border-radius: 999px; padding: 4px; }
+.segmento { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--suave); border-radius: 999px; padding: 4px; }
 .segmento button { border: 0; background: none; border-radius: 999px; padding: 8px; font-weight: 500; font-size: 14px; color: var(--tenue); }
 .segmento button[aria-pressed="true"] { background: var(--fondo); color: var(--texto); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
 .zona { display: grid; place-items: center; gap: 8px; text-align: center; background: var(--suave); border-radius: 18px; padding: 32px 16px; cursor: pointer; }
@@ -303,6 +303,25 @@ input, textarea, select { font-size: 16px !important; }
 .combina > span { font-size: 12px; color: var(--tenue); margin-right: 4px; }
 .combina .mini { width: 48px; height: 48px; padding: 0; border: 1px solid var(--linea); border-radius: 12px; background: var(--suave); overflow: hidden; cursor: pointer; }
 .combina .mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* camisetas de fútbol: una vitrina de dos en fondo crema, agrupadas por equipo */
+.rejilla.vitrina { grid-template-columns: 1fr 1fr; gap: 16px 12px; }
+.camiseta .detalle { margin-top: -4px; }
+.grupo-club { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; margin-top: 8px; }
+.grupo-club h3 { font-size: 16px; font-weight: 700; }
+.linea-tiempo { display: flex; gap: 4px; align-items: flex-end; height: 40px; }
+.linea-tiempo i { flex: 1; background: var(--linea); border-radius: 3px; min-height: 4px; }
+.linea-tiempo i.on { background: var(--verde); }
+.ejes { display: flex; justify-content: space-between; font-size: 12px; color: var(--tenue); }
+form.ficha label.tarea { display: flex; align-items: center; gap: 8px; }
+form.ficha label.tarea input { width: 20px; height: 20px; padding: 0; margin: 0; flex: none; }
+.falta-cami .foto { background: none; border: 1.5px dashed var(--linea); display: grid; place-items: center; color: var(--linea); }
+.falta-cami .equis { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--suave); color: var(--tenue); font-size: 14px; border: 0; }
+.lados-camiseta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lados-camiseta .foto { border-radius: 18px; display: grid; place-items: center; }
+.lados-camiseta .nota { text-align: center; margin-top: 4px; }
+.lados-camiseta label.foto { cursor: pointer; border: 1.5px dashed var(--linea); background: none; color: var(--tenue); font-size: 14px; text-align: center; padding: 16px; }
+.nueva-falta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.nueva-falta .ancho { grid-column: 1 / -1; }
 </style>
 </head>
 <body>
@@ -338,6 +357,10 @@ input, textarea, select { font-size: 16px !important; }
   </section>
 
   <section id="vista-relojes" hidden style="display: grid; gap: 14px">
+    <div class="segmento" id="que-coleccion" role="group" aria-label="Qué colección">
+      <button type="button" data-coleccion="relojes" aria-pressed="true">Relojes</button><button type="button" data-coleccion="camisetas" aria-pressed="false">Camisetas</button>
+    </div>
+    <div id="col-relojes" style="display: grid; gap: 14px">
     <button class="aviso ocre" id="aviso-relojes" data-ir="subir" hidden>
       <span class="numero" id="aviso-relojes-n"></span>
       <span class="cuerpo"><strong>Relojes por revisar</strong><small>Identificados y con su foto de catálogo</small></span>
@@ -345,6 +368,13 @@ input, textarea, select { font-size: 16px !important; }
     </button>
     <div class="rejilla estuche" id="estuche"></div>
     <button class="boton pequeno" data-anadir-reloj style="justify-self: center">Añadir un reloj</button>
+    </div>
+    <div id="col-camisetas" hidden style="display: grid; gap: 14px">
+      <div id="resumen-camisetas" style="display: grid"></div>
+      <div class="chips" id="filtros-camisetas"></div>
+      <div class="rejilla vitrina" id="vitrina"></div>
+      <button class="boton pequeno" data-anadir-camiseta style="justify-self: center">Añadir una camiseta</button>
+    </div>
   </section>
 
   <section id="vista-looks" hidden style="display: grid; gap: 18px">
@@ -372,7 +402,7 @@ input, textarea, select { font-size: 16px !important; }
     <form class="subir" id="form-subir">
       <h2 class="seccion">Añadir</h2>
       <div class="segmento" role="group" aria-label="Qué añades">
-        <button type="button" data-que="prenda" aria-pressed="true">Prenda</button><button type="button" data-que="reloj" aria-pressed="false">Reloj</button>
+        <button type="button" data-que="prenda" aria-pressed="true">Prenda</button><button type="button" data-que="camiseta" aria-pressed="false">Camiseta</button><button type="button" data-que="reloj" aria-pressed="false">Reloj</button>
       </div>
       <label class="zona">
         <input type="file" id="ficheros" accept="image/*" multiple>
@@ -385,6 +415,9 @@ input, textarea, select { font-size: 16px !important; }
       <div class="acciones"><button class="boton principal" type="submit" id="boton-subir">Subir</button><span class="nota" id="progreso"></span></div>
       <p class="nota" id="ayuda-prenda">Se genera la foto de catálogo y la ficha, y la prenda aparece aquí debajo, en «Por revisar». Para subir muchas a la vez,
         déjalas en <code id="carpeta"></code> desde FileBrowser: se recogen solas en menos de un minuto.</p>
+      <p class="nota" id="ayuda-camiseta" hidden>Una camiseta de fútbol de la colección: primero el delantero y, si puedes, la espalda con el
+        dorsal. Claude la identifica (equipo, temporada, jugador y valor), se generan las fotos de catálogo y aparece aquí debajo, en «Por revisar».
+        No entra en tus looks hasta que marques «Me la pongo» en su ficha.</p>
       <p class="nota" id="ayuda-reloj" hidden>Todas las fotos que elijas son del mismo reloj: primero la esfera de frente y, si puedes, la trasera
         (y el movimiento, si está abierto). Claude lo identifica y lo valora, se genera la foto de catálogo y aparece aquí debajo, en «Por revisar».</p>
     </form>
@@ -406,7 +439,7 @@ input, textarea, select { font-size: 16px !important; }
   <button role="tab" data-vista="armario" aria-selected="true">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 4a2 2 0 0 1 2 2c0 1-1 1.5-2 2.2L3 15h18l-9-6.8"></path><path d="M3 15v1h18v-1"></path></svg>Armario</button>
   <button role="tab" data-vista="relojes" aria-selected="false">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="5.5"></circle><path d="M9 6.8 9.6 3h4.8l.6 3.8M9 17.2l.6 3.8h4.8l.6-3.8M12 9.5V12l1.6 1"></path></svg>Relojes</button>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2"></rect><path d="M3.5 12h17M12 4v16"></path></svg>Colección</button>
   <button role="tab" data-vista="looks" aria-selected="false">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7z"></path></svg>Looks</button>
   <button role="tab" data-vista="compras" aria-selected="false">
@@ -416,6 +449,7 @@ input, textarea, select { font-size: 16px !important; }
 </nav>
 
 <dialog id="figura" aria-label="Look en vertical"><div class="hoja" id="figura-contenido"></div></dialog>
+<dialog id="camiseta" aria-label="Ficha de la camiseta"><div class="hoja" id="camiseta-contenido"></div></dialog>
 <dialog id="reloj" aria-label="Ficha del reloj"><div class="hoja" id="reloj-contenido"></div></dialog>
 <dialog id="crear" aria-label="Crear tu conjunto"><div class="hoja" id="crear-contenido"></div></dialog>
 <dialog id="perfil" aria-label="Tu perfil"><div class="hoja" id="perfil-contenido"></div></dialog>
@@ -429,7 +463,7 @@ const FORMALIDAD = ["", "Deporte o casa", "Informal", "Arreglado informal", "Arr
 const ABRIGO = ["", "Muy fresco", "Fresco", "Medio", "Abrigado", "Muy abrigado"];
 const ESTADO_COLA = { en_cola: "En cola", procesando: "Generando la foto de catálogo…", error: "Error" };
 let opciones = { tipos: [], categorias: [], temporadas: [] };
-let prendas = [], estado = {}, filtro = "", busqueda = "", temporizador = null, relojes = [];
+let prendas = [], estado = {}, filtro = "", busqueda = "", temporizador = null, relojes = [], faltan = [];
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const foto = (p, cual) => `/fotos/${p.id}/${cual}?v=${encodeURIComponent(p.actualizada)}`;
@@ -449,7 +483,8 @@ const json = (metodo, cuerpo) => ({ method: metodo, headers: { "Content-Type": "
 
 async function cargar() {
   try {
-    [prendas, estado, relojes] = await Promise.all([api("/api/prendas"), api("/api/estado"), api("/api/relojes")]);
+    [prendas, estado, relojes, faltan] = await Promise.all([api("/api/prendas"), api("/api/estado"), api("/api/relojes"),
+      api("/api/camisetas/faltan")]);
   } catch (e) {
     $("#resumen").innerHTML = `<span class="error">No se ha podido cargar el armario: ${esc(e.message)}</span>`;
     return;
@@ -458,12 +493,13 @@ async function cargar() {
   const abierta = $("#hoja").open && prendas.find(p => p.id === $("#hoja-contenido").dataset.id);
   if (abierta && abierta.espalda !== $("#hoja-contenido").dataset.espalda) abrir(abierta.id, false);
   if ($("#reloj").open && !editandoReloj) pintarReloj();
+  if ($("#camiseta").open && !editandoCamiseta) pintarCamiseta();
   clearTimeout(temporizador);
   if (estado.en_cola || estado.procesando || estado.espaldas_en_proceso || estado.relojes_en_proceso) temporizador = setTimeout(cargar, 8000);
 }
 
 function pintar() {
-  const n = estado.aprobada, cola = estado.en_cola + estado.procesando;
+  const n = prendas.filter(vestible).length, cola = estado.en_cola + estado.procesando;
   $("#resumen").textContent = `${n} ${n === 1 ? "prenda" : "prendas"}${cola ? ` · ${cola} en proceso` : ""}`;
   $("#pausa").hidden = !estado.pausa;
   $("#pausa-texto").textContent = estado.pausa || "";
@@ -482,7 +518,8 @@ function pintar() {
 }
 
 function pintarArmario() {
-  const aprobadas = prendas.filter(p => p.estado === "aprobada");
+  const aprobadas = prendas.filter(vestible);
+  pintarCamisetas();
   const presentes = opciones.categorias.filter(c => aprobadas.some(p => p.ficha.categoria === c));
   pintarRelojes();
   if (filtro && !presentes.includes(filtro)) filtro = "";
@@ -506,6 +543,7 @@ function pintarArmario() {
 }
 
 function campos(f) {
+  if (f.coleccion === "futbol") return camposCamiseta(f.futbol || {});
   const sel = (nombre, lista, valor, nombres) => `<select name="${nombre}">${lista.map((v, i) => `<option value="${esc(v)}" ${v === valor ? "selected" : ""}>${esc(nombres ? nombres[i] : mayus(v))}</option>`).join("")}</select>`;
   const escala = (nombre, valor, nombres) => sel(nombre, ["1", "2", "3", "4", "5"], String(valor), [1, 2, 3, 4, 5].map(i => `${i} · ${nombres[i]}`));
   return `
@@ -523,6 +561,7 @@ function campos(f) {
 }
 
 function leerFicha(form) {
+  if (form.querySelector("[name=club]")) return { futbol: leerCamiseta(form) };
   const f = Object.fromEntries(new FormData(form).entries());
   f.formalidad = +f.formalidad; f.abrigo = +f.abrigo;
   f.textos = (f.textos || "").split("\n").map(t => t.trim()).filter(Boolean);
@@ -694,6 +733,7 @@ function bloqueEspalda(p) {
 function abrir(id, nueva = true) {
   const p = prendas.find(x => x.id === id);
   if (!p) return;
+  if (esCamiseta(p) && p.estado === "aprobada") return abrirCamiseta(id);
   if (nueva || p.espalda !== "lista") lado = "delante";
   const f = p.ficha;
   const pastillas = [f.color_principal && mayus(f.color_principal), f.temporada && mayus(f.temporada), f.tejido && mayus(f.tejido), f.estampado && mayus(f.estampado)]
@@ -806,8 +846,10 @@ function pintarElegidas() {
   $("#previas").innerHTML = elegidas.map((f, i) => `<figure class="previa">
       <img src="${URL.createObjectURL(f)}" alt="">
       ${queSubir === "reloj" && i === 0 && n > 1 ? `<span class="etiqueta">Principal</span>` : ""}
+      ${queSubir === "camiseta" && i < 2 ? `<span class="etiqueta">${i ? "Espalda" : "Delantero"}</span>` : ""}
       <button type="button" data-quitar-elegida="${i}" aria-label="Quitar esta foto">×</button></figure>`).join("");
   $("#boton-subir").textContent = !n ? "Subir" : queSubir === "reloj" ? `Subir el reloj (${n} ${n === 1 ? "foto" : "fotos"})`
+    : queSubir === "camiseta" ? (n > 2 ? "Solo dos fotos: delantero y espalda" : "Subir la camiseta")
     : `Subir ${n === 1 ? "la prenda" : `${n} prendas`}`;
 }
 function vaciarElegidas() { elegidas = []; pintarElegidas(); }
@@ -828,20 +870,30 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-anadir-reloj], nav.barra [data-vista='subir']");
   if (!b) return;
   if (b.dataset.anadirReloj !== undefined) irA("subir");
-  else if ($("#vista-relojes").hidden) return;
+  else if ($("#vista-relojes").hidden || coleccionVista !== "relojes") return;
   $('.segmento [data-que="reloj"]').click();
 }, true);
-const NOTA_ZONA = { prenda: "Una por prenda, extendida o colgada y con buena luz", reloj: "Del mismo reloj: la esfera de frente primero, con buena luz" };
+// desde Camisetas, «Añadir» abre ya en Camiseta
 document.addEventListener("click", e => {
-  const b = e.target.closest(".segmento button");
+  const b = e.target.closest("[data-anadir-camiseta], nav.barra [data-vista='subir']");
+  if (!b) return;
+  if (b.dataset.anadirCamiseta !== undefined) irA("subir");
+  else if ($("#vista-relojes").hidden || coleccionVista !== "camisetas") return;
+  $('.segmento [data-que="camiseta"]').click();
+}, true);
+const NOTA_ZONA = { prenda: "Una por prenda, extendida o colgada y con buena luz", reloj: "Del mismo reloj: la esfera de frente primero, con buena luz",
+  camiseta: "Extendida y con buena luz: el delantero y, si puedes, la espalda" };
+document.addEventListener("click", e => {
+  const b = e.target.closest("#form-subir .segmento button");
   if (!b) return;
   queSubir = b.dataset.que;
-  document.querySelectorAll(".segmento button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  document.querySelectorAll("#form-subir .segmento button").forEach(x => x.setAttribute("aria-pressed", x === b));
   $("#zona-nota").textContent = NOTA_ZONA[queSubir];
   $("#ayuda-prenda").hidden = queSubir !== "prenda";
   $("#ayuda-reloj").hidden = queSubir !== "reloj";
+  $("#ayuda-camiseta").hidden = queSubir !== "camiseta";
   pintarElegidas();
-  $("#nota").placeholder = queSubir === "reloj" ? "Nota opcional (p. ej. «era del abuelo»)" : "Nota opcional (p. ej. «la uso para trabajar»)";
+  $("#nota").placeholder = queSubir === "reloj" ? "Nota opcional (p. ej. «era del abuelo»)" : queSubir === "camiseta" ? "Nota opcional (p. ej. «me la regaló mi padre»)" : "Nota opcional (p. ej. «la uso para trabajar»)";
 });
 
 async function subirReloj(ficheros) {
@@ -863,6 +915,7 @@ $("#form-subir").onsubmit = async e => {
   const ficheros = [...elegidas];
   if (!ficheros.length) { $("#progreso").textContent = "Elige al menos una foto."; return; }
   if (queSubir === "reloj") return subirReloj(ficheros);
+  if (queSubir === "camiseta") return subirCamiseta(ficheros);
   $("#boton-subir").disabled = true;
   let hechas = 0; const fallos = [];
   for (const f of ficheros) {
@@ -1248,7 +1301,7 @@ document.addEventListener("click", async e => {
   const r = relojes.find(x => x.id === relojAbierto);
   if (t.dataset.relojAbrir) abrirReloj(t.dataset.relojAbrir);
   else if (t.dataset.cerrarReloj !== undefined) $("#reloj").close();
-  else if (t.dataset.verValor !== undefined) { verValor = !verValor; pintarArmario(); if ($("#reloj").open) pintarReloj(); }
+  else if (t.dataset.verValor !== undefined) { verValor = !verValor; pintarArmario(); if ($("#reloj").open) pintarReloj(); if ($("#camiseta").open) pintarCamiseta(); }
   else if (t.dataset.fotoReloj) { fotoReloj = +t.dataset.fotoReloj; pintarReloj(); }
   else if (t.dataset.quieroFoto !== undefined) { pidiendoFoto = true; pintarReloj(); }
   else if (t.dataset.noPedirFoto !== undefined) { pidiendoFoto = false; pintarReloj(); }
@@ -1681,13 +1734,249 @@ document.addEventListener("click", async e => {
     $("#figura").showModal();
   }
   else if (t.dataset.cerrarFigura !== undefined) $("#figura").close();
-  else if (t.dataset.lookCon) { $("#hoja").close(); $("#figura").close(); ponerFija(t.dataset.lookCon); irA("looks"); $("#peticion").focus(); }
+  else if (t.dataset.lookCon) { $("#hoja").close(); $("#figura").close(); $("#camiseta").close(); ponerFija(t.dataset.lookCon); irA("looks"); $("#peticion").focus(); }
   else if (t.dataset.borrarLook) {
     if (!confirm("¿Borrar estos looks?")) return;
     try { await api(`/api/looks/${t.dataset.borrarLook}`, { method: "DELETE" }); historial = historial.filter(x => x.id !== t.dataset.borrarLook); pintarLooks(); }
     catch (err) { alert(err.message); }
   }
 });
+
+// --- Camisetas de fútbol: prendas de la colección (ficha.coleccion = "futbol", datos en ficha.futbol) -------------
+// Solo entran en el armario y los looks las marcadas con «Me la pongo» (ficha.ponible), como en el servidor
+const esCamiseta = p => p.ficha?.coleccion === "futbol";
+const vestible = p => p.estado === "aprobada" && (!esCamiseta(p) || p.ficha.ponible === true);
+const EQUIPACION = { local: "Local", visitante: "Visitante", tercera: "Tercera", portero: "Portero", entrenamiento: "Entrenamiento", otra: "Otra" };
+const anio = t => +(String(t || "").match(/\d{4}/) || [0])[0];
+const jugadorCami = c => [c.dorsal, c.jugador && c.jugador.toLowerCase().replace(/(^|[\s'-])\p{L}/gu, l => l.toUpperCase())].filter(Boolean).join(" ");
+let coleccionVista = "relojes", filtroCamis = "", camisetaAbierta = null, editandoCamiseta = false, anadiendoFalta = false;
+
+function pintarCamisetas() {
+  const todas = prendas.filter(p => esCamiseta(p) && p.estado === "aprobada");
+  const datos = p => p.ficha.futbol || {};
+  const FILTROS = [["", "Todas", () => true], ["clubes", "Clubes", p => !datos(p).seleccion], ["selecciones", "Selecciones", p => datos(p).seleccion],
+    ["ponibles", "Me las pongo", p => p.ficha.ponible === true], ["firmadas", "Firmadas", p => datos(p).firmada]];
+  const chips = FILTROS.map(([k, t, f]) => [k, t, todas.filter(f).length]).filter(([k, , n]) => !k || n);
+  if (faltan.length) chips.push(["faltan", "Me faltan", faltan.length]);
+  if (!chips.some(([k]) => k === filtroCamis)) filtroCamis = "";
+  $("#filtros-camisetas").innerHTML = todas.length || faltan.length
+    ? chips.map(([k, t, n]) => `<button class="chip" data-filtro-camis="${k}" aria-pressed="${filtroCamis === k}">${esc(t)} · ${n}</button>`).join("") : "";
+
+  // resumen: cuántas, de cuántos equipos, por épocas y el valor (oculto, como en relojes)
+  const equipos = new Set(todas.map(p => datos(p).club));
+  const anios = todas.map(p => anio(datos(p).temporada)).filter(Boolean);
+  let vmin = 0, vmax = 0;
+  for (const p of todas) { const c = datos(p); if (c.valor_min != null && c.valor_max != null) { vmin += c.valor_min; vmax += c.valor_max; } }
+  let tiempo = "";
+  if (anios.length) {
+    const desde = Math.floor(Math.min(...anios) / 5) * 5, hasta = Math.floor(new Date().getFullYear() / 5) * 5;
+    const lustros = []; for (let l = desde; l <= hasta; l += 5) lustros.push(anios.filter(a => a >= l && a < l + 5).length);
+    const max = Math.max(...lustros);
+    tiempo = `<div class="linea-tiempo" aria-label="Camisetas por épocas">${lustros.map(n => `<i class="${n ? "on" : ""}" style="height:${Math.round(n / max * 40)}px"></i>`).join("")}</div>
+      <div class="ejes"><span>${desde}</span><span>${hasta}</span></div>`;
+  }
+  $("#resumen-camisetas").innerHTML = todas.length ? `<details class="coleccion" id="resumen-camis"${resumenCamisAbierto ? " open" : ""}>
+      <summary><span><strong>${todas.length}</strong> ${todas.length === 1 ? "camiseta" : "camisetas"} de ${equipos.size} ${equipos.size === 1 ? "equipo" : "equipos"}</span><span class="nota">Épocas y valor</span></summary>
+      ${tiempo}
+      <div class="fila-valor"><div><span class="nota">Valor de la colección</span><div class="grande">${verValor ? (vmax ? rango(vmin, vmax) : "—") : "•••••"}</div></div>
+        <button class="boton pequeno" data-ver-valor>${verValor ? "Ocultar" : "Mostrar"}</button></div>
+    </details>` : "";
+
+  const filtroF = FILTROS.find(([k]) => k === filtroCamis)?.[2];
+  const visibles = filtroCamis === "faltan" ? [] : todas.filter(filtroF || (() => true));
+  const grupos = {};
+  for (const p of visibles) (grupos[datos(p).club || "Sin equipo"] ||= []).push(p);
+  const orden = Object.entries(grupos).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "es"));
+  const tarjeta = p => {
+    const c = datos(p);
+    return `<button class="tarjeta camiseta" data-abrir="${p.id}">
+      <span class="foto"><img src="${foto(p, "catalogo")}" alt="" loading="lazy">${c.firmada ? `<span class="etiqueta">Firmada</span>` : ""}</span>
+      <span class="nombre">${esc([c.club, c.temporada].filter(Boolean).join(" · ") || p.ficha.nombre)}</span>
+      <span class="detalle">${esc([EQUIPACION[c.equipacion] !== "Otra" && EQUIPACION[c.equipacion], jugadorCami(c)].filter(Boolean).join(" · "))}</span></button>`;
+  };
+  let html = orden.map(([club, l]) => `<div class="grupo-club"><h3>${esc(club)}</h3><span class="nota">${l.length}</span></div>`
+    + l.sort((a, b) => anio(datos(a).temporada) - anio(datos(b).temporada)).map(tarjeta).join("")).join("");
+  if (!filtroCamis || filtroCamis === "faltan") html += bloqueFaltan();
+  if (!todas.length && !faltan.length && !anadiendoFalta) html = `<div class="vacio">Todavía no hay camisetas. Añádelas con el botón de abajo o desde «Añadir».</div>` + html;
+  $("#vitrina").innerHTML = html;
+}
+let resumenCamisAbierto = false;
+document.addEventListener("toggle", e => { if (e.target.id === "resumen-camis") resumenCamisAbierto = e.target.open; }, true);
+
+const CAMISETA_VACIA = `<svg width="56" height="50" viewBox="0 0 160 140" fill="none" stroke="currentColor" stroke-width="5" aria-hidden="true">
+  <path d="M60 18 L38 26 L14 50 L26 74 L40 64 L40 132 L120 132 L120 64 L134 74 L146 50 L122 26 L100 18 C96 30 64 30 60 18 Z"/></svg>`;
+function bloqueFaltan() {
+  const cabecera = `<div class="grupo-club"><h3>Me faltan</h3><span class="nota">${faltan.length || ""}</span></div>`;
+  const tarjetas = faltan.map((f, i) => `<div class="tarjeta falta-cami">
+      <span class="foto">${CAMISETA_VACIA}<button class="equis" data-faltan-quitar="${i}" aria-label="Quitar de las que faltan">×</button></span>
+      <span class="nombre">${esc([f.club, f.temporada].filter(Boolean).join(" · "))}</span>
+      <span class="detalle">${esc([EQUIPACION[f.equipacion], f.nota || "la busco"].filter(Boolean).join(" · "))}</span></div>`).join("");
+  const form = anadiendoFalta ? `<form class="ficha nueva-falta ancho" id="form-falta" style="grid-column: 1 / -1">
+      <label class="ancho">Equipo<input name="club" required maxlength="80" placeholder="Sevilla FC"></label>
+      <label>Temporada<input name="temporada" maxlength="20" placeholder="2005/06"></label>
+      <label>Equipación<select name="equipacion">${(opciones.equipaciones || ["local"]).map(e => `<option value="${e}">${esc(EQUIPACION[e] || e)}</option>`).join("")}</select></label>
+      <label class="ancho">Nota<input name="nota" maxlength="300" placeholder="La de la final de Eindhoven"></label>
+      <div class="acciones ancho"><button class="boton principal pequeno" type="submit">Añadir</button><button class="boton pequeno" type="button" data-faltan-cancelar>Cancelar</button></div>
+    </form>` : `<button class="chip" data-faltan-anadir style="grid-column: 1 / -1; justify-self: start">+ Añadir una que busco</button>`;
+  return cabecera + tarjetas + form;
+}
+async function guardarFaltan(lista) {
+  try { faltan = await api("/api/camisetas/faltan", json("PUT", { faltan: lista })); anadiendoFalta = false; }
+  catch (e) { alert(e.message); }
+  pintarCamisetas();
+}
+document.addEventListener("submit", e => {
+  if (e.target.id !== "form-falta") return;
+  e.preventDefault();
+  guardarFaltan([...faltan, Object.fromEntries(new FormData(e.target).entries())]);
+});
+
+function camposCamiseta(c) {
+  const sel = (nombre, lista, valor, nombres = {}) => `<select name="${nombre}">${lista.map(v => `<option value="${esc(v)}" ${v === valor ? "selected" : ""}>${esc(nombres[v] || mayus(v) || "—")}</option>`).join("")}</select>`;
+  const campo = (etiqueta, nombre, valor, extra = "") => `<label${extra.includes("ancho") ? ' class="ancho"' : ""}>${etiqueta}<input name="${nombre}" value="${esc(valor ?? "")}" ${extra.replace("ancho", "")}></label>`;
+  const marca = (etiqueta, nombre, valor) => `<label class="tarea" style="color: var(--texto); font-size: 14px"><input type="checkbox" name="${nombre}" ${valor ? "checked" : ""}><span>${etiqueta}</span></label>`;
+  return `
+    ${campo("Equipo", "club", c.club, "ancho required maxlength=80")}
+    ${campo("Temporada", "temporada", c.temporada, "maxlength=20")}
+    <label>Equipación${sel("equipacion", opciones.equipaciones || [], c.equipacion, EQUIPACION)}</label>
+    <label>Versión${sel("version", opciones.versiones || [], c.version)}</label>
+    ${campo("Dorsal", "dorsal", c.dorsal, "maxlength=4")}
+    ${campo("Jugador", "jugador", c.jugador, "maxlength=40")}
+    ${campo("Marca", "marca", c.marca, "maxlength=40")}
+    ${campo("Patrocinador", "patrocinador", c.patrocinador, "maxlength=80")}
+    ${campo("Competición", "competicion", c.competicion, "maxlength=80")}
+    ${campo("Talla", "talla", c.talla, "maxlength=10")}
+    <label>Estado${sel("estado", ["", ...(opciones.estados_camiseta || [])], c.estado || "")}</label>
+    ${campo("Cómo llegó", "como_llego", c.como_llego, "maxlength=120 placeholder='Regalo, Wallapop 2021…'")}
+    ${campo("Pagaste (€)", "pagado", c.pagado, "inputmode=numeric")}
+    ${marca("Es de una selección", "seleccion", c.seleccion)}
+    ${marca("Firmada", "firmada", c.firmada)}
+    <label class="ancho">Notas<textarea name="notas" maxlength="1000">${esc(c.notas || "")}</textarea></label>`;
+}
+function leerCamiseta(form) {
+  const c = Object.fromEntries(new FormData(form).entries());
+  c.seleccion = !!form.querySelector("[name=seleccion]")?.checked;
+  c.firmada = !!form.querySelector("[name=firmada]")?.checked;
+  c.pagado = c.pagado === "" ? null : +String(c.pagado).replace(",", ".");
+  return c;
+}
+
+function abrirCamiseta(id) {
+  camisetaAbierta = id; editandoCamiseta = false;
+  pintarCamiseta();
+  if (!$("#camiseta").open) { $("#camiseta").showModal(); $("#camiseta").scrollTop = 0; }
+}
+
+function pintarCamiseta(error = "") {
+  const p = prendas.find(x => x.id === camisetaAbierta);
+  if (!p) { $("#camiseta").close(); return; }
+  const c = p.ficha.futbol || {};
+  const dato = (k, v) => v || v === 0 ? `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>` : "";
+  const arriba = `<div class="arriba">
+      <button class="boton redondo" data-cami="cerrar" aria-label="Volver a las camisetas">←</button>
+      <span class="nota">${esc([c.club, c.version && c.version !== "desconocida" ? `Versión ${c.version}` : ""].filter(Boolean).join(" · "))}</span>
+      <button class="boton redondo peligro" data-cami="eliminar" aria-label="Eliminar camiseta">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg></button></div>`;
+  if (editandoCamiseta) {
+    $("#camiseta-contenido").innerHTML = `${arriba}<h2>Editar ficha</h2>
+      <form class="ficha" id="form-camiseta">${camposCamiseta(c)}</form>
+      <p class="error">${esc(error)}</p>
+      <div class="pie"><button class="boton" data-cami="cancelar">Cancelar</button><button class="boton principal" data-cami="guardar">Guardar</button></div>`;
+    return;
+  }
+  const espalda = p.espalda === "lista" ? `<span class="foto" style="aspect-ratio:1"><img src="${foto(p, "espalda")}" alt="Espalda"></span>`
+    : ["en_cola", "procesando"].includes(p.espalda) ? `<span class="foto" style="aspect-ratio:1"><span class="nota">Haciendo la foto de la espalda…</span></span>`
+    : `<label class="foto" style="aspect-ratio:1">${p.espalda === "error" ? "La espalda ha fallado: prueba con otra foto" : "+ Foto de la espalda"}<input type="file" accept="image/*" data-cami-espalda hidden></label>`;
+  const pastillas = [EQUIPACION[c.equipacion] !== "Otra" && EQUIPACION[c.equipacion], c.version && c.version !== "desconocida" && `Versión ${c.version}`,
+    c.talla && `Talla ${c.talla}`, c.estado && mayus(c.estado), c.firmada && "Firmada", c.seleccion && "Selección"].filter(Boolean);
+  const valor = c.valor_min != null ? `<section class="bloque"><h3>Valor</h3>
+      <div class="valores-reloj"><div><span>Vale hoy</span><b>${verValor ? esc(rango(c.valor_min, c.valor_max) || "—") : "•••"}</b></div>
+        ${c.pagado != null ? `<div><span>Pagaste</span><b>${verValor ? esc(rango(c.pagado, c.pagado)) : "•••"}</b></div>` : ""}</div>
+      <button class="boton pequeno" data-ver-valor style="justify-self:start">${verValor ? "Ocultar valores" : "Mostrar valores"}</button>
+      ${verValor && c.razon_valor ? `<p class="porque">${esc(c.razon_valor)}</p>` : ""}</section>` : "";
+  $("#camiseta-contenido").innerHTML = `${arriba}
+    <div class="lados-camiseta">
+      <div><span class="foto" style="aspect-ratio:1"><img src="${foto(p, "catalogo")}" alt="Delantero"></span><p class="nota">Delante</p></div>
+      <div>${espalda}<p class="nota">Detrás</p></div>
+    </div>
+    <h2>${esc([c.club, c.temporada].filter(Boolean).join(" ") || p.ficha.nombre)}</h2>
+    ${pastillas.length ? `<div class="pastillas">${pastillas.map(t => `<span class="pastilla">${esc(t)}</span>`).join("")}</div>` : ""}
+    <label class="ponible ${p.ficha.ponible ? "on" : ""}"><input type="checkbox" data-cami-ponible ${p.ficha.ponible ? "checked" : ""}>
+      <span><strong>Me la pongo</strong><small>${p.ficha.ponible ? "Está en tu armario y entra en los looks." : "Solo en la colección: no entra en el armario ni en los looks."}</small></span></label>
+    ${p.ficha.ponible ? `<button class="boton" data-look-con="${p.id}">Montar un look con ella</button>` : ""}
+    ${c.resumen ? `<p class="porque">${esc(c.resumen)}</p>` : ""}
+    <dl class="datos-reloj">${dato("Dorsal", jugadorCami(c))}${dato("Marca", c.marca)}${dato("Patrocinador", c.patrocinador)}
+      ${dato("Competición", c.competicion)}${dato("Cómo llegó", c.como_llego)}</dl>
+    ${valor}
+    ${c.notas ? `<section class="bloque"><h3>Notas</h3><p class="porque" style="white-space:pre-wrap">${esc(c.notas)}</p></section>` : ""}
+    <p class="error">${esc(error)}</p>
+    <div class="pie"><button class="boton" data-cami="editar">Editar ficha</button></div>`;
+}
+
+async function cambiarCamiseta(ficha) {
+  await api(`/api/prendas/${camisetaAbierta}`, json("PATCH", { ficha }));
+  await cargar();
+}
+document.addEventListener("click", async e => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  if (t.dataset.coleccion) {
+    coleccionVista = t.dataset.coleccion;
+    document.querySelectorAll("#que-coleccion button").forEach(b => b.setAttribute("aria-pressed", b === t));
+    $("#col-relojes").hidden = coleccionVista !== "relojes";
+    $("#col-camisetas").hidden = coleccionVista !== "camisetas";
+  }
+  else if (t.dataset.filtroCamis !== undefined) { filtroCamis = t.dataset.filtroCamis; pintarCamisetas(); }
+  else if (t.dataset.faltanAnadir !== undefined) { anadiendoFalta = true; pintarCamisetas(); $("#form-falta [name=club]").focus(); }
+  else if (t.dataset.faltanCancelar !== undefined) { anadiendoFalta = false; pintarCamisetas(); }
+  else if (t.dataset.faltanQuitar) {
+    const f = faltan[+t.dataset.faltanQuitar];
+    if (confirm(`¿Quitar ${[f.club, f.temporada].filter(Boolean).join(" ")} de las que te faltan?`)) guardarFaltan(faltan.filter(x => x !== f));
+  }
+  else if (t.dataset.cami) {
+    const que = t.dataset.cami;
+    try {
+      if (que === "cerrar") $("#camiseta").close();
+      else if (que === "editar") { editandoCamiseta = true; pintarCamiseta(); $("#camiseta").scrollTop = 0; }
+      else if (que === "cancelar") { editandoCamiseta = false; pintarCamiseta(); }
+      else if (que === "guardar") { await cambiarCamiseta({ futbol: leerCamiseta($("#form-camiseta")) }); editandoCamiseta = false; pintarCamiseta(); }
+      else if (que === "eliminar") {
+        if (!confirm("¿Eliminar esta camiseta de la colección?")) return;
+        await api(`/api/prendas/${camisetaAbierta}`, { method: "DELETE" });
+        $("#camiseta").close(); await cargar();
+      }
+    } catch (err) { pintarCamiseta(err.message); }
+  }
+});
+document.addEventListener("change", async e => {
+  if (e.target.matches("[data-cami-ponible]")) {
+    try { await cambiarCamiseta({ ponible: e.target.checked }); } catch (err) { pintarCamiseta(err.message); }
+  } else if (e.target.matches("[data-cami-espalda]") && e.target.files[0]) {
+    const datos = new FormData(); datos.append("foto", e.target.files[0]);
+    try { await api(`/api/prendas/${camisetaAbierta}/espalda`, { method: "POST", body: datos }); await cargar(); pintarCamiseta(); }
+    catch (err) { pintarCamiseta(err.message); }
+  }
+});
+
+async function subirCamiseta(ficheros) {
+  if (ficheros.length > 2) { $("#progreso").textContent = "Una camiseta lleva como mucho dos fotos: el delantero y la espalda."; return; }
+  $("#boton-subir").disabled = true;
+  $("#progreso").textContent = "Subiendo la camiseta…";
+  try {
+    const datos = new FormData();
+    datos.append("foto", ficheros[0]); datos.append("nota", $("#nota").value); datos.append("origen", "web"); datos.append("coleccion", "futbol");
+    const { id } = await api("/api/prendas", { method: "POST", body: datos });
+    if (ficheros[1]) {
+      const atras = new FormData(); atras.append("foto", ficheros[1]);
+      await api(`/api/prendas/${id}/espalda`, { method: "POST", body: atras });
+    }
+    $("#progreso").textContent = "Camiseta subida: en un par de minutos la tienes en «Por revisar».";
+  } catch (err) { $("#progreso").innerHTML = `<span class="error">${esc(err.message)}</span>`; }
+  $("#boton-subir").disabled = false;
+  $("#form-subir").reset();
+  vaciarElegidas();
+  await cargar();
+}
 
 (async () => {
   try { opciones = await api("/api/opciones"); } catch {}

@@ -84,14 +84,14 @@ def _linea_producto(ref: str, p: dict) -> str:
 
 def comprobar(armario: Armario) -> None:
     """ValueError si no hay bastante armario que analizar."""
-    if len(armario.listar(("aprobada",))) < 3:
+    if len(armario.vestibles()) < 3:
         raise ValueError("Aprueba al menos tres prendas para que haya algo que analizar")
 
 
 async def analizar(armario: Armario, perfil: str = "", hoy: date | None = None, transport=None) -> dict:
     """Hace los tres pasos, guarda el resultado y lo devuelve. IAError/Saturado si Claude no contesta."""
     comprobar(armario)
-    prendas = armario.listar(("aprobada",))
+    prendas = armario.vestibles()
     hoy = hoy or date.today()
     bloque_perfil = looks.PERFIL.format(perfil) if perfil else ""
     respuesta = await ia._preguntar(None, INSTRUCCION_ANALISIS.format(
