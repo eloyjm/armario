@@ -128,6 +128,11 @@ que le gustan o no, lo que nunca se pondría, para qué se viste) y lo que Claud
 cortes que le sientan bien). Las fotos no se guardan: Claude las mira una vez y queda la descripción, que se puede
 corregir. El perfil se guarda en `ajustes` (clave `perfil`) y va en cada petición de looks.
 
+**Reglas de estilo** (campo `reglas`, hasta 2000 caracteres, una por línea): reglas de color y proporción sacadas de
+vídeos de moda que Eloy guarda (p. ej. «con vaquero claro y camiseta crema, chaqueta marrón»). Las añade Claude Code
+por la API al analizar cada vídeo (leer el perfil, sumar las reglas y guardarlo entero) y se corrigen desde el perfil.
+Van en los looks y en «Qué te falta» como reglas a seguir al combinar colores y volúmenes, no como una dirección.
+
 **Encuentra tu estilo** (`app/estilo.py`, desde el perfil o «Qué te falta»): un cuestionario para saber hacia dónde
 quiere ir. La primera ronda son doce conjuntos de estilos muy distintos; Eloy vota cada foto (sí, regular, no) y, si
 quiere, qué le pesa (colores, corte, una prenda…) y una nota. Con los votos, Claude prepara otra ronda de ocho más

@@ -70,3 +70,18 @@ def test_texto_del_perfil():
     assert perfil.texto(perfil.limpiar({})) == ""
     assert perfil.texto(perfil.limpiar({"altura": "1,80", "cortes": "rectos"})) == "- Altura: 1,80\n- Cortes que te sientan bien: rectos"
     assert "Quién lo lleva" in looks.instruccion([], [], "x", None, date(2026, 1, 1), "- Altura: 1,80")
+
+
+def test_reglas_de_estilo_una_por_linea_y_en_los_looks(cliente, claude):
+    r = cliente.put("/api/perfil", json={"reglas": "  Vaquero claro y crema: chaqueta marrón \n\n Pantalón ancho: arriba limpio\n"})
+    assert r.json()["perfil"]["reglas"] == "Vaquero claro y crema: chaqueta marrón\nPantalón ancho: arriba limpio"
+    assert len(perfil.limpiar({"reglas": "x" * 3000})["reglas"]) == 2000
+    assert perfil.texto(perfil.leer(cliente.app.state.armario)) == (
+        "- Reglas de estilo que sigue:\n  · Vaquero claro y crema: chaqueta marrón\n  · Pantalón ancho: arriba limpio")
+    for nombre, categoria in (("Polo", "arriba"), ("Chino", "abajo")):
+        id = cliente.post("/api/prendas", files={"foto": ("p.jpg", jpeg(), "image/jpeg")}).json()["id"]
+        cliente.app.state.armario.cambiar(id, estado="aprobada", ficha={**FICHA, "nombre": nombre, "categoria": categoria})
+    claude.respuestas = [{"looks": [{"titulo": "A", "prendas": ["p1", "p2"]}]}]
+    cliente.post("/api/looks", json={"peticion": "cena"})
+    esperar_looks(cliente)
+    assert "sus reglas de estilo" in claude.vistas[-1][0] and "  · Pantalón ancho: arriba limpio" in claude.vistas[-1][0]
