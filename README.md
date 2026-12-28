@@ -70,8 +70,8 @@ foto, y si el look cambia de reloj (ver arriba) se quita, porque llevaba el de a
 
 ## Relojes
 
-La colección de relojes de la familia, que antes era la app pelucos (repo eloyjm/pelucos, ya retirado): en su propia
-pestaña, «Relojes» (un estuche de tres por fila; el resumen con el valor y el relojero va plegado). Cada reloj tiene su ficha (qué es, estado, puesta a punto, tareas para el relojero, notas y
+La colección de relojes de la familia, que antes era la app pelucos (repo eloyjm/pelucos, ya retirado): en la pestaña
+«Colección», con el selector en «Relojes» (un estuche de tres por fila; el resumen con el valor y el relojero va plegado). Cada reloj tiene su ficha (qué es, estado, puesta a punto, tareas para el relojero, notas y
 el análisis de Claude con el valor, oculto hasta pulsar «Mostrar valores») y el check **«Disponible para ponérmelo»**
 (campo `ponible`): los que esperan al relojero se desmarcan y no entran en los looks. Arriba, cuántos están
 disponibles, el valor de la colección y por dónde empezar con el relojero.
@@ -89,6 +89,25 @@ revisa en «Por revisar» (nombre, marca, modelo y si está disponible) y lo apr
 ficha (o repetirla, con lo que haya que corregir) y «Hacer las fotos de catálogo que faltan» arriba de la colección. Se
 saca de la foto original a resolución completa; si el reloj no tenía descripción para la imagen (los de pelucos),
 Claude la saca de la foto sin tocar el resto de la ficha. La original se sigue viendo en la ficha.
+
+## Camisetas de fútbol
+
+La colección de camisetas de Eloy (todas originales), en «Colección» con el selector en «Camisetas»: un resumen plegado
+(cuántas, de cuántos equipos, una barra por cada cinco años y el valor, oculto como el de los relojes), filtros
+(clubes, selecciones, las que se pone, firmadas, las que faltan) y una vitrina de dos por fila agrupada por equipo y
+ordenada por temporada. Al final, **«Me faltan»**: las que busca, sin foto (`ajustes`, clave `camisetas_faltan`;
+`GET`/`PUT /api/camisetas/faltan`).
+
+Cada camiseta es **una prenda** con `ficha.coleccion = "futbol"`: usa la misma cola, foto de catálogo, espalda y
+revisión. Sus datos van en `ficha.futbol`: los que saca Claude (`ia.identificar_camiseta` con el delantero y, si se
+subió con ella, la espalda: equipo, temporada, equipación, versión, marca, patrocinador, dorsal, jugador, competición,
+resumen y valor) y los que pone Eloy (talla, estado, firmada, cómo llegó, lo que pagó y notas). El nombre de la prenda
+sale de ahí («Sevilla FC 2005/06 · local»). **«Me la pongo»** (`ficha.ponible`): solo las marcadas entran en el
+armario, los looks y «¿Qué te falta?» (`Armario.vestibles`); el resto son solo de la colección.
+
+Se añaden en «Añadir» con el selector en «Camiseta» (el delantero y, si se quiere, la espalda) o desde la ficha la
+espalda después. En «Por revisar» y en «Editar ficha» se cambian sus datos de colección (`PATCH /api/prendas/{id}` con
+`ficha.futbol` y `ficha.ponible`).
 
 ## Qué te falta
 

@@ -1,6 +1,7 @@
 """Las prendas, en SQLite (`datos/armario.db`), y sus fotos como ficheros (`datos/fotos/<id>-original.jpg` y
-`<id>-catalogo.jpg`, y si tiene espalda `<id>-espalda-original.jpg` y `<id>-espalda.jpg`). Los relojes (la colección que
-antes era la app pelucos) en la tabla `relojes`, un JSON por reloj, y sus fotos en `datos/relojes/<id de 32 hex>`.
+`<id>-catalogo.jpg`, y si tiene espalda `<id>-espalda-original.jpg` y `<id>-espalda.jpg`). Las camisetas de fútbol
+son prendas con `ficha.coleccion = "futbol"`. Los relojes (la colección que antes era la app pelucos) en la tabla
+`relojes`, un JSON por reloj, y sus fotos en `datos/relojes/<id de 32 hex>`.
 La app es la única que escribe aquí; Jarvis y el resto pasan por la API."""
 import json
 import secrets
@@ -17,6 +18,8 @@ ALTAS_RELOJ = ("en_cola", "procesando", "pendiente", "aprobado", "error")
 # La espalda es opcional y no pasa por revisión: '' (sin espalda) → en_cola → procesando → lista (o error).
 ESTADOS_ESPALDA = ("", "en_cola", "procesando", "lista", "error")
 FOTOS = ("original", "catalogo", "espalda-original", "espalda")
+# Prendas que además son de una colección (`ficha.coleccion`): las camisetas de fútbol, con sus datos en `ficha.futbol`
+COLECCIONES = ("futbol",)
 ESQUEMA = """
 CREATE TABLE IF NOT EXISTS prendas (
     id TEXT PRIMARY KEY,
@@ -89,13 +92,16 @@ class Armario:
         p["ficha"] = json.loads(p["ficha"])
         return p
 
-    def crear(self, original: bytes, origen: str = "web", nota: str = "") -> str:
+    def crear(self, original: bytes, origen: str = "web", nota: str = "", coleccion: str = "") -> str:
+        """`coleccion`: «futbol» si es una camiseta de la colección (ver COLECCIONES)."""
         id = secrets.token_hex(16)
         self.ruta(id, "original").write_bytes(original)
         t = ahora()
+        ficha = {"coleccion": coleccion, "ponible": False} if coleccion in COLECCIONES else {}
         with closing(self._bd()) as c:
-            c.execute("INSERT INTO prendas (id, estado, nota, origen, creada, actualizada) VALUES (?, 'en_cola', ?, ?, ?, ?)",
-                      (id, nota.strip()[:500], origen, t, t))
+            c.execute("INSERT INTO prendas (id, estado, ficha, nota, origen, creada, actualizada) "
+                      "VALUES (?, 'en_cola', ?, ?, ?, ?, ?)",
+                      (id, json.dumps(ficha), nota.strip()[:500], origen, t, t))
             c.commit()
         return id
 
@@ -112,6 +118,11 @@ class Armario:
         with closing(self._bd()) as c:
             filas = c.execute(sql + " ORDER BY creada, rowid", args).fetchall()
         return [self._prenda(f) for f in filas]
+
+    def vestibles(self) -> list[dict]:
+        """Las aprobadas que se pone: las de una colección (camisetas de fútbol) solo si están marcadas como ponibles.
+        Es lo que ven los looks, las compras y el armario."""
+        return [p for p in self.listar(("aprobada",)) if not p["ficha"].get("coleccion") or p["ficha"].get("ponible") is True]
 
     def cambiar(self, id: str, **campos) -> None:
         if "ficha" in campos:

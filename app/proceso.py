@@ -111,9 +111,14 @@ async def _prenda(armario: Armario, p: dict, clave_openai: str, to) -> None:
     original = armario.ruta(id, "original").read_bytes()
     ficha = p["ficha"]
     if not ficha.get("descripcion_en"):   # al repetir se aprovecha la ficha (con lo que haya corregido Eloy)
-        # Primero el giro y después la ficha, con la foto ya derecha
+        # Primero el giro y después la ficha, con la foto ya derecha. Lo de la colección (si es una camiseta de
+        # fútbol) se conserva y se identifica antes de pagar la imagen
         derecha, rotacion = await _derecha(original)
-        ficha = {**await ia.describir(derecha), "rotacion": rotacion}
+        coleccion = {k: ficha[k] for k in ("coleccion", "ponible", "futbol") if k in ficha}
+        ficha = {**await ia.describir(derecha), "rotacion": rotacion, **coleccion}
+        if ficha.get("coleccion") == "futbol" and not ficha.get("futbol"):
+            ficha["futbol"] = await ia.identificar_camiseta([derecha, *await _espalda_derecha(armario, id)])
+            ficha["nombre"] = ia.nombre_camiseta(ficha["futbol"])
         armario.cambiar(id, ficha=ficha)
     else:
         derecha = await asyncio.to_thread(fotos.para_ia, original, ficha.get("rotacion", 0))
@@ -122,6 +127,12 @@ async def _prenda(armario: Armario, p: dict, clave_openai: str, to) -> None:
     armario.ruta(id, "catalogo").write_bytes(await asyncio.to_thread(fotos.catalogo, png))
     armario.cambiar(id, estado="pendiente", indicacion="", error="")
     log.info("Prenda %s lista: %s", id, ficha.get("nombre"))
+
+
+async def _espalda_derecha(armario: Armario, id: str) -> list[bytes]:
+    """La foto de la espalda ya derecha, si se subió con la prenda (en una camiseta, el dorsal y el nombre)."""
+    ruta = armario.ruta(id, "espalda-original")
+    return [(await _derecha(ruta.read_bytes()))[0]] if ruta.exists() else []
 
 
 async def _espalda(armario: Armario, p: dict, clave_openai: str, to) -> None:

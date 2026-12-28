@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 
 
 from . import compras, estilo, fotos, ia, looks, perfil, probador, proceso, relojes
-from .datos import ESTADOS, FOTOS, Armario
+from .datos import COLECCIONES, ESTADOS, FOTOS, Armario
 
 RAIZ = Path(__file__).resolve().parent.parent
 ESTATICOS = RAIZ / "static"
@@ -91,7 +91,8 @@ def estado(request: Request):
 @app.get("/api/opciones")
 def opciones():
     """Las listas cerradas de la ficha, para los desplegables de la web."""
-    return {"tipos": ia.TIPOS, "categorias": ia.CATEGORIAS, "temporadas": ia.TEMPORADAS}
+    return {"tipos": ia.TIPOS, "categorias": ia.CATEGORIAS, "temporadas": ia.TEMPORADAS,
+            "equipaciones": ia.EQUIPACIONES, "versiones": ia.VERSIONES, "estados_camiseta": ESTADOS_CAMISETA}
 
 
 @app.get("/api/prendas")
@@ -108,7 +109,12 @@ def ver(request: Request, id: str):
 
 
 @app.post("/api/prendas", status_code=201)
-async def subir(request: Request, foto: UploadFile = File(...), nota: str = Form(""), origen: str = Form("web")):
+async def subir(request: Request, foto: UploadFile = File(...), nota: str = Form(""), origen: str = Form("web"),
+                coleccion: str = Form("")):
+    """Una prenda nueva a la cola. `coleccion`: «futbol» si es una camiseta de la colección (su espalda, con el
+    dorsal, se sube después con POST /api/prendas/{id}/espalda)."""
+    if coleccion and coleccion not in COLECCIONES:
+        raise HTTPException(400, f"Colecciones: {', '.join(COLECCIONES)}")
     datos = await foto.read(MAX_FOTO + 1)
     if len(datos) > MAX_FOTO:
         raise HTTPException(413, "La foto pesa más de 30 MB")
@@ -117,7 +123,7 @@ async def subir(request: Request, foto: UploadFile = File(...), nota: str = Form
     except fotos.FotoError as e:
         raise HTTPException(400, str(e))
     origen = origen if origen in ("web", "jarvis", "carpeta") else "web"
-    return {"id": _armario(request).crear(original, origen=origen, nota=nota)}
+    return {"id": _armario(request).crear(original, origen=origen, nota=nota, coleccion=coleccion)}
 
 
 @app.patch("/api/prendas/{id}")
@@ -128,6 +134,19 @@ async def cambiar(request: Request, id: str):
         raise HTTPException(400, "Falta «ficha» con los campos a cambiar")
     ficha = dict(p["ficha"])
     for k, v in cambios.items():
+        if k in ("ponible", "futbol") and ficha.get("coleccion") != "futbol":
+            raise HTTPException(400, f"«{k}» solo vale para las camisetas de la colección")
+        if k == "ponible":
+            if not isinstance(v, bool):
+                raise HTTPException(400, "«ponible» tiene que ser verdadero o falso")
+            ficha[k] = v
+            continue
+        if k == "futbol":
+            if not isinstance(v, dict):
+                raise HTTPException(400, "«futbol» no tiene el formato correcto")
+            ficha[k] = _futbol({**(ficha.get("futbol") or {}), **v})
+            ficha["nombre"] = ia.nombre_camiseta(ficha[k])
+            continue
         tipo = EDITABLES.get(k)
         if not tipo:
             raise HTTPException(400, f"El campo «{k}» no se puede cambiar")
@@ -144,6 +163,42 @@ async def cambiar(request: Request, id: str):
         ficha[k] = [str(x).strip() for x in v if str(x).strip()] if tipo is list else (v.strip() if tipo is str else v)
     _armario(request).cambiar(id, ficha=ficha)
     return _prenda(request, id)
+
+
+def _futbol(d: dict) -> dict:
+    """Los datos de una camiseta tras cambiarlos a mano: lo que identifica la IA (ia.limpiar_camiseta) y lo que solo
+    sabe Eloy (talla, estado, si está firmada, cómo llegó, lo que pagó y sus notas)."""
+    if not str(d.get("club") or "").strip():
+        raise HTTPException(400, "El equipo es obligatorio")
+    texto = lambda k, n: str(d.get(k) or "").strip()[:n]
+    return {**ia.limpiar_camiseta(d), "talla": texto("talla", 10),
+            "estado": d.get("estado") if d.get("estado") in ESTADOS_CAMISETA else "",
+            "firmada": d.get("firmada") is True, "como_llego": texto("como_llego", 120),
+            "pagado": ia._euros(d.get("pagado")), "notas": texto("notas", 1000)}
+
+
+ESTADOS_CAMISETA = ("nueva", "muy buen estado", "buen estado", "usada")
+FALTAN = "camisetas_faltan"   # ajuste con la lista de las que busca Eloy (JSON)
+
+
+@app.get("/api/camisetas/faltan")
+def ver_faltan(request: Request):
+    return json.loads(_armario(request).ajuste(FALTAN, "[]"))
+
+
+@app.put("/api/camisetas/faltan")
+async def poner_faltan(request: Request):
+    """La lista entera de las que faltan: [{club, temporada, equipacion, nota}] (se sustituye)."""
+    lista = (await _json(request)).get("faltan")
+    if not isinstance(lista, list) or len(lista) > 200 or not all(isinstance(x, dict) for x in lista):
+        raise HTTPException(400, "Falta «faltan»: una lista de camisetas")
+    limpia = [{"club": str(x.get("club") or "").strip()[:80], "temporada": str(x.get("temporada") or "").strip()[:20],
+               "equipacion": x.get("equipacion") if x.get("equipacion") in ia.EQUIPACIONES else "local",
+               "nota": str(x.get("nota") or "").strip()[:300]} for x in lista]
+    if any(not x["club"] for x in limpia):
+        raise HTTPException(400, "Cada camiseta necesita el equipo")
+    _armario(request).poner_ajuste(FALTAN, json.dumps(limpia, ensure_ascii=False))
+    return limpia
 
 
 @app.post("/api/prendas/{id}/aprobar")
@@ -230,7 +285,7 @@ async def montar_looks(request: Request):
     peticion = str(datos.get("peticion") or "").strip()[:300]
     prenda = str(datos.get("prenda") or "")
     armario = _armario(request)
-    aprobadas = armario.listar(("aprobada",))
+    aprobadas = armario.vestibles()
     fija = next((p for p in aprobadas if p["id"] == prenda), None) if prenda else None
     if prenda and not fija:
         raise HTTPException(400, "Esa prenda no está en el armario")
@@ -396,7 +451,7 @@ async def conjunto_propio(request: Request):
     ids = datos.get("prendas") if isinstance(datos.get("prendas"), list) else []
     armario = _armario(request)
     try:
-        resultado = await looks.propio(armario.listar(("aprobada",)), relojes.para_looks(armario), str(datos.get("titulo") or ""),
+        resultado = await looks.propio(armario.vestibles(), relojes.para_looks(armario), str(datos.get("titulo") or ""),
                                        [str(i) for i in ids], str(datos.get("reloj") or "") or None,
                                        bool(datos.get("opinar")), perfil=perfil.texto(perfil.leer(armario)))
     except ValueError as e:
