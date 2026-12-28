@@ -57,7 +57,7 @@ def test_solo_las_ponibles_entran_en_el_armario(armario):
     assert {p["id"] for p in armario.vestibles()} == {normal, cami}
 
 
-def test_api_subir_cambiar_y_faltan(cliente):
+def test_api_subir_y_cambiar(cliente):
     assert cliente.post("/api/prendas", files={"foto": ("p.jpg", jpeg(), "image/jpeg")},
                         data={"coleccion": "sellos"}).status_code == 400
     id = cliente.post("/api/prendas", files={"foto": ("p.jpg", jpeg(), "image/jpeg")},
@@ -77,9 +77,4 @@ def test_api_subir_cambiar_y_faltan(cliente):
     assert f["futbol"]["jugador"] == "DANI ALVES" and f["futbol"]["firmada"] is True and f["futbol"]["pagado"] == 45
     assert "estado_raro" not in f["futbol"]
     assert "estados_camiseta" in cliente.get("/api/opciones").json()
-    assert cliente.get("/api/camisetas/faltan").json() == []
-    assert cliente.put("/api/camisetas/faltan", json={"faltan": [{"club": ""}]}).status_code == 400
-    r = cliente.put("/api/camisetas/faltan", json={"faltan": [{"club": "Sevilla FC", "temporada": "1993/94",
-                                                              "equipacion": "nada"}]})
-    assert r.json() == [{"club": "Sevilla FC", "temporada": "1993/94", "equipacion": "local", "nota": ""}]
-    assert cliente.get("/api/camisetas/faltan").json() == r.json()
+

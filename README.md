@@ -95,8 +95,7 @@ Claude la saca de la foto sin tocar el resto de la ficha. La original se sigue v
 La colección de camisetas de Eloy (todas originales), en «Colección» con el selector en «Camisetas»: un resumen plegado
 (cuántas, de cuántos equipos, una barra por cada cinco años y el valor, oculto como el de los relojes), filtros
 (clubes, selecciones, las que se pone, firmadas, las que faltan) y una vitrina de dos por fila agrupada por equipo y
-ordenada por temporada. Al final, **«Me faltan»**: las que busca, sin foto (`ajustes`, clave `camisetas_faltan`;
-`GET`/`PUT /api/camisetas/faltan`).
+ordenada por temporada. Al final, **«Me faltan»**: las que busca, de la lista de deseos (ver abajo).
 
 Cada camiseta es **una prenda** con `ficha.coleccion = "futbol"`: usa la misma cola, foto de catálogo, espalda y
 revisión. Sus datos van en `ficha.futbol`: los que saca Claude (`ia.identificar_camiseta` con el delantero y, si se
@@ -108,6 +107,15 @@ armario, los looks y «¿Qué te falta?» (`Armario.vestibles`); el resto son so
 Se añaden en «Añadir» con el selector en «Camiseta» (el delantero y, si se quiere, la espalda) o desde la ficha la
 espalda después. En «Por revisar» y en «Editar ficha» se cambian sus datos de colección (`PATCH /api/prendas/{id}` con
 `ficha.futbol` y `ficha.ponible`).
+
+## Lista de deseos de la colección
+
+Relojes y camisetas que Eloy quiere tener, cada uno con su foto si la hay (`app/deseos.py`): en «Colección», debajo de
+los relojes («Lista de deseos») y al final de las camisetas («Me faltan»). Se guarda en `ajustes` (clave `deseos`) y
+las fotos en `datos/deseos/<id>.jpg`. Cada deseo: tipo (`reloj` o `camiseta`), título, detalle, precio, enlace, nota y
+foto; en las camisetas el título es «Equipo · temporada» y el detalle la equipación. `GET /api/deseos`, `POST
+/api/deseos` (formulario con foto opcional), `DELETE /api/deseos/{id}` y la foto en `/deseos/{id}`. Claude Code apunta
+aquí lo que Eloy le pasa (p. ej. relojes de un vídeo, con un fotograma como foto).
 
 ## Qué te falta
 
@@ -153,6 +161,7 @@ caracteres), que los looks y «Qué te falta» usan para acercarle a ese estilo.
 | `app/datos.py` | SQLite (`datos/armario.db`) y las fotos (`datos/fotos/<id>-original.jpg`, `<id>-catalogo.jpg` y, si hay espalda, `<id>-espalda-original.jpg` y `<id>-espalda.jpg`) |
 | `app/looks.py` | Looks a partir de una petición, con los relojes disponibles y el perfil |
 | `app/relojes.py` | La colección de relojes: cambios en las fichas y los que entran en los looks |
+| `app/deseos.py` | La lista de deseos de la colección (relojes y camisetas), con sus fotos en `datos/deseos/` |
 | `app/compras.py`, `app/tiendas.py` | «Qué te falta»: el análisis con Claude y la búsqueda en Zara, Pull&Bear y Bershka |
 | `app/perfil.py` | El perfil: campos, análisis de las fotos de cara y cuerpo con Claude y el texto para los looks |
 | `static/index.html` | La web: Armario, Looks, Compras y Añadir (con lo que queda por revisar) |
