@@ -1,9 +1,11 @@
-"""Consejos de compra: qué le falta al armario (y de qué hay de más) y qué comprar en Zara, Pull&Bear y Bershka.
+"""Plan de renovación: cuánto del armario va con el estilo al que Eloy quiere ir, qué comprar y qué retirar.
 
-Tres pasos: (1) Claude mira las prendas aprobadas y el perfil y dice qué falta, con una búsqueda corta para las
-tiendas, y qué sobra; (2) se busca cada falta en las tres tiendas (tiendas.py); (3) Claude elige, de lo encontrado,
-lo que mejor va con lo que ya tiene. El resultado se guarda (ajustes, clave «compras») para volver a verlo sin
-repetir el análisis, que tarda ~1 min.
+Tres pasos: (1) Claude mira las prendas aprobadas y el perfil (con «Hacia dónde quieres ir») y dice, de cada prenda,
+si va con ese estilo, es neutra o le aleja; las piezas clave del estilo y cuáles ya tiene; qué comprar, de más a menos
+impacto (con los looks nuevos que abre y una búsqueda corta para las tiendas), y qué retirar (vender, donar o guardar);
+(2) se busca cada compra en las tres tiendas (tiendas.py); (3) Claude elige, de lo encontrado, lo que mejor va con lo
+que ya tiene. El resultado se guarda (ajustes, clave «compras») con el recuento de cada análisis (`historial`), para
+ver cómo avanza el armario; el análisis tarda unos minutos.
 """
 import asyncio
 import json
@@ -13,27 +15,41 @@ from . import ia, looks, tiendas
 from .datos import Armario
 
 MAX_FALTAN = 5
-MAX_SOBRAN = 3
+MAX_RETIRAR = 6
+MAX_CLAVE = 8
+MAX_HISTORIAL = 24
+ENCAJES = ("va", "neutra", "aleja")
+ACCIONES = ("vender", "donar", "guardar")
 MAX_PRODUCTOS = 3
 
 INSTRUCCION_ANALISIS = """\
-Eres un estilista personal. Este es el armario de un hombre (solo lo que ya tiene):
+Eres un estilista personal y vas a hacerle a este hombre un plan para renovar su armario. Esto es lo que tiene:
 {prendas}
 Hoy es {hoy} ({temporada}).
 {perfil}
-Háblale de tú. Dile, con sinceridad, qué le falta para vestir bien en su día a día y en las ocasiones normales (con su estilo, sus \\
-colores y la época que viene), y de qué tiene de más o repetido. Piensa en prendas que combinen con muchas de las que \\
-ya tiene y que le abran looks nuevos, no en caprichos sueltos. Si su perfil dice hacia dónde quiere ir, da prioridad a \
-lo que más le acerque a ese estilo.
+Háblale de tú, con sinceridad. El objetivo no es solo combinar lo que ya tiene, sino acercar su armario al estilo \
+hacia el que quiere ir (si su perfil lo dice; si no, a su estilo de ahora, mejorado).
+1. De CADA prenda suya, di si va con ese estilo («va»), si es un básico neutro que vale para todo («neutra») o si le \
+aleja de él («aleja»). No la castigues por un detalle menor, como un logo pequeño.
+2. Las piezas clave de ese estilo (de 5 a {max_clave}) y qué prendas suyas ya cubren cada una (ninguna si le falta).
+3. Qué comprar, de más a menos impacto: primero lo que más le acerque al estilo y más looks nuevos le abra con lo que \
+ya tiene; nada de caprichos sueltos. Ten en cuenta la época que viene.
+4. Qué retirar: prendas concretas suyas que le alejan del estilo o repiten otra que va mejor, y si venderla (está bien \
+y alguien pagaría por ella), donarla o guardarla para un uso concreto (deporte, estar por casa). Si no sobra nada, ninguna.
 
 Devuelve SOLO este JSON:
-{{"resumen": "dos frases sobre tu armario, hablándole de tú: qué tiene de fuerte y qué cojea",
- "faltan": [{{"que": "la prenda concreta (p. ej. «Zapatos de piel negros»)", "por_que": "una frase: para qué le sirve y \\
-qué looks le abre", "busqueda": "2 o 3 palabras para buscarla en Zara, Pull&Bear y Bershka, como lo llaman ellos \\
-(p. ej. «zapatos piel negro», «blazer», «chino recto»)", "combina": ["p3", "p7"]}}],
- "sobran": [{{"que": "qué tiene de más (p. ej. «Camisetas negras con texto»)", "por_que": "una frase"}}]}}
-En los textos, nombra sus prendas por lo que son, nunca por la referencia (p1…). Como mucho {max_faltan} en «faltan», de más a menos importante, y {max_sobran} en «sobran» (o ninguna). En \\
-«combina», las referencias de 2 a 4 prendas suyas con las que iría.\\
+{{"resumen": "dos o tres frases, hablándole de tú: cómo está su armario respecto a ese estilo y por dónde empezar",
+ "encaje": [{{"ref": "p1", "encaje": "va|neutra|aleja", "por_que": "una frase corta (vacía si es neutra)"}}],
+ "clave": [{{"pieza": "la pieza clave (p. ej. «Cargo oliva»)", "tiene": ["p3"]}}],
+ "faltan": [{{"que": "la prenda concreta (p. ej. «Cargo oliva de pernera recta»)", "por_que": "una frase: cómo le \
+acerca al estilo y qué looks le abre", "looks_nuevos": 6, "busqueda": "2 o 3 palabras para buscarla en Zara, \
+Pull&Bear y Bershka, como lo llaman ellos (p. ej. «cargo oliva», «chaqueta workwear», «chino recto»)", \
+"combina": ["p3", "p7"]}}],
+ "retirar": [{{"ref": "p5", "accion": "vender|donar|guardar", "por_que": "una frase"}}]}}
+En «encaje», todas sus prendas. En «looks_nuevos», cuántos conjuntos nuevos y buenos le abre con lo que ya tiene \
+(aproximado). En los textos, nombra sus prendas por lo que son, nunca por la referencia (p1…). Como mucho \
+{max_faltan} en «faltan», de más a menos impacto, y {max_retirar} en «retirar». En «combina», las referencias de 2 a 4 \
+prendas suyas con las que iría.\
 """
 
 INSTRUCCION_ELEGIR = """\
@@ -63,15 +79,59 @@ def _lineas(prendas: list[dict]) -> str:
     return "\n".join(looks._linea_prenda(f"p{i}", p) for i, p in enumerate(prendas, 1))
 
 
+def _refs(prendas: list[dict]) -> dict:
+    return {f"p{i}": p["id"] for i, p in enumerate(prendas, 1)}
+
+
+def _ids(lista, por_ref: dict) -> list[str]:
+    return list(dict.fromkeys(por_ref[r] for r in (str(x).strip().lower() for x in lista or []) if r in por_ref))
+
+
+def _entero(x, maximo: int = 50) -> int | None:
+    try:
+        return max(0, min(maximo, int(x)))
+    except (TypeError, ValueError):
+        return None
+
+
+def _encaje(respuesta: dict, prendas: list[dict]) -> dict:
+    """{id: {encaje, por_que}} de todas las prendas; las que Claude se deja, neutras."""
+    por_ref, encaje = _refs(prendas), {}
+    for e in respuesta.get("encaje") or []:
+        ref = str(e.get("ref") or "").strip().lower() if isinstance(e, dict) else ""
+        if ref in por_ref and e.get("encaje") in ENCAJES:
+            encaje[por_ref[ref]] = {"encaje": e["encaje"],
+                                    "por_que": "" if e["encaje"] == "neutra" else str(e.get("por_que") or "").strip()[:200]}
+    return {p["id"]: encaje.get(p["id"], {"encaje": "neutra", "por_que": ""}) for p in prendas}
+
+
+def _clave(respuesta: dict, prendas: list[dict]) -> list[dict]:
+    por_ref = _refs(prendas)
+    return [{"pieza": str(c["pieza"]).strip()[:60], "tiene": _ids(c.get("tiene"), por_ref)[:4]}
+            for c in respuesta.get("clave") or [] if isinstance(c, dict) and str(c.get("pieza") or "").strip()][:MAX_CLAVE]
+
+
+def _retirar(respuesta: dict, prendas: list[dict]) -> list[dict]:
+    por_ref, vistas, retirar = _refs(prendas), set(), []
+    for r in respuesta.get("retirar") or []:
+        ref = str(r.get("ref") or "").strip().lower() if isinstance(r, dict) else ""
+        if ref not in por_ref or por_ref[ref] in vistas:
+            continue
+        vistas.add(por_ref[ref])
+        retirar.append({"id": por_ref[ref], "accion": r.get("accion") if r.get("accion") in ACCIONES else "donar",
+                        "por_que": str(r.get("por_que") or "").strip()[:300]})
+    return retirar[:MAX_RETIRAR]
+
+
 def _faltas(respuesta: dict, prendas: list[dict]) -> list[dict]:
-    por_ref = {f"p{i}": p["id"] for i, p in enumerate(prendas, 1)}
+    por_ref = _refs(prendas)
     faltan = []
     for f in respuesta.get("faltan") or []:
         if not isinstance(f, dict) or not str(f.get("que") or "").strip():
             continue
-        combina = list(dict.fromkeys(por_ref[r] for r in (str(x).strip().lower() for x in f.get("combina") or [])
-                                     if r in por_ref))
+        combina = _ids(f.get("combina"), por_ref)
         faltan.append({"que": str(f["que"]).strip()[:80], "por_que": str(f.get("por_que") or "").strip()[:300],
+                       "looks_nuevos": _entero(f.get("looks_nuevos")),
                        "busqueda": " ".join(str(f.get("busqueda") or f["que"]).split()[:4])[:60],
                        "combina": combina[:4], "productos": []})
     return faltan[:MAX_FALTAN]
@@ -96,10 +156,9 @@ async def analizar(armario: Armario, perfil: str = "", hoy: date | None = None, 
     bloque_perfil = looks.PERFIL.format(perfil) if perfil else ""
     respuesta = await ia._preguntar(None, INSTRUCCION_ANALISIS.format(
         prendas=_lineas(prendas), hoy=hoy.isoformat(), temporada=looks.temporada(hoy), perfil=bloque_perfil,
-        max_faltan=MAX_FALTAN, max_sobran=MAX_SOBRAN))
+        max_faltan=MAX_FALTAN, max_retirar=MAX_RETIRAR, max_clave=MAX_CLAVE))
     faltan = _faltas(respuesta, prendas)
-    sobran = [{"que": str(s.get("que")).strip()[:80], "por_que": str(s.get("por_que") or "").strip()[:300]}
-              for s in respuesta.get("sobran") or [] if isinstance(s, dict) and s.get("que")][:MAX_SOBRAN]
+    encaje = _encaje(respuesta, prendas)
 
     # Las tiendas, de dos en dos faltas para no lanzar treinta peticiones a la vez
     encontrados = []
@@ -127,7 +186,12 @@ async def analizar(armario: Armario, perfil: str = "", hoy: date | None = None, 
                 if len(destino) < MAX_PRODUCTOS and all(d["url"] != p["url"] for d in destino):
                     destino.append({**p, "por_que": str(x.get("por_que") or "").strip()[:200]})
 
-    resultado = {"fecha": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                 "resumen": str(respuesta.get("resumen") or "").strip()[:400], "faltan": faltan, "sobran": sobran}
+    fecha = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    recuento = {k: sum(1 for e in encaje.values() if e["encaje"] == k) for k in ENCAJES}
+    antes = (leer(armario) or {}).get("historial") or []
+    resultado = {"fecha": fecha, "resumen": str(respuesta.get("resumen") or "").strip()[:500],
+                 "encaje": encaje, "recuento": recuento, "clave": _clave(respuesta, prendas),
+                 "faltan": faltan, "retirar": _retirar(respuesta, prendas),
+                 "historial": (antes + [{"fecha": fecha, **recuento}])[-MAX_HISTORIAL:]}
     armario.poner_ajuste("compras", json.dumps(resultado, ensure_ascii=False))
     return resultado

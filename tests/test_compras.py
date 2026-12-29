@@ -81,24 +81,51 @@ def test_analizar(armario, claude, monkeypatch):
         return PRODUCTOS if "zapatos" in consulta else []
     monkeypatch.setattr(tiendas, "buscar", buscar)
     claude.respuestas = [
-        {"resumen": "Mucha camiseta.", "faltan": [
+        {"resumen": "Mucha camiseta.",
+         "encaje": [{"ref": "p1", "encaje": "va", "por_que": "Boxy."}, {"ref": "P2", "encaje": "aleja", "por_que": "Logo."},
+                    {"ref": "p3", "encaje": "neutra", "por_que": "Sobra"}, {"ref": "p4", "encaje": "rarísima"},
+                    {"ref": "p99", "encaje": "va"}],
+         "clave": [{"pieza": "Cargo oliva", "tiene": []}, {"pieza": "Camiseta boxy", "tiene": ["p1", "p99"]}, {"pieza": ""}],
+         "faltan": [
             {"que": "Zapatos de piel negros", "por_que": "Para arreglarse.", "busqueda": "zapatos piel negro",
-             "combina": ["p1", "P2", "p99"]},
-            {"que": "Blazer", "por_que": "Capa.", "busqueda": "blazer", "combina": []}, "basura"],
-         "sobran": [{"que": "Camisetas negras", "por_que": "Muchas."}]},
+             "combina": ["p1", "P2", "p99"], "looks_nuevos": "7"},
+            {"que": "Blazer", "por_que": "Capa.", "busqueda": "blazer", "combina": [], "looks_nuevos": "muchos"}, "basura"],
+         "retirar": [{"ref": "p2", "accion": "vender", "por_que": "Te aleja."}, {"ref": "p2", "accion": "donar"},
+                     {"ref": "p3", "accion": "quemar"}, {"ref": "p77"}]},
         {"elecciones": [{"falta": 1, "productos": [{"ref": "c2", "por_que": "Con el chino."}, {"ref": "c9"},
                                                      {"ref": "c2"}]}]},
     ]
     r = asyncio.run(compras.analizar(armario, "- Estilo: urbano"))
     assert buscadas == ["zapatos piel negro", "blazer"]
     f = r["faltan"][0]
-    assert f["combina"] == ids[:2] and [p["url"] for p in f["productos"]] == ["u2"]
+    assert f["combina"] == ids[:2] and [p["url"] for p in f["productos"]] == ["u2"] and f["looks_nuevos"] == 7
     assert f["productos"][0]["por_que"] == "Con el chino." and r["faltan"][1]["productos"] == []
-    assert r["sobran"] == [{"que": "Camisetas negras", "por_que": "Muchas."}] and r["resumen"] == "Mucha camiseta."
+    assert r["faltan"][1]["looks_nuevos"] is None and r["resumen"] == "Mucha camiseta."
+    assert r["encaje"] == {ids[0]: {"encaje": "va", "por_que": "Boxy."}, ids[1]: {"encaje": "aleja", "por_que": "Logo."},
+                           ids[2]: {"encaje": "neutra", "por_que": ""}, ids[3]: {"encaje": "neutra", "por_que": ""}}
+    assert r["recuento"] == {"va": 1, "neutra": 2, "aleja": 1}
+    assert r["clave"] == [{"pieza": "Cargo oliva", "tiene": []}, {"pieza": "Camiseta boxy", "tiene": [ids[0]]}]
+    assert r["retirar"] == [{"id": ids[1], "accion": "vender", "por_que": "Te aleja."},
+                            {"id": ids[2], "accion": "donar", "por_que": ""}]
+    assert r["historial"] == [{"fecha": r["fecha"], "va": 1, "neutra": 2, "aleja": 1}]
     analisis, eleccion = claude.vistas[0][0], claude.vistas[1][0]
     assert "Prenda 0" in analisis and "Quién lo lleva" in analisis and "- Estilo: urbano" in analisis
     assert "c1: Zara · Zapato piel · Negro · 59,95" in eleccion and "(no se ha encontrado nada)" in eleccion
     assert compras.leer(armario) == r                                    # queda guardado
+
+
+def test_el_historial_se_va_sumando(armario, claude, monkeypatch):
+    ids = prendas_aprobadas(armario)
+
+    async def nada(consulta, transport=None):
+        return []
+    monkeypatch.setattr(tiendas, "buscar", nada)
+    claude.respuestas = [{"resumen": "x", "encaje": [{"ref": "p1", "encaje": "aleja"}]},
+                         {"resumen": "y", "encaje": [{"ref": "p1", "encaje": "va"}, {"ref": "p2", "encaje": "va"}]}]
+    asyncio.run(compras.analizar(armario))
+    r = asyncio.run(compras.analizar(armario))
+    assert [(h["va"], h["aleja"]) for h in r["historial"]] == [(0, 1), (2, 0)]
+    assert r["encaje"][ids[0]]["encaje"] == "va" and r["retirar"] == [] and r["clave"] == []
 
 
 def test_analizar_sin_productos_no_pregunta_dos_veces(armario, claude, monkeypatch):
@@ -107,7 +134,7 @@ def test_analizar_sin_productos_no_pregunta_dos_veces(armario, claude, monkeypat
     async def nada(consulta, transport=None):
         return []
     monkeypatch.setattr(tiendas, "buscar", nada)
-    claude.respuestas = [{"resumen": "x", "faltan": [{"que": "Blazer", "busqueda": "blazer"}], "sobran": []}]
+    claude.respuestas = [{"resumen": "x", "faltan": [{"que": "Blazer", "busqueda": "blazer"}]}]
     r = asyncio.run(compras.analizar(armario))
     assert len(claude.vistas) == 1 and r["faltan"][0]["productos"] == []
 
@@ -132,7 +159,7 @@ def test_api_compras(cliente, claude, monkeypatch):
     claude.respuestas = [ia.Saturado("Claude no está disponible ahora mismo.")]
     assert cliente.post("/api/compras").status_code == 202
     assert "Prueba en un minuto" in _esperar(cliente)["error"]
-    claude.respuestas = [{"resumen": "Bien.", "faltan": [], "sobran": []}]
+    claude.respuestas = [{"resumen": "Bien.", "faltan": []}]
     r = cliente.post("/api/compras")
     assert r.status_code == 202 and r.json()["analizando"] and r.json()["error"] == ""
     assert _esperar(cliente)["compras"]["resumen"] == "Bien."

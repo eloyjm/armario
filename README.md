@@ -110,7 +110,7 @@ revisión. Sus datos van en `ficha.futbol`: los que saca Claude (`ia.identificar
 subió con ella, la espalda: equipo, temporada, equipación, versión, marca, patrocinador, dorsal, jugador, competición,
 resumen y valor) y los que pone Eloy (talla, estado, firmada, cómo llegó, lo que pagó y notas). El nombre de la prenda
 sale de ahí («Sevilla FC 2005/06 · local»). **«Me la pongo»** (`ficha.ponible`): solo las marcadas entran en el
-armario, los looks y «¿Qué te falta?» (`Armario.vestibles`); el resto son solo de la colección.
+armario, los looks y el plan de renovación (`Armario.vestibles`); el resto son solo de la colección.
 
 Se añaden en «Añadir» con el selector en «Camiseta» (el delantero y, si se quiere, la espalda) o desde la ficha la
 espalda después. En «Por revisar» y en «Editar ficha» se cambian sus datos de colección (`PATCH /api/prendas/{id}` con
@@ -125,13 +125,21 @@ foto; en las camisetas el título es «Equipo · temporada» y el detalle la equ
 /api/deseos` (formulario con foto opcional), `DELETE /api/deseos/{id}` y la foto en `/deseos/{id}`. Claude Code apunta
 aquí lo que Eloy le pasa (p. ej. relojes de un vídeo, con un fotograma como foto).
 
-## Qué te falta
+## Plan de renovación
 
-En la vista Armario, «¿Qué te falta?»: Claude mira las prendas aprobadas y el perfil y dice qué falta (hasta 5, con
-las prendas suyas con las que combinaría) y de qué hay de más; cada falta se busca en Zara, Pull&Bear y Bershka
-(`app/tiendas.py`, ropa de hombre de la tienda de España) y Claude elige hasta 3 productos que combinen con lo que ya
-tiene, con precio, foto y enlace. Tarda unos minutos, así que va en segundo plano (el móvil corta las peticiones
-largas) y la web pregunta cada 5 s; el último análisis se guarda (`ajustes`, clave `compras`).
+En la pestaña «Compras», «Tu plan de renovación»: Claude compara las prendas aprobadas con el estilo al que Eloy quiere
+llegar («Hacia dónde quieres ir» del perfil; si no lo hay, su estilo de ahora) y devuelve:
+- de cada prenda, si **va** con ese estilo, es **neutra** (un básico que vale para todo) o le **aleja**, con el
+  porqué; arriba sale el % que va (y el del plan anterior) con una barra de las tres, y cada ficha de prenda lo dice;
+- las **piezas clave** del estilo (5 a 8) y cuáles ya tiene, con sus fotos;
+- **qué comprar, por orden** (hasta 5, de más a menos impacto, con los looks nuevos que abre y las prendas suyas con
+  las que combina); cada una se busca en Zara, Pull&Bear y Bershka (`app/tiendas.py`, ropa de hombre de la tienda de
+  España) y Claude elige hasta 3 productos que combinen con lo que ya tiene, con precio, foto y enlace;
+- **qué retirar** (hasta 6 prendas concretas que le alejan o repiten otra mejor): vender, donar o guardar.
+
+Tarda unos minutos, así que va en segundo plano (el móvil corta las peticiones largas) y la web pregunta cada 5 s. El
+último plan se guarda (`ajustes`, clave `compras`) con el recuento de cada análisis (`historial`, los 24 últimos),
+para ver cómo avanza el armario.
 
 Las tiendas no tienen API pública: se usa la misma búsqueda que sus webs (Inditex, `itxrest`). Si una tienda cambia
 su web o la bloquea, sale vacía y las otras siguen. La foto del producto es la de su primer color.
@@ -147,13 +155,13 @@ corregir. El perfil se guarda en `ajustes` (clave `perfil`) y va en cada petici�
 **Reglas de estilo** (campo `reglas`, hasta 2000 caracteres, una por línea): reglas de color y proporción sacadas de
 vídeos de moda que Eloy guarda (p. ej. «con vaquero claro y camiseta crema, chaqueta marrón»). Las añade Claude Code
 por la API al analizar cada vídeo (leer el perfil, sumar las reglas y guardarlo entero) y se corrigen desde el perfil.
-Van en los looks y en «Qué te falta» como reglas a seguir al combinar colores y volúmenes, no como una dirección.
+Van en los looks y en el plan de renovación como reglas a seguir al combinar colores y volúmenes, no como una dirección.
 
-**Encuentra tu estilo** (`app/estilo.py`, desde el perfil o «Qué te falta»): un cuestionario para saber hacia dónde
+**Encuentra tu estilo** (`app/estilo.py`, desde el perfil o el plan de renovación): un cuestionario para saber hacia dónde
 quiere ir. La primera ronda son doce conjuntos de estilos muy distintos; Eloy vota cada foto (sí, regular, no) y, si
 quiere, qué le pesa (colores, corte, una prenda…) y una nota. Con los votos, Claude prepara otra ronda de ocho más
 afinada, y así las que quiera; con «Ya lo tengo» escribe «Hacia dónde quieres ir» en el perfil (campo `rumbo`, hasta 800
-caracteres), que los looks y «Qué te falta» usan para acercarle a ese estilo. Las fotos las crea OpenAI de cero
+caracteres), que los looks y el plan de renovación usan para acercarle a ese estilo. Las fotos las crea OpenAI de cero
 (images/generations, calidad baja, menos de 1 céntimo) con un modelo de su complexión, en segundo plano; van en
 `datos/estilo/` y el estado en `ajustes` (clave `estilo`).
 
@@ -171,7 +179,7 @@ caracteres), que los looks y «Qué te falta» usan para acercarle a ese estilo.
 | `app/relojes.py` | La colección de relojes: cambios en las fichas y los que entran en los looks |
 | `app/correas.py` | Otras correas para un reloj: propuestas de Claude y la foto redibujada con cada una (OpenAI) |
 | `app/deseos.py` | La lista de deseos de la colección (relojes y camisetas), con sus fotos en `datos/deseos/` |
-| `app/compras.py`, `app/tiendas.py` | «Qué te falta»: el análisis con Claude y la búsqueda en Zara, Pull&Bear y Bershka |
+| `app/compras.py`, `app/tiendas.py` | Plan de renovación: el análisis con Claude (encaje, piezas clave, qué comprar y qué retirar) y la búsqueda en Zara, Pull&Bear y Bershka |
 | `app/perfil.py` | El perfil: campos, análisis de las fotos de cara y cuerpo con Claude y el texto para los looks |
 | `static/index.html` | La web: Armario, Looks, Compras y Añadir (con lo que queda por revisar) |
 | `static/logo.svg`, `icono-*.png`, `manifest.webmanifest` | Logo (percha con el punto ocre), iconos para el móvil; servidos en `/estaticos/` |
