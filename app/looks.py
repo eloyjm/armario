@@ -81,7 +81,7 @@ NUEVA_PLAN = '"n1"'
 NUEVA_RUMBO = ('{"que": "la prenda concreta (p. ej. «Cargo oliva de pernera recta»)", "busqueda": "2 o 3 palabras para '
                'buscarla en las tiendas, como lo llaman ellas (p. ej. «cargo oliva»)"}')
 CATEGORIAS_NUEVA = ("arriba", "capa", "abajo", "calzado", "accesorio")
-UNICAS = ("abajo", "calzado")   # de estas, una por look"
+UNICAS = ("abajo", "calzado")   # de estas, una por look
 
 
 def temporada(hoy: date) -> str:
