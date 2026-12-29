@@ -67,9 +67,42 @@ h1, h2, h3 { margin: 0; }
 .producto .nombre { font-size: 14px; font-weight: 500; line-height: 1.25; }
 .producto .precio { font-size: 14px; font-weight: 700; }
 .producto small { font-size: 12px; color: var(--tenue); line-height: 1.35; }
-.sobra { background: var(--suave); border-radius: 14px; padding: 12px 12px; display: grid; gap: 4px; }
-.sobra strong { font-size: 14px; }
-.sobra span { font-size: 14px; color: var(--tenue); }
+/* plan de renovación */
+.encaje-armario { background: var(--suave); border-radius: 18px; padding: 16px; display: grid; gap: 12px; }
+.encaje-armario .grande { font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
+.barra-encaje { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--linea); }
+.barra-encaje i { display: block; }
+.barra-encaje .va, .leyenda .va::before { background: var(--verde); }
+.barra-encaje .neutra, .leyenda .neutra::before { background: #c9c4b8; }
+.barra-encaje .aleja, .leyenda .aleja::before { background: var(--ocre); }
+.leyenda { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--tenue); }
+.leyenda span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+.claves { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.claves li { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.claves .marca { width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.claves .si .marca { background: var(--verde); color: #fff; }
+.claves .no .marca { border: 1.5px dashed var(--tenue); color: var(--tenue); }
+.claves .pieza { flex: 1; font-size: 14px; font-weight: 500; }
+.claves .no .pieza { color: var(--tenue); }
+.claves .minis { display: flex; gap: 4px; }
+.claves .mini, .retirar .mini, .grupo-encaje .mini { width: 40px; height: 48px; padding: 0; border: 0; border-radius: 8px; background: var(--suave); overflow: hidden; flex: none; }
+.claves .mini img, .retirar .mini img, .grupo-encaje .mini img { width: 100%; height: 100%; object-fit: cover; mix-blend-mode: multiply; display: block; }
+.falta h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.falta h3 small { flex: none; font-size: 12px; font-weight: 700; color: var(--verde); background: #e4ebe6; border-radius: 999px; padding: 2px 8px; }
+.retirar { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: start; }
+.retirar .mini { width: 56px; height: 68px; border-radius: 12px; }
+.retirar strong { font-size: 14px; display: block; }
+.retirar .accion { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 8px; margin: 4px 0; background: var(--suave); }
+.retirar .accion.vender { background: #e4ebe6; color: var(--verde); }
+.retirar span:last-child { font-size: 14px; color: var(--tenue); display: block; }
+.grupo-encaje { display: grid; gap: 8px; }
+.grupo-encaje h4 { margin: 0; font-size: 14px; font-weight: 500; }
+.grupo-encaje div { display: flex; flex-wrap: wrap; gap: 4px; }
+.encaje-prenda { font-size: 14px; margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--suave); }
+.encaje-prenda b { font-weight: 700; }
+.encaje-prenda.va b { color: var(--verde); }
+.encaje-prenda.aleja { background: var(--ocre-suave); }
+.encaje-prenda.aleja b { color: var(--ocre-texto); }
 /* relojes */
 /* la colección como un estuche: pequeños, cuadrados, sobre el crema */
 .rejilla.estuche { grid-template-columns: repeat(3, 1fr); gap: 12px 8px; }
@@ -781,6 +814,7 @@ function abrir(id, nueva = true) {
       <h2>${esc(f.nombre)}</h2>
       ${f.corte ? `<p class="nota" style="font-size: 14px; color: #4c4a44">${esc(mayus(f.corte))}</p>` : ""}
       <div class="pastillas">${pastillas}</div>
+      ${lineaEncaje(p.id)}
       <button class="boton principal" data-look-con="${p.id}" style="justify-self: stretch">Montar un look con esta prenda</button>
       <div class="medidas">
         <div class="medida"><span>Formalidad · ${esc(FORMALIDAD[f.formalidad] || "")}</span>${barras(f.formalidad, "verde")}</div>
@@ -1113,39 +1147,74 @@ function verFigura(tanda, n) {
   $("#figura-contenido").scrollTop = 0;
 }
 
-// --- Qué te falta: análisis del armario y productos de Zara, Pull&Bear y Bershka (el último se guarda) ---------
+// --- Plan de renovación: cuánto del armario va con tu estilo, qué comprar y qué retirar (el último se guarda) ------
 let comprasDatos = null, analizando = false;
 const TIENDAS = { zara: "Zara", pullandbear: "Pull&Bear", bershka: "Bershka" };
 const euros = n => n == null ? "" : n.toLocaleString("es-ES", { style: "currency", currency: "EUR" });
+const ENCAJE = { va: "Va con tu estilo", neutra: "Neutra", aleja: "Te aleja de tu estilo" };
+const ACCION = { vender: "Vender", donar: "Donar", guardar: "Guardar" };
+const fechaCorta = f => new Date(f).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
+
+// En la ficha de la prenda: qué dijo el último plan de ella
+function lineaEncaje(id) {
+  const e = comprasDatos?.encaje?.[id];
+  if (!e) return "";
+  return `<p class="encaje-prenda ${e.encaje}"><b>${ENCAJE[e.encaje]}</b>${e.por_que ? ` · ${esc(e.por_que)}` : ""}</p>`;
+}
 
 function pintarCompras(error = "") {
   const c = comprasDatos;
   const prenda = id => prendas.find(p => p.id === id);
+  const mini = p => `<button class="mini" data-abrir="${p.id}" title="${esc(p.ficha.nombre)}" aria-label="${esc(p.ficha.nombre)}"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></button>`;
   const producto = p => `<a class="producto" href="${esc(p.url)}" target="_blank" rel="noopener">
       <img src="${esc(p.foto)}" alt="" loading="lazy" referrerpolicy="no-referrer">
       <span class="tienda">${esc(TIENDAS[p.tienda] || p.tienda)}</span>
       <span class="nombre">${esc(p.nombre)}</span>
       <span class="precio">${euros(p.precio)}</span>
       ${p.por_que ? `<small>${esc(p.por_que)}</small>` : ""}</a>`;
-  const falta = f => `<section class="falta">
-      <h3>${esc(f.que)}</h3>
+  const falta = (f, i) => `<section class="falta">
+      <h3><span>${i + 1}. ${esc(f.que)}</span>${f.looks_nuevos ? `<small>+${f.looks_nuevos} looks</small>` : ""}</h3>
       <p class="porque">${esc(f.por_que)}</p>
       ${f.combina.map(prenda).filter(Boolean).length ? `<div class="combina"><span>Combina con</span>${f.combina.map(prenda).filter(Boolean).map(p =>
         `<button class="mini" data-abrir="${p.id}" title="${esc(p.ficha.nombre)}" aria-label="${esc(p.ficha.nombre)}"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
       ${f.productos.length ? `<div class="productos">${f.productos.map(producto).join("")}</div>`
         : `<p class="nota">No he encontrado nada que valga ahora en las tres tiendas.</p>`}
     </section>`;
+
+  let plan = "";
+  if (c) {
+    const n = c.recuento, total = n.va + n.neutra + n.aleja || 1, pc = k => Math.round(n[k] / total * 100);
+    const previo = c.historial.length > 1 ? c.historial[c.historial.length - 2] : null;
+    const pcPrevio = previo ? Math.round(previo.va / ((previo.va + previo.neutra + previo.aleja) || 1) * 100) : null;
+    const grupo = k => {
+      const ps = Object.entries(c.encaje).filter(([, e]) => e.encaje === k).map(([id]) => prenda(id)).filter(Boolean);
+      return ps.length ? `<div class="grupo-encaje"><h4>${ENCAJE[k]} · ${ps.length}</h4><div>${ps.map(mini).join("")}</div></div>` : "";
+    };
+    const retirar = c.retirar.map(r => [r, prenda(r.id)]).filter(([, p]) => p);
+    plan = `
+      <div class="encaje-armario">
+        <div><div class="grande">${pc("va")} %</div><span class="nota">de tu armario va con tu estilo (${n.va} de ${total} prendas)${pcPrevio != null ? ` · el ${fechaCorta(previo.fecha)} era el ${pcPrevio} %` : ""}</span></div>
+        <div class="barra-encaje" role="img" aria-label="${n.va} van, ${n.neutra} neutras, ${n.aleja} te alejan">${["va", "neutra", "aleja"].map(k => `<i class="${k}" style="width:${pc(k)}%"></i>`).join("")}</div>
+        <div class="leyenda"><span class="va">Van · ${n.va}</span><span class="neutra">Neutras · ${n.neutra}</span><span class="aleja">Te alejan · ${n.aleja}</span></div>
+      </div>
+      <p class="porque resumen-compras" tabindex="0" title="Tócalo para leerlo entero">${esc(c.resumen)}</p>
+      ${c.clave.length ? `<section class="falta"><h3>Las piezas clave de tu estilo</h3><ul class="claves">${c.clave.map(k => {
+        const ps = k.tiene.map(prenda).filter(Boolean);
+        return `<li class="${ps.length ? "si" : "no"}"><span class="marca">${ps.length ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>` : ""}</span><span class="pieza">${esc(k.pieza)}</span>${ps.length ? `<span class="minis">${ps.map(mini).join("")}</span>` : `<span class="nota">Te falta</span>`}</li>`;
+      }).join("")}</ul></section>` : ""}
+      ${c.faltan.length ? `<h2 class="seccion" style="margin-top: 8px">Qué comprar, por orden</h2>${c.faltan.map(falta).join("")}` : ""}
+      ${retirar.length ? `<h2 class="seccion" style="margin-top: 8px">Qué retirar</h2><section class="falta">${retirar.map(([r, p]) => `<div class="retirar">${mini(p)}<div><strong>${esc(p.ficha.nombre)}</strong><span class="accion ${r.accion}">${ACCION[r.accion]}</span><span>${esc(r.por_que)}</span></div></div>`).join("")}</section>` : ""}
+      <details class="coleccion"><summary><span>Cómo encaja cada prenda</span><span class="nota">Ver</span></summary>${["va", "neutra", "aleja"].map(grupo).join("")}</details>
+      <p class="nota">Plan del ${new Date(c.fecha).toLocaleString("es-ES", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. Precios y existencias de ese momento.</p>`;
+  }
   $("#compras-contenido").innerHTML = `
-    <h2 class="seccion">¿Qué te falta?</h2>
-    ${perfilDatos && !perfilDatos.perfil.rumbo ? `<div class="entrada-estilo"><strong>¿Quieres renovar tu estilo?</strong><p class="nota">Vota unas fotos de conjuntos y Claude encuentra hacia dónde quieres ir; luego lo que te falta te lleva hacia ahí.</p><div><button class="boton pequeno" data-abrir-estilo>Encontrar mi estilo</button></div></div>` : ""}
+    <h2 class="seccion">Tu plan de renovación</h2>
+    ${perfilDatos && !perfilDatos.perfil.rumbo ? `<div class="entrada-estilo"><strong>¿Hacia dónde quieres ir?</strong><p class="nota">Vota unas fotos de conjuntos y Claude encuentra el estilo al que quieres llegar; el plan te lleva hacia ahí.</p><div><button class="boton pequeno" data-abrir-estilo>Encontrar mi estilo</button></div></div>` : ""}
     ${analizando ? `<div class="cargando"><i></i>Claude está mirando tu armario y buscando en Zara, Pull&amp;Bear y Bershka… (unos minutos; puedes salir y volver)</div>` : ""}
-    ${!c && !analizando ? `<p class="nota" style="font-size: 14px">Claude mira tus prendas y tu perfil, te dice qué te falta y de qué tienes de más, y busca en Zara, Pull&amp;Bear y Bershka lo que mejor combina con lo que ya tienes.</p>` : ""}
-    ${c ? `<p class="porque resumen-compras" tabindex="0" title="Tócalo para leerlo entero">${esc(c.resumen)}</p>
-      ${c.faltan.map(falta).join("")}
-      ${c.sobran.length ? `<section class="falta"><h3>De esto tienes de más</h3>${c.sobran.map(s => `<div class="sobra"><strong>${esc(s.que)}</strong><span>${esc(s.por_que)}</span></div>`).join("")}</section>` : ""}
-      <p class="nota">Análisis del ${new Date(c.fecha).toLocaleString("es-ES", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. Precios y existencias de ese momento.</p>` : ""}
+    ${!c && !analizando ? `<p class="nota" style="font-size: 14px">Claude compara tu armario con el estilo al que quieres llegar: cuánto encaja ya, las piezas clave que te faltan, qué comprar primero (con lo que encuentra en Zara, Pull&amp;Bear y Bershka) y qué retirar.</p>` : ""}
+    ${plan}
     <p class="error">${esc(error)}</p>
-    <button class="boton ${c ? "" : "principal"}" id="analizar-compras" ${analizando ? "disabled" : ""}>${c ? "Volver a analizar" : "Analizar mi armario"}</button>`;
+    <button class="boton ${c ? "" : "principal"}" id="analizar-compras" ${analizando ? "disabled" : ""}>${c ? "Actualizar el plan" : "Hacer mi plan"}</button>`;
 }
 
 // El análisis va en segundo plano en el servidor: se pide y se pregunta cada pocos segundos hasta que acaba
@@ -1582,7 +1651,7 @@ function bloqueEstilo() {
   const rumbo = perfilDatos.perfil.rumbo;
   return `<section class="bloque-perfil">
     <h3>Hacia dónde quieres ir</h3>
-    <p class="nota">Vota fotos de conjuntos de estilos distintos y Claude va afinando hasta escribir el estilo que buscas. Los looks y «Qué te falta» te llevan hacia ahí.</p>
+    <p class="nota">Vota fotos de conjuntos de estilos distintos y Claude va afinando hasta escribir el estilo que buscas. Los looks y el plan de renovación te llevan hacia ahí.</p>
     ${rumbo ? `<label class="ancho"><textarea name="rumbo" maxlength="800" rows="6">${esc(rumbo)}</textarea></label>` : ""}
     <div><button type="button" class="boton pequeno" data-abrir-estilo>${rumbo ? "Volver al cuestionario" : "Encontrar mi estilo"}</button></div>
   </section>`;
@@ -1594,7 +1663,7 @@ function bloqueReglas() {
   const editar = editandoReglas || !reglas.length;
   return `<section class="bloque-perfil">
     <h3>Reglas de estilo</h3>
-    <p class="nota">Reglas de color y proporción. Claude las sigue al montar los looks y en «Qué te falta».</p>
+    <p class="nota">Reglas de color y proporción. Claude las sigue al montar los looks y en el plan de renovación.</p>
     ${editar
       ? `<label class="ancho">Una regla por línea<textarea name="reglas" maxlength="2000" rows="${Math.min(14, reglas.length * 2 + 3)}" placeholder="p. ej. Con vaquero claro y camiseta crema, chaqueta marrón">${esc(reglas.join("\n"))}</textarea></label>`
       : `<ul class="reglas">${reglas.map(r => `<li>${esc(r)}</li>`).join("")}</ul>
@@ -1720,7 +1789,7 @@ function pintarEstilo(error = "") {
     </article>`;
   let cuerpo;
   if (estiloRumbo) cuerpo = `<h3 style="font-size: 16px">Tu estilo</h3><p class="lectura">${esc(estiloRumbo)}</p>
-      <p class="nota">Guardado en tu perfil, en «Hacia dónde quieres ir». Puedes corregirlo ahí cuando quieras. A partir de ahora, los looks y «Qué te falta» lo tienen en cuenta.</p>
+      <p class="nota">Guardado en tu perfil, en «Hacia dónde quieres ir». Puedes corregirlo ahí cuando quieras. A partir de ahora, los looks y el plan de renovación lo tienen en cuenta.</p>
       <div class="pie"><button class="boton principal" data-cerrar-estilo>Hecho</button></div>`;
   else if (!r) cuerpo = `<p style="font-size: 16px;margin:0">Te enseño 12 conjuntos de estilos muy distintos. Marca si te gustan y, si quieres, qué te gusta o no de cada uno. Con eso preparo otra ronda más afinada, y así hasta dar con lo tuyo.</p>
       <p class="nota">Las fotos las genera OpenAI (menos de 1 céntimo cada una) y tardan alrededor de un minuto.</p>
