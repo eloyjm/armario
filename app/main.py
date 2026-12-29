@@ -326,7 +326,8 @@ async def _montar_luego(armario: Armario, aprobadas: list[dict], peticion: str, 
     try:
         resultado = await looks.montar(aprobadas, relojes.para_looks(armario), peticion, fija,
                                        perfil=perfil.texto(perfil.leer(armario)),
-                                       usadas=looks.usos(armario.listar_looks(limite=ULTIMAS_TANDAS)))
+                                       usadas=looks.usos(armario.listar_looks(limite=ULTIMAS_TANDAS)),
+                                       faltan=compras.para_looks(armario))
         armario.guardar_look(peticion, fija["id"] if fija else "", resultado)
     except ia.Saturado as e:
         _looks["error"] = f"{e} Prueba en un minuto."

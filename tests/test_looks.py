@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from app import ia, looks, relojes
+from app import ia, looks, relojes, tiendas
 from app.datos import Armario
 from conftest import FICHA, jpeg
 
@@ -272,3 +272,91 @@ def test_los_looks_dicen_cuanto_ha_salido_cada_prenda():
     assert lineas["p1"].endswith("en 2 de sus últimos looks")
     assert lineas["p2"].endswith("no ha salido en sus últimos looks")
     assert "Varía" in texto
+
+
+PRODUCTO = {"tienda": "zara", "nombre": "Pantalón cargo", "precio": 35.95, "color": "Oliva",
+            "foto": "https://static.zara.net/cargo.jpg", "url": "https://www.zara.com/cargo", "por_que": "Con tu polo."}
+FALTAN = [{"que": "Cargo oliva", "por_que": "Urbano.", "productos": [PRODUCTO]},
+          {"que": "Blazer marino", "por_que": "Formal.", "productos": [{**PRODUCTO, "nombre": "Blazer"}]}]
+NORMAL = {"titulo": "Oficina", "prendas": ["p1", "p2"], "reloj": "r1", "porque": "Sobrio."}
+
+
+def test_paso_mas_con_el_plan_de_renovacion(claude):
+    claude.respuestas = [{"looks": [NORMAL], "paso": {"titulo": "Cargo y polo", "nueva": "N1", "categoria": "abajo",
+                                                      "prendas": ["p1", "p2", "p3"], "reloj": "r2",
+                                                      "porque": "El cargo te lleva a lo urbano."}}]
+    r = asyncio.run(looks.montar(PRENDAS, RELOJES, "oficina", None, date(2026, 12, 25), faltan=FALTAN))
+    assert len(claude.vistas) == 1                                   # en la misma pregunta
+    assert "n1: Cargo oliva (en la tienda: Pantalón cargo, Oliva)" in claude.vistas[0][0]
+    assert '"nueva": "n1"' in claude.vistas[0][0] and '"paso": null' in claude.vistas[0][0]
+    paso = r["looks"][-1]
+    assert len(r["looks"]) == 2 and paso["titulo"] == "Cargo y polo" and paso["reloj"]["id"] == "rolex"
+    # la nueva es de abajo: el chino (de abajo) sale; el polo y la zapatilla se quedan
+    assert paso["prendas"] == [PRENDAS[0]["id"], PRENDAS[2]["id"]]
+    assert paso["paso"] == {"que": "Cargo oliva", "categoria": "abajo", "producto": PRODUCTO}
+
+
+@pytest.mark.parametrize("paso", [
+    None, "basura", {"nueva": "n9", "categoria": "abajo", "prendas": ["p1"]},          # no existe en el plan
+    {"nueva": "n1", "categoria": "sombrero", "prendas": ["p1"]},                        # categoría que no vale
+    {"nueva": "n1", "categoria": "abajo", "prendas": ["p2"]},                           # solo le queda la de abajo suya
+    {"nueva": "n1", "categoria": "abajo", "prendas": ["p5", "p3"]},                     # sin prenda de arriba
+])
+def test_paso_mas_que_no_vale_no_sale(claude, paso):
+    claude.respuestas = [{"looks": [NORMAL], "paso": paso}]
+    r = asyncio.run(looks.montar(PRENDAS, RELOJES, "oficina", None, date(2026, 12, 25), faltan=FALTAN))
+    assert len(r["looks"]) == 1 and "paso" not in r["looks"][0]
+
+
+def test_paso_mas_con_prenda_fija_de_su_categoria_no_sale(claude):
+    claude.respuestas = [{"looks": [NORMAL], "paso": {"nueva": "n1", "categoria": "abajo", "prendas": ["p1"]}}]
+    r = asyncio.run(looks.montar(PRENDAS, RELOJES, "", PRENDAS[1], date(2026, 12, 25), faltan=FALTAN))
+    assert len(r["looks"]) == 1
+
+
+def test_paso_mas_sin_plan_se_busca_en_las_tiendas(claude, monkeypatch):
+    buscadas = []
+
+    async def buscar(consulta, transport=None):
+        buscadas.append(consulta)
+        return [{**PRODUCTO, "fotos": {"Oliva": "https://static.zara.net/oliva.jpg"}}]
+    monkeypatch.setattr(tiendas, "buscar", buscar)
+    claude.respuestas = [
+        {"looks": [NORMAL], "paso": {"titulo": "Un paso", "nueva": {"que": "Cargo oliva recto", "busqueda": "cargo oliva"},
+                                     "categoria": "abajo", "prendas": ["p1", "p3"], "porque": "Más urbano."}},
+        {"elecciones": [{"falta": 1, "productos": [{"ref": "c1", "color": "Oliva", "por_que": "Va con tu polo."}]}]}]
+    r = asyncio.run(looks.montar(PRENDAS, RELOJES, "oficina", None, date(2026, 12, 25), perfil="- Rumbo: urbano"))
+    assert buscadas == ["cargo oliva"]
+    assert "acerque al estilo" in claude.vistas[0][0] and '"busqueda"' in claude.vistas[0][0]
+    assert "Cargo oliva recto (Más urbano.)" in claude.vistas[1][0] and "- Rumbo: urbano" in claude.vistas[1][0]
+    paso = r["looks"][-1]["paso"]
+    assert paso["que"] == "Cargo oliva recto" and "busqueda" not in paso
+    assert paso["producto"]["foto"] == "https://static.zara.net/oliva.jpg" and "fotos" not in paso["producto"]
+
+
+@pytest.mark.parametrize("eleccion", [{"elecciones": []}, ia.Saturado("Claude está saturado.")])
+def test_paso_mas_sin_plan_y_sin_producto_no_sale(claude, monkeypatch, eleccion):
+    async def buscar(consulta, transport=None):
+        return [PRODUCTO]
+    monkeypatch.setattr(tiendas, "buscar", buscar)
+    claude.respuestas = [{"looks": [NORMAL], "paso": {"nueva": {"que": "Cargo"}, "categoria": "abajo",
+                                                      "prendas": ["p1"]}}, eleccion]
+    r = asyncio.run(looks.montar(PRENDAS, RELOJES, "oficina", None, date(2026, 12, 25)))
+    assert len(r["looks"]) == 1 and "paso" not in r["looks"][0]
+
+
+def test_api_looks_usa_el_plan_de_renovacion(cliente, monkeypatch):
+    preguntas = []
+
+    async def falso(foto, texto):
+        preguntas.append(texto)
+        return {"looks": [{"titulo": "Cena", "prendas": ["p1", "p2"]}],
+                "paso": {"titulo": "Con cargo", "nueva": "n1", "categoria": "abajo", "prendas": ["p1"], "porque": "x"}}
+    monkeypatch.setattr(ia, "_preguntar", falso)
+    _aprobar(cliente, "Polo", "arriba"), _aprobar(cliente, "Chino", "abajo")
+    cliente.app.state.armario.poner_ajuste("compras", json.dumps(
+        {"faltan": [{"que": "Sin productos", "productos": []}, FALTAN[0]]}))
+    assert cliente.post("/api/looks", json={"peticion": "cena"}).status_code == 202
+    tanda = esperar_looks(cliente)["looks"][0]["resultado"]["looks"]
+    assert "n1: Cargo oliva" in preguntas[0] and "Sin productos" not in preguntas[0]
+    assert tanda[-1]["paso"]["producto"]["nombre"] == "Pantalón cargo"

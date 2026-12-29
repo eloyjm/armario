@@ -302,6 +302,18 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 .reloj span { font-size: 14px; }
 .reloj small { display: block; color: var(--tenue); font-size: 12px; }
 .reloj.no-disponible { opacity: .6; }
+/* Look «un paso más»: lleva una prenda que no tiene, con la foto, el precio y el enlace de la tienda */
+.pildora-paso { justify-self: start; display: inline-flex; align-items: center; gap: 4px; background: var(--ocre-suave); color: var(--ocre-texto); border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 700; }
+.look-compacto .pildora-paso { margin-bottom: -4px; }
+.nueva { display: flex; gap: 12px; align-items: stretch; background: var(--suave); border-radius: 14px; padding: 8px; color: inherit; text-decoration: none; }
+.nueva img { width: 84px; height: 112px; border-radius: 10px; object-fit: cover; flex: none; background: var(--fondo); }
+.nueva .datos { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px 0; font-size: 14px; }
+.nueva .no-la-tienes { align-self: flex-start; background: var(--ocre-suave); color: var(--ocre-texto); border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
+.nueva strong { font-size: 14px; font-weight: 700; line-height: 1.3; }
+.nueva small { font-size: 12px; color: var(--tenue); line-height: 1.35; }
+.nueva .ver { margin-top: auto; font-size: 14px; font-weight: 500; color: var(--verde); }
+.look-compacto .mini.nueva { box-shadow: inset 0 0 0 2px var(--ocre); position: relative; }
+.look-compacto .mini.nueva img { object-fit: cover; mix-blend-mode: normal; }
 .porque { margin: 0; font-size: 14px; line-height: 1.5; color: #4c4a44; }
 .tanda { display: grid; gap: 12px; }
 .tanda .cabecera { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -1053,30 +1065,48 @@ const rangoPrenda = p => {
     : ({ conjunto: 2, arriba: 2, abajo: 3, calzado: 4, accesorio: 5 }[f.categoria] ?? 6);
 };
 
+// La prenda nueva del look «un paso más», como una prenda más para ordenarla con las suyas
+const prendaNueva = l => l.paso ? { nueva: true, ficha: { categoria: l.paso.categoria, tipo: l.paso.que, nombre: l.paso.que } } : null;
+const pildoraPaso = l => l.paso ? `<span class="pildora-paso">Un paso más</span>` : "";
+
 function pintarLookCompacto(l, tanda, i) {
-  const ps = l.prendas.map(id => prendas.find(p => p.id === id)).filter(Boolean).sort((a, b) => rangoPrenda(a) - rangoPrenda(b));
+  const ps = [...l.prendas.map(id => prendas.find(p => p.id === id)), prendaNueva(l)].filter(Boolean).sort((a, b) => rangoPrenda(a) - rangoPrenda(b));
+  const mini = p => p.nueva ? `<span class="mini nueva" title="No la tienes"><img src="${esc(l.paso.producto.foto)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`
+    : `<span class="mini"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></span>`;
   // la foto se amplía al tocarla (el resto de la tarjeta despliega el look)
   const yo = l.probador?.foto ? `<span class="yo" data-ver-probador="${l.probador.foto}" title="Ver en grande"><img src="/probador/${l.probador.foto}" alt="" loading="lazy"><i aria-hidden="true">⤢</i></span>` : "";
   const reloj = l.reloj && fotoRelojLook(l) ? `<span class="mini reloj${relojLookDisponible(l) ? "" : " no-disponible"}"><img src="${fotoRelojLook(l)}" alt="" loading="lazy"></span>` : "";
   return `<button class="look-compacto" data-desplegar="${tanda}:${i}" aria-expanded="false" aria-label="${esc(l.titulo)}: ver el look">
-    <h3>${esc(l.titulo)}<small aria-hidden="true">▾</small></h3>
-    <span class="tira">${yo}<span class="prendas">${ps.map(p => `<span class="mini"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></span>`).join("")}${reloj}</span></span>
+    ${pildoraPaso(l)}<h3>${esc(l.titulo)}<small aria-hidden="true">▾</small></h3>
+    <span class="tira">${yo}<span class="prendas">${ps.map(mini).join("")}${reloj}</span></span>
   </button>`;
 }
 
 function pintarLook(l, tanda, i) {
   if (!desplegados.has(`${tanda}:${i}`)) return pintarLookCompacto(l, tanda, i);
+  // En el «paso más» no hay vista en vertical (la foto de la tienda no es un recorte) ni «Retocar» (perdería la nueva)
   return `<article class="look">
+    ${pildoraPaso(l)}
     <div class="cabecera-look"><button class="plegar" data-plegar="${tanda}:${i}" aria-expanded="true"><h3>${esc(l.titulo)}</h3><small aria-hidden="true">▴</small></button>
-      <button class="boton pequeno" data-figura="${tanda}" data-n="${i}">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3h8l3 5-3 1v12H8V9L5 8z"></path></svg>Vertical</button></div>
+      ${l.paso ? "" : `<button class="boton pequeno" data-figura="${tanda}" data-n="${i}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3h8l3 5-3 1v12H8V9L5 8z"></path></svg>Vertical</button>`}</div>
+    ${l.paso ? pintarNueva(l.paso) : ""}
     <div class="collage">${l.prendas.map(tarjetaPrenda).join("")}</div>
     ${l.reloj ? `<div class="reloj${relojLookDisponible(l) ? "" : " no-disponible"}">${fotoRelojLook(l) ? `<img src="${fotoRelojLook(l)}" alt="" loading="lazy">` : ""}
       <span><small>${relojLookDisponible(l) ? "Reloj" : "Reloj · ahora no está disponible"}</small>${esc(nombreRelojLook(l))}</span></div>` : ""}
     ${l.porque ? `<p class="porque">${l.propio ? "<strong>Claude:</strong> " : ""}${esc(l.porque)}</p>` : ""}
     ${pintarProbador(l, tanda, i)}
-    <button class="retocar" data-retocar="${tanda}" data-n="${i}">${l.propio ? "Editar" : "Retocar este look"}</button>
+    ${l.paso ? "" : `<button class="retocar" data-retocar="${tanda}" data-n="${i}">${l.propio ? "Editar" : "Retocar este look"}</button>`}
   </article>`;
+}
+
+function pintarNueva(paso) {
+  const p = paso.producto;
+  return `<a class="nueva" href="${esc(p.url)}" target="_blank" rel="noopener">
+    <img src="${esc(p.foto)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+    <span class="datos"><span class="no-la-tienes">No la tienes</span><strong>${esc(paso.que)}</strong>
+      <small>${esc(TIENDAS[p.tienda] || p.tienda)} · ${esc(p.nombre)}${p.precio != null ? ` · ${euros(p.precio)}` : ""}</small>
+      <span class="ver">Ver en la tienda ↗</span></span></a>`;
 }
 
 // «Cómo me queda»: la foto de Eloy con el look puesto (OpenAI, con sus fotos de referencia del perfil)

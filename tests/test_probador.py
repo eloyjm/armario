@@ -1,6 +1,7 @@
 import asyncio
 import time
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -63,6 +64,49 @@ def test_generar_con_las_fotos_de_referencia_y_las_prendas(armario):
     assert b"quality" in cuerpo and b"medium" in cuerpo
     # De dentro afuera: la camiseta (arriba) antes que la sudadera (capa)
     assert cuerpo.index(b"Image 3: Camiseta negra") < cuerpo.index(b"Image 4: Sudadera verde")
+
+
+def _con_tienda(vistas, foto=None):
+    """OpenAI falso que además sirve la foto del producto de la tienda."""
+    de_openai = openai(vistas)
+
+    def manejar(req):
+        if req.url.host == "static.zara.net":
+            vistas.append(req)
+            return httpx.Response(200, content=foto if foto is not None else jpeg(50, 70, "green"))
+        return de_openai.handle_request(req)
+    return httpx.MockTransport(manejar)
+
+
+PASO = {"que": "Cargo oliva", "categoria": "abajo",
+        "producto": {"tienda": "zara", "nombre": "Pantalón cargo", "foto": "https://static.zara.net/cargo.jpg"}}
+
+
+def test_generar_el_paso_mas_con_la_foto_de_la_tienda(armario):
+    probador.poner_referencias(armario, jpeg(), [])
+    ids = [_prenda(armario, "Sudadera verde", "capa"), _prenda(armario, "Camiseta negra", "arriba")]
+    look = {"titulo": "Cargo", "prendas": ids, "reloj": None, "paso": PASO}
+    vistas = []
+    asyncio.run(probador.generar(armario, look, {}, "o", _con_tienda(vistas)))
+    assert str(vistas[0].url) == "https://static.zara.net/cargo.jpg"
+    cuerpo = vistas[1].content
+    assert cuerpo.count(b'name="image[]"') == 4                            # cuerpo, dos prendas suyas y la nueva
+    # de dentro afuera y de arriba abajo: la nueva (abajo) después de la camiseta y la sudadera
+    assert cuerpo.index(b"Image 2: Camiseta negra") < cuerpo.index(b"Image 3: Sudadera verde")
+    assert "Image 4: Pantalón cargo (abajo), the garment as shown in this shop photo".encode() in cuerpo
+    assert b"ignore the model wearing it" in cuerpo
+
+
+@pytest.mark.parametrize("foto, url", [(b"no es una foto", PASO["producto"]["foto"]), (None, "http://x/cargo.jpg"),
+                                       (None, "")])
+def test_paso_mas_sin_foto_de_la_tienda_que_valga(armario, foto, url):
+    probador.poner_referencias(armario, jpeg(), [])
+    ids = [_prenda(armario, "Camiseta negra", "arriba")]
+    look = {"titulo": "Cargo", "prendas": ids, "paso": {**PASO, "producto": {**PASO["producto"], "foto": url}}}
+    vistas = []
+    with pytest.raises(ValueError):
+        asyncio.run(probador.generar(armario, look, {}, "o", _con_tienda(vistas, foto)))
+    assert not any(v.url.host == "api.openai.com" for v in vistas)          # sin foto no se paga nada
 
 
 def test_cada_look_con_su_pose_y_siempre_la_misma():
