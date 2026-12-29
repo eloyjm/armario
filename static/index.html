@@ -79,7 +79,8 @@ h1, h2, h3 { margin: 0; }
 .leyenda span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
 .claves { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .claves li { display: flex; align-items: center; gap: 12px; min-height: 48px; }
-.claves .marca { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.claves .marca { width: 28px; height: 28px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+.claves .marca svg { flex: none; margin: 0; }
 .claves .si .marca { background: var(--verde); color: #fff; }
 .claves .no .marca { border: 1.5px dashed var(--tenue); color: var(--tenue); }
 .claves .pieza { flex: 1; font-size: 14px; font-weight: 500; }
