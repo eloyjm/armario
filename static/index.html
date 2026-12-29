@@ -79,7 +79,7 @@ h1, h2, h3 { margin: 0; }
 .leyenda span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
 .claves { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .claves li { display: flex; align-items: center; gap: 12px; min-height: 48px; }
-.claves .marca { width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.claves .marca { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
 .claves .si .marca { background: var(--verde); color: #fff; }
 .claves .no .marca { border: 1.5px dashed var(--tenue); color: var(--tenue); }
 .claves .pieza { flex: 1; font-size: 14px; font-weight: 500; }
@@ -103,6 +103,11 @@ h1, h2, h3 { margin: 0; }
 .objetivo { flex: none; width: 136px; display: grid; gap: 6px; align-content: start; padding: 0; border: 0; background: none; text-align: left; color: inherit; font: inherit; cursor: pointer; }
 .objetivo .portada { width: 136px; height: 170px; border-radius: 14px; background: var(--suave); overflow: hidden; display: grid; place-items: center; color: var(--tenue); }
 .objetivo .portada img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Sin foto (los que llegan de un reel por Jarvis): sus piezas, las suyas o las de la tienda, en 2×2 */
+.objetivo .portada.piezas { grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 2px; place-items: stretch; background: var(--fondo); }
+.objetivo .portada.piezas span { background: var(--suave); overflow: hidden; display: grid; place-items: center; min-height: 0; }
+.objetivo .portada.piezas img { object-fit: contain; padding: 6px; mix-blend-mode: multiply; }
+.objetivo .portada.piezas.una { grid-template-columns: 1fr; }
 .objetivo strong { font-size: 14px; font-weight: 600; line-height: 1.25; }
 .objetivo .nota { font-size: 12px; }
 .objetivo .nota.completo { color: var(--verde); font-weight: 700; }
@@ -1217,10 +1222,19 @@ function lineaCuenta(n) {
           n.faltan && `${n.faltan} ${n.faltan === 1 ? "te falta" : "te faltan"}`].filter(Boolean).join(" · ");
 }
 
+// Hasta 4 fotos de las piezas del look: la prenda suya si la tiene; si no, la del producto de la tienda
+function fotosPiezas(o) {
+  const fotos = piezasObjetivo(o).map(p => p.suyas[0] ? foto(p.suyas[0], "catalogo") : (p.productos || []).find(x => x.foto)?.foto).filter(Boolean);
+  return fotos.length === 3 ? fotos.slice(0, 2) : fotos.slice(0, 4);
+}
+
 function pintarObjetivos() {
   $("#bloque-objetivos").hidden = !objetivosLista.length;
   $("#objetivos").innerHTML = objetivosLista.map(o => {
-    const portada = o.fotos[0] ? `<img src="/objetivos/foto/${o.fotos[0]}" alt="" loading="lazy">` : ICONO_LOOK;
+    const imagenes = o.fotos[0] ? [] : fotosPiezas(o);
+    const portada = o.fotos[0] ? `<img src="/objetivos/foto/${o.fotos[0]}" alt="" loading="lazy">` : imagenes.length ? "" : ICONO_LOOK;
+    const clase = imagenes.length ? ` piezas${imagenes.length === 1 ? " una" : imagenes.length === 2 ? " dos" : ""}` : "";
+    const celdas = imagenes.map(src => `<span><img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`).join("");
     let linea;
     if (o.estado === "analizando") linea = `<span class="nota">Mirándolo…</span>`;
     else if (o.estado === "error") linea = `<span class="nota error" style="margin:0">No se ha podido mirar</span>`;
@@ -1228,7 +1242,7 @@ function pintarObjetivos() {
       const n = cuentaObjetivo(o);
       linea = `<span class="nota${n.iguales === n.total ? " completo" : ""}">${lineaCuenta(n)}</span>`;
     }
-    return `<button class="objetivo" data-objetivo="${o.id}"><span class="portada">${portada}</span>
+    return `<button class="objetivo" data-objetivo="${o.id}"><span class="portada${clase}">${portada}${celdas}</span>
       <strong>${esc(o.resultado?.titulo || (o.estado === "analizando" ? "Look nuevo" : "Un look"))}</strong>${linea}</button>`;
   }).join("");
 }
@@ -1409,7 +1423,7 @@ function pintarCompras(error = "") {
       <p class="porque resumen-compras" tabindex="0" title="Tócalo para leerlo entero">${esc(c.resumen)}</p>
       ${c.clave.length ? `<section class="falta"><h3>Las piezas clave de tu estilo</h3><ul class="claves">${c.clave.map(k => {
         const ps = k.tiene.map(prenda).filter(Boolean);
-        return `<li class="${ps.length ? "si" : "no"}"><span class="marca">${ps.length ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>` : ""}</span><span class="pieza">${esc(k.pieza)}</span>${ps.length ? `<span class="minis">${ps.map(mini).join("")}</span>` : `<span class="nota">Te falta</span>`}</li>`;
+        return `<li class="${ps.length ? "si" : "no"}"><span class="marca">${ps.length ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>` : ""}</span><span class="pieza">${esc(k.pieza)}</span>${ps.length ? `<span class="minis">${ps.map(mini).join("")}</span>` : `<span class="nota">Te falta</span>`}</li>`;
       }).join("")}</ul></section>` : ""}
       ${c.faltan.length ? `<h2 class="seccion" style="margin-top: 8px">Qué comprar, por orden</h2>${c.faltan.map(falta).join("")}` : ""}
       ${retirar.length ? `<h2 class="seccion" style="margin-top: 8px">Qué retirar</h2><section class="falta">${retirar.map(([r, p]) => `<div class="retirar">${mini(p)}<div><strong>${esc(p.ficha.nombre)}</strong><span class="accion ${r.accion}">${ACCION[r.accion]}</span><span>${esc(r.por_que)}</span></div></div>`).join("")}</section>` : ""}
