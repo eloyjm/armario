@@ -316,8 +316,11 @@ ul.reglas li::marker { color: var(--tenue); }
 .ejes { display: flex; justify-content: space-between; font-size: 12px; color: var(--tenue); }
 form.ficha label.tarea { display: flex; align-items: center; gap: 8px; }
 form.ficha label.tarea input { width: 20px; height: 20px; padding: 0; margin: 0; flex: none; }
-.falta-cami .foto { background: none; border: 1.5px dashed var(--linea); display: grid; place-items: center; color: var(--linea); }
-.falta-cami .equis { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--suave); color: var(--tenue); font-size: 14px; border: 0; }
+.deseo .foto { background: none; border: 1.5px dashed var(--linea); display: grid; place-items: center; color: var(--linea); }
+.deseo.con-foto .foto { border: 0; background: var(--suave); }
+.deseo.con-foto .foto img { mix-blend-mode: normal; }
+.enlace-deseo { font-size: 12px; color: var(--verde); padding: 0 4px; margin-top: -4px; }
+.deseo .equis { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--suave); color: var(--tenue); font-size: 14px; border: 0; }
 .lados-camiseta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .lados-camiseta .foto { border-radius: 18px; display: grid; place-items: center; }
 .lados-camiseta .nota { text-align: center; margin-top: 4px; }
@@ -370,6 +373,7 @@ form.ficha label.tarea input { width: 20px; height: 20px; padding: 0; margin: 0;
     </button>
     <div class="rejilla estuche" id="estuche"></div>
     <button class="boton pequeno" data-anadir-reloj style="justify-self: center">Añadir un reloj</button>
+    <div class="rejilla vitrina" id="deseos-relojes"></div>
     </div>
     <div id="col-camisetas" hidden style="display: grid; gap: 14px">
       <div id="resumen-camisetas" style="display: grid"></div>
@@ -465,7 +469,7 @@ const FORMALIDAD = ["", "Deporte o casa", "Informal", "Arreglado informal", "Arr
 const ABRIGO = ["", "Muy fresco", "Fresco", "Medio", "Abrigado", "Muy abrigado"];
 const ESTADO_COLA = { en_cola: "En cola", procesando: "Generando la foto de catálogo…", error: "Error" };
 let opciones = { tipos: [], categorias: [], temporadas: [] };
-let prendas = [], estado = {}, filtro = "", busqueda = "", temporizador = null, relojes = [], faltan = [];
+let prendas = [], estado = {}, filtro = "", busqueda = "", temporizador = null, relojes = [], deseos = [];
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const foto = (p, cual) => `/fotos/${p.id}/${cual}?v=${encodeURIComponent(p.actualizada)}`;
@@ -485,8 +489,8 @@ const json = (metodo, cuerpo) => ({ method: metodo, headers: { "Content-Type": "
 
 async function cargar() {
   try {
-    [prendas, estado, relojes, faltan] = await Promise.all([api("/api/prendas"), api("/api/estado"), api("/api/relojes"),
-      api("/api/camisetas/faltan")]);
+    [prendas, estado, relojes, deseos] = await Promise.all([api("/api/prendas"), api("/api/estado"), api("/api/relojes"),
+      api("/api/deseos")]);
   } catch (e) {
     $("#resumen").innerHTML = `<span class="error">No se ha podido cargar el armario: ${esc(e.message)}</span>`;
     return;
@@ -1190,6 +1194,7 @@ function pintarRelojes() {
       <span class="nombre">${esc(nombreReloj(r))}</span>
     </button>`;
   }).join("") : `<div class="vacio">Todavía no hay relojes. Añádelos con el botón de abajo o desde «Añadir».</div>`);
+  $("#deseos-relojes").innerHTML = bloqueDeseos("reloj");
 }
 
 function abrirReloj(id, nueva = true) {
@@ -1770,7 +1775,7 @@ const vestible = p => p.estado === "aprobada" && (!esCamiseta(p) || p.ficha.poni
 const EQUIPACION = { local: "Local", visitante: "Visitante", tercera: "Tercera", portero: "Portero", entrenamiento: "Entrenamiento", otra: "Otra" };
 const anio = t => +(String(t || "").match(/\d{4}/) || [0])[0];
 const jugadorCami = c => [c.dorsal, c.jugador && c.jugador.toLowerCase().replace(/(^|[\s'-])\p{L}/gu, l => l.toUpperCase())].filter(Boolean).join(" ");
-let coleccionVista = "relojes", filtroCamis = "", camisetaAbierta = null, editandoCamiseta = false, anadiendoFalta = false;
+let coleccionVista = "relojes", filtroCamis = "", camisetaAbierta = null, editandoCamiseta = false;
 
 function pintarCamisetas() {
   const todas = prendas.filter(p => esCamiseta(p) && p.estado === "aprobada");
@@ -1778,6 +1783,7 @@ function pintarCamisetas() {
   const FILTROS = [["", "Todas", () => true], ["clubes", "Clubes", p => !datos(p).seleccion], ["selecciones", "Selecciones", p => datos(p).seleccion],
     ["ponibles", "Me las pongo", p => p.ficha.ponible === true], ["firmadas", "Firmadas", p => datos(p).firmada]];
   const chips = FILTROS.map(([k, t, f]) => [k, t, todas.filter(f).length]).filter(([k, , n]) => !k || n);
+  const faltan = deseos.filter(d => d.tipo === "camiseta");
   if (faltan.length) chips.push(["faltan", "Me faltan", faltan.length]);
   if (!chips.some(([k]) => k === filtroCamis)) filtroCamis = "";
   $("#filtros-camisetas").innerHTML = todas.length || faltan.length
@@ -1817,8 +1823,8 @@ function pintarCamisetas() {
   };
   let html = orden.map(([club, l]) => `<div class="grupo-club"><h3>${esc(club)}</h3><span class="nota">${l.length}</span></div>`
     + l.sort((a, b) => anio(datos(a).temporada) - anio(datos(b).temporada)).map(tarjeta).join("")).join("");
-  if (!filtroCamis || filtroCamis === "faltan") html += bloqueFaltan();
-  if (!todas.length && !faltan.length && !anadiendoFalta) html = `<div class="vacio">Todavía no hay camisetas. Añádelas con el botón de abajo o desde «Añadir».</div>` + html;
+  if (!filtroCamis || filtroCamis === "faltan") html += bloqueDeseos("camiseta");
+  if (!todas.length && !faltan.length && anadiendoDeseo !== "camiseta") html = `<div class="vacio">Todavía no hay camisetas. Añádelas con el botón de abajo o desde «Añadir».</div>` + html;
   $("#vitrina").innerHTML = html;
 }
 let resumenCamisAbierto = false;
@@ -1826,30 +1832,54 @@ document.addEventListener("toggle", e => { if (e.target.id === "resumen-camis") 
 
 const CAMISETA_VACIA = `<svg width="56" height="50" viewBox="0 0 160 140" fill="none" stroke="currentColor" stroke-width="5" aria-hidden="true">
   <path d="M60 18 L38 26 L14 50 L26 74 L40 64 L40 132 L120 132 L120 64 L134 74 L146 50 L122 26 L100 18 C96 30 64 30 60 18 Z"/></svg>`;
-function bloqueFaltan() {
-  const cabecera = `<div class="grupo-club"><h3>Me faltan</h3><span class="nota">${faltan.length || ""}</span></div>`;
-  const tarjetas = faltan.map((f, i) => `<div class="tarjeta falta-cami">
-      <span class="foto">${CAMISETA_VACIA}<button class="equis" data-faltan-quitar="${i}" aria-label="Quitar de las que faltan">×</button></span>
-      <span class="nombre">${esc([f.club, f.temporada].filter(Boolean).join(" · "))}</span>
-      <span class="detalle">${esc([EQUIPACION[f.equipacion], f.nota || "la busco"].filter(Boolean).join(" · "))}</span></div>`).join("");
-  const form = anadiendoFalta ? `<form class="ficha nueva-falta ancho" id="form-falta" style="grid-column: 1 / -1">
+// --- Lista de deseos de la colección: relojes y camisetas que quiere tener, con su foto (/api/deseos) -------------
+const RELOJ_VACIO = `<svg width="44" height="56" viewBox="0 0 110 140" fill="none" stroke="currentColor" stroke-width="5" aria-hidden="true">
+  <rect x="35" y="6" width="40" height="30" rx="4"/><rect x="35" y="104" width="40" height="30" rx="4"/><circle cx="55" cy="70" r="36"/><path d="M55 48 V70 L68 78"/></svg>`;
+const DESEOS = {
+  reloj: { titulo: "Lista de deseos", vacio: RELOJ_VACIO, anadir: "+ Añadir un reloj que quiero", campos: () => `
+      <label class="ancho">Reloj<input name="titulo" required maxlength="120" placeholder="Seiko SNXS79"></label>
+      <label class="ancho">Detalle<input name="detalle" maxlength="300" placeholder="Automático, 37 mm, esfera negra"></label>
+      <label>Precio (€)<input name="precio" inputmode="decimal" maxlength="12" placeholder="200"></label>
+      <label>Enlace<input name="enlace" type="url" maxlength="500" placeholder="https://"></label>` },
+  camiseta: { titulo: "Me faltan", vacio: CAMISETA_VACIA, anadir: "+ Añadir una que busco", campos: () => `
       <label class="ancho">Equipo<input name="club" required maxlength="80" placeholder="Sevilla FC"></label>
       <label>Temporada<input name="temporada" maxlength="20" placeholder="2005/06"></label>
-      <label>Equipación<select name="equipacion">${(opciones.equipaciones || ["local"]).map(e => `<option value="${e}">${esc(EQUIPACION[e] || e)}</option>`).join("")}</select></label>
-      <label class="ancho">Nota<input name="nota" maxlength="300" placeholder="La de la final de Eindhoven"></label>
-      <div class="acciones ancho"><button class="boton principal pequeno" type="submit">Añadir</button><button class="boton pequeno" type="button" data-faltan-cancelar>Cancelar</button></div>
-    </form>` : `<button class="chip" data-faltan-anadir style="grid-column: 1 / -1; justify-self: start">+ Añadir una que busco</button>`;
+      <label>Equipación<select name="equipacion">${(opciones.equipaciones || ["local"]).map(e => `<option value="${e}">${esc(EQUIPACION[e] || e)}</option>`).join("")}</select></label>` },
+};
+let anadiendoDeseo = "", guardandoDeseo = false;
+function bloqueDeseos(tipo) {
+  const lista = deseos.filter(d => d.tipo === tipo), info = DESEOS[tipo];
+  if (tipo === "reloj" && !lista.length && anadiendoDeseo !== tipo) return `<button class="chip" data-deseo-anadir="reloj" style="grid-column: 1 / -1; justify-self: center">${info.anadir}</button>`;
+  const cabecera = `<div class="grupo-club"><h3>${info.titulo}</h3><span class="nota">${lista.length || ""}</span></div>`;
+  const tarjetas = lista.map(d => `<div class="tarjeta deseo${d.foto ? " con-foto" : ""}">
+      <span class="foto">${d.foto ? `<img src="/deseos/${d.id}" alt="" loading="lazy">` : info.vacio}<button class="equis" data-deseo-quitar="${d.id}" aria-label="Quitar de la lista">×</button></span>
+      <span class="nombre">${esc(d.titulo)}</span>
+      <span class="detalle">${esc([d.precio != null && (Number.isInteger(d.precio) ? eur0(d.precio) : euros(d.precio)), d.detalle, d.nota].filter(Boolean).join(" · ") || (tipo === "camiseta" ? "La busco" : ""))}</span>
+      ${d.enlace ? `<a class="enlace-deseo" href="${esc(d.enlace)}" target="_blank" rel="noopener">Ver en la tienda ↗</a>` : ""}</div>`).join("");
+  const form = anadiendoDeseo === tipo ? `<form class="ficha nueva-falta ancho" id="form-deseo" data-tipo="${tipo}" style="grid-column: 1 / -1">
+      ${info.campos()}
+      <label class="ancho">Nota<input name="nota" maxlength="300" placeholder="${tipo === "reloj" ? "Lo recomienda Nicolás Rivera" : "La de la final de Eindhoven"}"></label>
+      <label class="ancho">Foto<input name="foto" type="file" accept="image/*"></label>
+      <div class="acciones ancho"><button class="boton principal pequeno" type="submit" ${guardandoDeseo ? "disabled" : ""}>${guardandoDeseo ? "Guardando…" : "Añadir"}</button><button class="boton pequeno" type="button" data-deseo-cancelar>Cancelar</button></div>
+    </form>` : `<button class="chip" data-deseo-anadir="${tipo}" style="grid-column: 1 / -1; justify-self: start">${info.anadir}</button>`;
   return cabecera + tarjetas + form;
 }
-async function guardarFaltan(lista) {
-  try { faltan = await api("/api/camisetas/faltan", json("PUT", { faltan: lista })); anadiendoFalta = false; }
-  catch (e) { alert(e.message); }
-  pintarCamisetas();
-}
-document.addEventListener("submit", e => {
-  if (e.target.id !== "form-falta") return;
+function pintarDeseos(tipo) { if (tipo === "reloj") pintarRelojes(); else pintarCamisetas(); }
+document.addEventListener("submit", async e => {
+  if (e.target.id !== "form-deseo") return;
   e.preventDefault();
-  guardarFaltan([...faltan, Object.fromEntries(new FormData(e.target).entries())]);
+  const tipo = e.target.dataset.tipo, f = new FormData(e.target);
+  if (tipo === "camiseta") {
+    f.set("titulo", [f.get("club"), f.get("temporada")].map(x => String(x || "").trim()).filter(Boolean).join(" · "));
+    f.set("detalle", EQUIPACION[f.get("equipacion")] || "");
+    ["club", "temporada", "equipacion"].forEach(k => f.delete(k));
+  }
+  if (!f.get("foto")?.size) f.delete("foto");
+  f.set("tipo", tipo);
+  guardandoDeseo = true; pintarDeseos(tipo);
+  try { deseos = [...deseos, await api("/api/deseos", { method: "POST", body: f })]; anadiendoDeseo = ""; }
+  catch (err) { alert(err.message); }
+  guardandoDeseo = false; pintarDeseos(tipo);
 });
 
 function camposCamiseta(c) {
@@ -1948,11 +1978,15 @@ document.addEventListener("click", async e => {
     $("#col-camisetas").hidden = coleccionVista !== "camisetas";
   }
   else if (t.dataset.filtroCamis !== undefined) { filtroCamis = t.dataset.filtroCamis; pintarCamisetas(); }
-  else if (t.dataset.faltanAnadir !== undefined) { anadiendoFalta = true; pintarCamisetas(); $("#form-falta [name=club]").focus(); }
-  else if (t.dataset.faltanCancelar !== undefined) { anadiendoFalta = false; pintarCamisetas(); }
-  else if (t.dataset.faltanQuitar) {
-    const f = faltan[+t.dataset.faltanQuitar];
-    if (confirm(`¿Quitar ${[f.club, f.temporada].filter(Boolean).join(" ")} de las que te faltan?`)) guardarFaltan(faltan.filter(x => x !== f));
+  else if (t.dataset.deseoAnadir) { anadiendoDeseo = t.dataset.deseoAnadir; pintarDeseos(anadiendoDeseo); $("#form-deseo input").focus(); }
+  else if (t.dataset.deseoCancelar !== undefined) { const tipo = anadiendoDeseo; anadiendoDeseo = ""; pintarDeseos(tipo); }
+  else if (t.dataset.deseoQuitar) {
+    const d = deseos.find(x => x.id === t.dataset.deseoQuitar);
+    if (d && confirm(`¿Quitar ${d.titulo} de la lista?`)) {
+      try { await api(`/api/deseos/${d.id}`, { method: "DELETE" }); deseos = deseos.filter(x => x !== d); }
+      catch (err) { alert(err.message); }
+      pintarDeseos(d.tipo);
+    }
   }
   else if (t.dataset.cami) {
     const que = t.dataset.cami;

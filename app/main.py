@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 
-from . import compras, estilo, fotos, ia, looks, perfil, probador, proceso, relojes
+from . import compras, deseos, estilo, fotos, ia, looks, perfil, probador, proceso, relojes
 from .datos import COLECCIONES, ESTADOS, FOTOS, Armario
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -178,27 +178,47 @@ def _futbol(d: dict) -> dict:
 
 
 ESTADOS_CAMISETA = ("nueva", "muy buen estado", "buen estado", "usada")
-FALTAN = "camisetas_faltan"   # ajuste con la lista de las que busca Eloy (JSON)
 
 
-@app.get("/api/camisetas/faltan")
-def ver_faltan(request: Request):
-    return json.loads(_armario(request).ajuste(FALTAN, "[]"))
+@app.get("/api/deseos")
+def ver_deseos(request: Request):
+    """La lista de deseos de la colección (relojes y camisetas), en el orden en que se apuntaron."""
+    return deseos.leer(_armario(request))
 
 
-@app.put("/api/camisetas/faltan")
-async def poner_faltan(request: Request):
-    """La lista entera de las que faltan: [{club, temporada, equipacion, nota}] (se sustituye)."""
-    lista = (await _json(request)).get("faltan")
-    if not isinstance(lista, list) or len(lista) > 200 or not all(isinstance(x, dict) for x in lista):
-        raise HTTPException(400, "Falta «faltan»: una lista de camisetas")
-    limpia = [{"club": str(x.get("club") or "").strip()[:80], "temporada": str(x.get("temporada") or "").strip()[:20],
-               "equipacion": x.get("equipacion") if x.get("equipacion") in ia.EQUIPACIONES else "local",
-               "nota": str(x.get("nota") or "").strip()[:300]} for x in lista]
-    if any(not x["club"] for x in limpia):
-        raise HTTPException(400, "Cada camiseta necesita el equipo")
-    _armario(request).poner_ajuste(FALTAN, json.dumps(limpia, ensure_ascii=False))
-    return limpia
+@app.post("/api/deseos", status_code=201)
+async def anadir_deseo(request: Request, tipo: str = Form(...), titulo: str = Form(...), detalle: str = Form(""),
+                       precio: str = Form(""), enlace: str = Form(""), nota: str = Form(""),
+                       foto: UploadFile | None = File(None)):
+    original = None
+    if foto is not None and foto.filename:
+        datos = await foto.read(MAX_FOTO + 1)
+        if len(datos) > MAX_FOTO:
+            raise HTTPException(413, "La foto pesa más de 30 MB")
+        try:
+            original = await asyncio.to_thread(fotos.normalizar, datos)
+        except fotos.FotoError as e:
+            raise HTTPException(400, str(e))
+    try:
+        return deseos.anadir(_armario(request), {"tipo": tipo, "titulo": titulo, "detalle": detalle, "precio": precio,
+                                                  "enlace": enlace, "nota": nota}, original)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/deseos/{id}")
+def quitar_deseo(request: Request, id: str):
+    if not ID.match(id) or not deseos.quitar(_armario(request), id):
+        raise HTTPException(404, "No existe ese deseo")
+    return {"ok": True}
+
+
+@app.get("/deseos/{id}")
+def foto_deseo(request: Request, id: str):
+    ruta = deseos.carpeta(_armario(request)) / f"{id}.jpg"
+    if not ID.match(id) or not ruta.is_file():
+        raise HTTPException(404, "No existe esa foto")
+    return FileResponse(ruta, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
 @app.post("/api/prendas/{id}/aprobar")
