@@ -21,7 +21,7 @@ MAX_CLAVE = 8
 MAX_HISTORIAL = 24
 ENCAJES = ("va", "neutra", "aleja")
 ACCIONES = ("vender", "donar", "guardar")
-MAX_PRODUCTOS = 3
+MAX_PRODUCTOS = 6   # con 3 se quedaban fuera cosas que le gustaban (30/12/2026)
 # Las referencias internas (p28, c3) que a veces se le escapan a Claude en los textos
 REFERENCIA = re.compile(r"\s*\((?:[pc]\d+(?:,\s*)?)+\)|\b[pc]\d+\b", re.IGNORECASE)
 
@@ -63,7 +63,9 @@ Su armario:
 {prendas}
 {perfil}
 Elige para cada una hasta {maximo} productos (en «por_que», háblale de tú) que de verdad sean eso, también en el color (si pide una camisa negra, solo negras; descarta lo que no lo sea aunque haya salido en la \\
-búsqueda), que vayan con su estilo y combinen con su ropa. Si de una no hay nada que valga, déjala sin productos. En «por_que», nombra sus prendas por lo que son (p. ej. «tu abrigo largo negro»), nunca por la referencia (p1…, c1…).
+búsqueda), que vayan con su estilo y combinen con su ropa. Si su perfil dice «Lo que pagas como mucho», nada por \
+encima de ese precio para ese tipo de prenda: mejor menos productos que pasarse. Varía tiendas y precios si puedes. Si \
+de una no hay nada que valga, déjala sin productos. En «por_que», nombra sus prendas por lo que son (p. ej. «tu abrigo largo negro»), nunca por la referencia (p1…, c1…).
 
 Devuelve SOLO este JSON:
 {{"elecciones": [{{"falta": 1, "productos": [{{"ref": "c3", "color": "el color del producto que le propones, tal \\

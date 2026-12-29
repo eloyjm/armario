@@ -20,6 +20,7 @@ CAMPOS = [
     ("colores_evitas", "Colores que no te pones", "", "tu"),
     ("nunca", "Lo que nunca te pondrías", "p. ej. pitillos, camisas estampadas", "tu"),
     ("ocasiones", "Para qué te vistes normalmente", "oficina, fines de semana, cenas…", "tu"),
+    ("presupuesto", "Lo que pagas como mucho", "camisetas 25 €, jerséis 50 €, chaquetas 80 €…", "tu"),
     ("piel", "Piel", "tono y subtono", "cara"),
     ("rasgos", "Pelo, ojos y contraste", "", "cara"),
     ("colores_favorecen", "Colores que te favorecen", "", "cara"),
