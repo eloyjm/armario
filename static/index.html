@@ -136,10 +136,10 @@ h1, h2, h3 { margin: 0; }
 .chip { flex: none; border: 1px solid var(--linea); background: var(--fondo); border-radius: 999px; padding: 8px 16px; font-size: 14px; white-space: nowrap; }
 .chip[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: #fff; font-weight: 500; }
 /* fila de filtros con el botón de columnas fijo a la derecha; las categorías se difuminan al llegar a él */
-.fila-filtros { display: flex; align-items: stretch; gap: 8px; min-width: 0; }
+.fila-filtros { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .fila-filtros:has(.chips:empty) { display: none; }
 .fila-filtros .chips { flex: 1; min-width: 0; margin-right: 0; padding-right: 24px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
-.chip.vista { padding: 0; aspect-ratio: 1; display: grid; place-items: center; color: var(--texto); }
+.chip.vista { padding: 0; width: 38px; height: 38px; display: grid; place-items: center; color: var(--texto); } /* medida fija: Safari aplastaba el aspect-ratio */
 /* tres por fila: manda la foto; fuera la etiqueta del tipo y el detalle, nombre en una línea */
 body[data-por-fila="3"] :is(#rejilla, #vitrina) { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px 8px; }
 body[data-por-fila="3"] :is(#rejilla, #vitrina) .tarjeta { gap: 4px; }
