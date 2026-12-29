@@ -92,7 +92,7 @@ def test_analizar(armario, claude, monkeypatch):
             {"que": "Blazer", "por_que": "Capa.", "busqueda": "blazer", "combina": [], "looks_nuevos": "muchos"}, "basura"],
          "retirar": [{"ref": "p2", "accion": "vender", "por_que": "Te aleja."}, {"ref": "p2", "accion": "donar"},
                      {"ref": "p3", "accion": "quemar"}, {"ref": "p77"}]},
-        {"elecciones": [{"falta": 1, "productos": [{"ref": "c2", "por_que": "Con el chino."}, {"ref": "c9"},
+        {"elecciones": [{"falta": 1, "productos": [{"ref": "c2", "por_que": "Con el chino (p3)."}, {"ref": "c9"},
                                                      {"ref": "c2"}]}]},
     ]
     r = asyncio.run(compras.analizar(armario, "- Estilo: urbano"))
@@ -172,3 +172,10 @@ def _esperar(cliente):
             return r
         time.sleep(0.05)
     raise AssertionError(r)
+
+
+def test_sin_referencias():
+    assert compras.sin_referencias("Con tu abrigo largo negro (p28) y la camiseta (p5, p7).") == \
+        "Con tu abrigo largo negro y la camiseta."
+    assert compras.sin_referencias("Mejor que c3 para el p12 y el polo") == "Mejor que para el y el polo"
+    assert compras.sin_referencias("Talla XL, 2 piezas") == "Talla XL, 2 piezas"
