@@ -151,7 +151,7 @@ Tarda unos minutos, así que va en segundo plano (el móvil corta las peticiones
 para ver cómo avanza el armario.
 
 Las tiendas no tienen API pública: se usa la misma búsqueda que sus webs (Inditex, `itxrest`). Si una tienda cambia
-su web o la bloquea, sale vacía y las otras siguen. La foto del producto es la de su primer color.
+su web o la bloquea, sale vacía y las otras siguen. En Pull&Bear y Bershka la foto es la del color que propone Claude; en Zara, la que da la búsqueda.
 
 ## Perfil
 

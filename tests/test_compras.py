@@ -179,3 +179,25 @@ def test_sin_referencias():
         "Con tu abrigo largo negro y la camiseta."
     assert compras.sin_referencias("Mejor que c3 para el p12 y el polo") == "Mejor que para el y el polo"
     assert compras.sin_referencias("Talla XL, 2 piezas") == "Talla XL, 2 piezas"
+
+
+def test_textos_largos_se_cortan_por_palabra():
+    assert compras.sin_referencias("uno dos tres cuatro", 12) == "uno dos…"
+    assert compras.sin_referencias("corto", 12) == "corto"
+
+
+def test_foto_del_color_elegido(armario, claude, monkeypatch):
+    prendas_aprobadas(armario)
+    camisa = {"tienda": "bershka", "nombre": "Camisa boxy", "precio": 29.99, "color": "Arena, Negro", "foto": "arena.jpg",
+              "fotos": {"Arena": "arena.jpg", "Negro": "negro.jpg"}, "url": "u9"}
+
+    async def buscar(consulta, transport=None):
+        return [camisa]
+    monkeypatch.setattr(tiendas, "buscar", buscar)
+    faltan = [{"que": "Camisa negra", "por_que": "x", "busqueda": "camisa", "productos": []},
+              {"que": "Otra", "por_que": "x", "busqueda": "camisa", "productos": []}]
+    claude.respuestas = [{"elecciones": [{"falta": 1, "productos": [{"ref": "c1", "color": "Negro", "por_que": "Negra."}]},
+                                         {"falta": 2, "productos": [{"ref": "c2", "color": "Rosa"}]}]}]
+    asyncio.run(compras.poner_productos(faltan, armario.vestibles(), ""))
+    assert faltan[0]["productos"][0]["foto"] == "negro.jpg" and "fotos" not in faltan[0]["productos"][0]
+    assert faltan[1]["productos"][0]["foto"] == "arena.jpg"          # color que no existe: la primera

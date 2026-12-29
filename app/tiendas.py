@@ -62,17 +62,24 @@ def _detalle_inditex(clave: str, p: dict) -> dict | None:
         return None
     colores = detalle.get("colors") or []
     precios = [size.get("price") for col in colores for size in col.get("sizes") or [] if size.get("price")]
-    foto = ""
+    # Las fotos van por color (colorCode = id del color): la primera de cada uno, para enseñar el que se elija
+    nombres = {str(c.get("id")): c.get("name", "") for c in colores}
+    fotos = {}
     for x in detalle.get("xmedia") or []:
         for item in x.get("xmediaItems") or []:
             for m in item.get("medias") or []:
-                foto = foto or (m.get("extraInfo") or {}).get("deliveryUrl", "")
+                url = (m.get("extraInfo") or {}).get("deliveryUrl", "")
+                color = nombres.get(str(x.get("colorCode")), "")
+                if url and color not in fotos:
+                    fotos[color] = url
+    foto = next(iter(fotos.values()), "")
     slug = re.sub(r"-l\d+$", "", str(s.get("productUrl") or p.get("productUrl") or ""))
     if not (precios and foto and slug):
         return None
     return {"tienda": clave, "nombre": str(p.get("name") or ""), "precio": _euros(min(int(x) for x in precios)),
             "color": ", ".join(c.get("name", "") for c in colores),
-            "foto": foto, "url": f"{t['web']}/es/{slug}-c0p{p['id']}.html"}
+            "foto": foto, "fotos": {c: u for c, u in fotos.items() if c},
+            "url": f"{t['web']}/es/{slug}-c0p{p['id']}.html"}
 
 
 async def _inditex(c: httpx.AsyncClient, clave: str, consulta: str) -> list[dict]:
