@@ -2,7 +2,7 @@
 y Claude le dice cómo hacerlo con su ropa, qué le falta y dónde comprarlo.
 
 Claude descompone el look en sus piezas y, de cada una, qué prenda suya hace ese papel (igual o parecida, y en qué
-cambia) o, si no tiene ninguna, cómo buscarla; lo que falta y lo parecido se buscan en las tres tiendas y Claude elige (lo mismo que
+cambia) o, si no tiene ninguna, cómo buscarla; lo que falta y lo parecido se buscan en las cuatro tiendas y Claude elige (lo mismo que
 el plan de renovación: compras.poner_productos). Se queda guardado como «look objetivo»: al comprar lo que falta se
 vuelve a mirar con el armario de ese momento y sale completo.
 
@@ -51,7 +51,7 @@ Devuelve SOLO este JSON:
  "claves": "una o dos frases: qué hace que funcione",
  "piezas": [{{"pieza": "la pieza del look (p. ej. «Pantalón de pinzas marrón»)", "tiene": ["p3"], \
 "parecido": "igual|parecida", "diferencia": "una frase corta (vacía si es igual o le falta)", \
-"busqueda": "2 o 3 palabras para buscar la del look en Zara, Pull&Bear y Bershka (vacía si la tiene igual)"}}],
+"busqueda": "2 o 3 palabras para buscar la del look en Zara, Pull&Bear, Bershka y H&M (vacía si la tiene igual)"}}],
  "como": "una o dos frases: cómo hacerlo con su ropa (y qué cambiar si le falta algo)",
  "encaje": "va|neutra|aleja", "encaje_por_que": "una frase: si le acerca o le aleja del estilo al que quiere ir"}}
 En los textos, nombra sus prendas por lo que son, nunca por la referencia (p1…).\

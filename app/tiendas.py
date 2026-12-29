@@ -1,8 +1,10 @@
-"""Buscar ropa de hombre en Zara, Pull&Bear y Bershka (tienda de España), para los consejos de compra.
+"""Buscar ropa de hombre en Zara, Pull&Bear, Bershka y H&M (tienda de España), para los consejos de compra.
 
-No hay API pública: se usa la misma búsqueda que usan sus webs (las tres son de Inditex, `itxrest`). Zara da todo
+No hay API pública: se usa la misma búsqueda que usan sus webs. Las tres de Inditex (`itxrest`): Zara da todo
 en una llamada; Pull&Bear y Bershka devuelven solo ids y los detalles (nombre, precio, foto, enlace) van en una
-segunda llamada. Pocas peticiones y solo cuando Eloy pide el análisis. Si una tienda falla o cambia su web, esa
+segunda llamada. H&M (`api.hm.com/search-services`, el buscador de su web; la web en sí rechaza peticiones que no
+son de navegador): una llamada con todo; mezcla mujer, niño y hombre, así que se piden más y se quedan los de
+hombre (mainCatCode `men_…`). Pocas peticiones y solo cuando Eloy pide el análisis. Si una tienda falla o cambia su web, esa
 tienda sale vacía y el resto sigue: nunca rompe el análisis.
 """
 import asyncio
@@ -20,7 +22,10 @@ TIENDAS = {
     "zara": {"nombre": "Zara", "web": "https://www.zara.com", "tienda": 10701},
     "pullandbear": {"nombre": "Pull&Bear", "web": "https://www.pullandbear.com", "tienda": 24009400, "catalogo": 20309422},
     "bershka": {"nombre": "Bershka", "web": "https://www.bershka.com", "tienda": 44009500, "catalogo": 40259535},
+    "hm": {"nombre": "H&M", "web": "https://www2.hm.com",
+           "busqueda": "https://api.hm.com/search-services/v1/es_es/search/resultpage"},
 }
+HM_PEDIDOS = 60   # de una búsqueda de H&M, la mayoría son de mujer
 
 
 def _euros(centimos) -> float | None:
@@ -104,6 +109,38 @@ async def _inditex(c: httpx.AsyncClient, clave: str, consulta: str) -> list[dict
     return productos
 
 
+def _detalle_hm(p: dict) -> dict | None:
+    """Un producto de H&M: solo si es de hombre y tiene precio, foto y enlace. Precio: el más bajo (el rebajado)."""
+    t = TIENDAS["hm"]
+    if not str(p.get("mainCatCode") or "").startswith("men_") or p.get("removed") or p.get("isOnline") is False:
+        return None
+    precios = [x.get("price") for x in p.get("prices") or [] if isinstance(x.get("price"), (int, float))]
+    fotos = {s.get("colorName", ""): s.get("productImage", "") for s in p.get("swatches") or []
+             if s.get("colorName") and s.get("productImage")}
+    foto = fotos.get(p.get("colorName") or "") or p.get("productImage") or next(iter(fotos.values()), "")
+    ruta = str(p.get("url") or "")
+    if not (precios and foto and ruta.startswith("/")):
+        return None
+    return {"tienda": "hm", "nombre": str(p.get("productName") or ""), "precio": round(min(precios), 2),
+            "color": ", ".join(fotos) or str(p.get("colorName") or ""), "foto": foto, "fotos": fotos,
+            "url": t["web"] + ruta}
+
+
+async def _hm(c: httpx.AsyncClient, consulta: str) -> list[dict]:
+    r = await c.get(TIENDAS["hm"]["busqueda"], params={"query": f"{consulta} hombre", "touchPoint": "desktop",
+                                                       "page": 1, "pageSize": HM_PEDIDOS})
+    r.raise_for_status()
+    productos, vistos = [], set()
+    for p in (r.json().get("searchHits") or {}).get("productList") or []:
+        d = _detalle_hm(p)
+        if d and d["url"] not in vistos:
+            vistos.add(d["url"])
+            productos.append(d)
+        if len(productos) == POR_TIENDA:
+            break
+    return productos
+
+
 async def _con_menos_palabras(buscador, consulta: str) -> list[dict]:
     """Si no sale nada, se repite quitando palabras del final («zapatos derby piel negro» → «zapatos derby piel»…):
     la búsqueda de Pull&Bear y Bershka no encuentra nada con consultas largas."""
@@ -117,11 +154,12 @@ async def _con_menos_palabras(buscador, consulta: str) -> list[dict]:
 
 
 async def buscar(consulta: str, transport: httpx.AsyncBaseTransport | None = None) -> list[dict]:
-    """Productos de hombre de las tres tiendas para `consulta` (p. ej. «zapatos derby piel negro»)."""
+    """Productos de hombre de las cuatro tiendas para `consulta` (p. ej. «zapatos derby piel negro»)."""
     async with httpx.AsyncClient(timeout=20, headers=CABECERAS, transport=transport, follow_redirects=True) as c:
         trabajos = [_con_menos_palabras(lambda q: _zara(c, q), consulta),
                     _con_menos_palabras(lambda q: _inditex(c, "pullandbear", q), consulta),
-                    _con_menos_palabras(lambda q: _inditex(c, "bershka", q), consulta)]
+                    _con_menos_palabras(lambda q: _inditex(c, "bershka", q), consulta),
+                    _con_menos_palabras(lambda q: _hm(c, q), consulta)]
         resultados = await asyncio.gather(*trabajos, return_exceptions=True)
     productos = []
     for clave, r in zip(TIENDAS, resultados):

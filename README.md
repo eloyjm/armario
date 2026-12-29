@@ -54,7 +54,7 @@ con las fotos de catálogo recortadas (`/fotos/<id>/recorte`: sin el blanco de a
 **Un paso más**: cada tanda trae, detrás de los demás, un look con una prenda que no tienes, para que veas cómo te
 quedaría antes de comprarla. Si hay plan de renovación, Claude elige en la misma pregunta una de sus «Qué comprar» que
 tenga producto (`compras.para_looks`) y va con el primero que eligió el plan; si no hay plan, Claude describe la pieza
-que más te acerca al estilo hacia el que quieres ir con una búsqueda corta, y se busca y elige en las tres tiendas como
+que más te acerca al estilo hacia el que quieres ir con una búsqueda corta, y se busca y elige en las cuatro tiendas como
 en el plan (`compras.poner_productos`: una pregunta más). La prenda nueva tiene que encajar con las mismas reglas (si es
 de abajo o calzado, sustituye a la tuya de esa categoría); si no vale o no hay producto, la tanda sale sin él. Se guarda
 en el look (`paso`: qué es, su categoría y el producto: tienda, nombre, precio, foto y enlace) y sale con la etiqueta
@@ -153,7 +153,7 @@ llegar («Hacia dónde quieres ir» del perfil; si no lo hay, su estilo de ahora
   porqué; arriba sale el % que va (y el del plan anterior) con una barra de las tres, y cada ficha de prenda lo dice;
 - las **piezas clave** del estilo (5 a 8) y cuáles ya tiene, con sus fotos;
 - **qué comprar, por orden** (hasta 5, de más a menos impacto, con los looks nuevos que abre y las prendas suyas con
-  las que combina); cada una se busca en Zara, Pull&Bear y Bershka (`app/tiendas.py`, ropa de hombre de la tienda de
+  las que combina); cada una se busca en Zara, Pull&Bear, Bershka y H&M (`app/tiendas.py`, ropa de hombre de la tienda de
   España) y Claude elige hasta 3 productos que combinen con lo que ya tiene, con precio, foto y enlace;
 - **qué retirar** (hasta 6 prendas concretas que le alejan o repiten otra mejor): vender, donar o guardar.
 
@@ -162,7 +162,7 @@ Tarda unos minutos, así que va en segundo plano (el móvil corta las peticiones
 para ver cómo avanza el armario.
 
 Las tiendas no tienen API pública: se usa la misma búsqueda que sus webs (Inditex, `itxrest`). Si una tienda cambia
-su web o la bloquea, sale vacía y las otras siguen. En Pull&Bear y Bershka la foto es la del color que propone Claude; en Zara, la que da la búsqueda.
+su web o la bloquea, sale vacía y las otras siguen. En Pull&Bear, Bershka y H&M la foto es la del color que propone Claude; en Zara, la que da la búsqueda. H&M se busca con su buscador (`api.hm.com`, su web rechaza lo que no es un navegador) y se quedan los de hombre.
 
 ## Perfil
 
@@ -199,7 +199,7 @@ caracteres), que los looks y el plan de renovación usan para acercarle a ese es
 | `app/relojes.py` | La colección de relojes: cambios en las fichas y los que entran en los looks |
 | `app/correas.py` | Otras correas para un reloj: propuestas de Claude y la foto redibujada con cada una (OpenAI) |
 | `app/deseos.py` | La lista de deseos de la colección (relojes y camisetas), con sus fotos en `datos/deseos/` |
-| `app/compras.py`, `app/tiendas.py` | Plan de renovación: el análisis con Claude (encaje, piezas clave, qué comprar y qué retirar) y la búsqueda en Zara, Pull&Bear y Bershka |
+| `app/compras.py`, `app/tiendas.py` | Plan de renovación: el análisis con Claude (encaje, piezas clave, qué comprar y qué retirar) y la búsqueda en Zara, Pull&Bear, Bershka y H&M |
 | `app/objetivos.py` | Quiero este look: un look de fotos o de un reel (vía Jarvis), comparado con su ropa, con lo que falta en las tiendas |
 | `app/perfil.py` | El perfil: campos, análisis de las fotos de cara y cuerpo con Claude y el texto para los looks |
 | `static/index.html` | La web: Armario, Looks, Compras y Añadir (con lo que queda por revisar) |

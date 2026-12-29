@@ -74,7 +74,7 @@ PASO_PLAN = """Elige de su plan de renovación la que mejor vaya con la petició
 {faltan}
 """
 PASO_RUMBO = """La que más le acerque al estilo hacia el que quiere ir (si su perfil lo dice; si no, a su estilo, \
-mejorado) y vaya con la petición; se buscará en Zara, Pull&Bear y Bershka."""
+mejorado) y vaya con la petición; se buscará en Zara, Pull&Bear, Bershka y H&M."""
 PASO_JSON = (', "paso": {{"titulo": "2 a 4 palabras", "nueva": {nueva}, "categoria": "arriba|capa|abajo|calzado|accesorio", '
              '"prendas": ["p2", "p5"], "reloj": "r1", "porque": "…"}}')
 NUEVA_PLAN = '"n1"'

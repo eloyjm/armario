@@ -1298,7 +1298,7 @@ function pintarObjetivo(id) {
     const ps = piezasObjetivo(o), n = cuentaObjetivo(o);
     const faltan = ps.filter(p => !p.suyas.length), aMejorar = ps.filter(p => p.suyas.length && p.parecido === "parecida" && p.productos.length);
     const tiendaPieza = p => `<section class="falta"><h3>${esc(p.pieza)}</h3>${p.productos.length ? `<div class="productos">${p.productos.map(tarjetaProducto).join("")}</div>`
-        : `<p class="nota">No he encontrado nada que valga ahora en Zara, Pull&amp;Bear ni Bershka.</p>`}</section>`;
+        : `<p class="nota">No he encontrado nada que valga ahora en Zara, Pull&amp;Bear, Bershka ni H&amp;M.</p>`}</section>`;
     cuerpo += `
       <div class="encaje-armario"><div><div class="grande">${n.iguales + n.parecidas} de ${n.total}</div><span class="nota">${n.iguales === n.total ? "piezas: lo puedes hacer ya con tu ropa" : `piezas las tienes en tu armario (${lineaCuenta(n)})`}</span></div></div>
       ${r.claves ? `<p class="porque">${esc(r.claves)}</p>` : ""}
@@ -1371,7 +1371,7 @@ document.addEventListener("click", async e => {
 
 // --- Plan de renovación: cuánto del armario va con tu estilo, qué comprar y qué retirar (el último se guarda) ------
 let comprasDatos = null, analizando = false;
-const TIENDAS = { zara: "Zara", pullandbear: "Pull&Bear", bershka: "Bershka" };
+const TIENDAS = { zara: "Zara", pullandbear: "Pull&Bear", bershka: "Bershka", hm: "H&M" };
 const euros = n => n == null ? "" : n.toLocaleString("es-ES", { style: "currency", currency: "EUR" });
 const ENCAJE = { va: "Va con tu estilo", neutra: "Neutra", aleja: "Te aleja de tu estilo" };
 const ACCION = { vender: "Vender", donar: "Donar", guardar: "Guardar" };
@@ -1402,7 +1402,7 @@ function pintarCompras(error = "") {
       ${f.combina.map(prenda).filter(Boolean).length ? `<div class="combina"><span>Combina con</span>${f.combina.map(prenda).filter(Boolean).map(p =>
         `<button class="mini" data-abrir="${p.id}" title="${esc(p.ficha.nombre)}" aria-label="${esc(p.ficha.nombre)}"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
       ${f.productos.length ? `<div class="productos">${f.productos.map(producto).join("")}</div>`
-        : `<p class="nota">No he encontrado nada que valga ahora en las tres tiendas.</p>`}
+        : `<p class="nota">No he encontrado nada que valga ahora en las cuatro tiendas.</p>`}
     </section>`;
 
   let plan = "";
@@ -1434,8 +1434,8 @@ function pintarCompras(error = "") {
   $("#compras-contenido").innerHTML = `
     <h2 class="seccion">Tu plan de renovación</h2>
     ${perfilDatos && !perfilDatos.perfil.rumbo ? `<div class="entrada-estilo"><strong>¿Hacia dónde quieres ir?</strong><p class="nota">Vota unas fotos de conjuntos y Claude encuentra el estilo al que quieres llegar; el plan te lleva hacia ahí.</p><div><button class="boton pequeno" data-abrir-estilo>Encontrar mi estilo</button></div></div>` : ""}
-    ${analizando ? `<div class="cargando"><i></i>Claude está mirando tu armario y buscando en Zara, Pull&amp;Bear y Bershka… (unos minutos; puedes salir y volver)</div>` : ""}
-    ${!c && !analizando ? `<p class="nota" style="font-size: 14px">Claude compara tu armario con el estilo al que quieres llegar: cuánto encaja ya, las piezas clave que te faltan, qué comprar primero (con lo que encuentra en Zara, Pull&amp;Bear y Bershka) y qué retirar.</p>` : ""}
+    ${analizando ? `<div class="cargando"><i></i>Claude está mirando tu armario y buscando en Zara, Pull&amp;Bear, Bershka y H&amp;M… (unos minutos; puedes salir y volver)</div>` : ""}
+    ${!c && !analizando ? `<p class="nota" style="font-size: 14px">Claude compara tu armario con el estilo al que quieres llegar: cuánto encaja ya, las piezas clave que te faltan, qué comprar primero (con lo que encuentra en Zara, Pull&amp;Bear, Bershka y H&amp;M) y qué retirar.</p>` : ""}
     ${plan}
     <p class="error">${esc(error)}</p>
     <button class="boton ${c ? "" : "principal"}" id="analizar-compras" ${analizando ? "disabled" : ""}>${c ? "Actualizar el plan" : "Hacer mi plan"}</button>`;
