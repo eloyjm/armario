@@ -90,6 +90,14 @@ ficha (o repetirla, con lo que haya que corregir) y «Hacer las fotos de catálo
 saca de la foto original a resolución completa; si el reloj no tenía descripción para la imagen (los de pelucos),
 Claude la saca de la foto sin tocar el resto de la ficha. La original se sigue viendo en la ficha.
 
+**Otras correas** (`app/correas.py`, campo `correas` de la ficha): en los de pulsera con foto de catálogo, «Proponer
+correas» pide a Claude 4 correas que le irían bien (según el reloj y el perfil, con sus reglas de estilo: material, por
+qué, ancho entre asas si se sabe y precio orientativo) y OpenAI redibuja la foto de catálogo con cada una sin tocar la
+caja ni la esfera (unos céntimos por imagen). Va en segundo plano (`estado`: `procesando` → `lista`, o `error`) y cada
+imagen se guarda en cuanto está (en `datos/relojes/`), así la web las va enseñando. En la ficha salen en un carrusel
+(la de ahora primero; se desliza) y cada una se puede apuntar en la lista de deseos con su imagen. Repetir las
+propuestas borra las imágenes anteriores; borrar el reloj, también.
+
 ## Camisetas de fútbol
 
 La colección de camisetas de Eloy (todas originales), en «Colección» con el selector en «Camisetas»: un resumen plegado
@@ -161,6 +169,7 @@ caracteres), que los looks y «Qué te falta» usan para acercarle a ese estilo.
 | `app/datos.py` | SQLite (`datos/armario.db`) y las fotos (`datos/fotos/<id>-original.jpg`, `<id>-catalogo.jpg` y, si hay espalda, `<id>-espalda-original.jpg` y `<id>-espalda.jpg`) |
 | `app/looks.py` | Looks a partir de una petición, con los relojes disponibles y el perfil |
 | `app/relojes.py` | La colección de relojes: cambios en las fichas y los que entran en los looks |
+| `app/correas.py` | Otras correas para un reloj: propuestas de Claude y la foto redibujada con cada una (OpenAI) |
 | `app/deseos.py` | La lista de deseos de la colección (relojes y camisetas), con sus fotos en `datos/deseos/` |
 | `app/compras.py`, `app/tiendas.py` | «Qué te falta»: el análisis con Claude y la búsqueda en Zara, Pull&Bear y Bershka |
 | `app/perfil.py` | El perfil: campos, análisis de las fotos de cara y cuerpo con Claude y el texto para los looks |

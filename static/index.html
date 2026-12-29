@@ -106,6 +106,18 @@ h1, h2, h3 { margin: 0; }
 .datos-reloj dd { margin: 0; overflow-wrap: anywhere; }
 .bloque { display: grid; gap: 8px; }
 .bloque h3 { font-size: 16px; font-weight: 700; }
+.correas { display: grid; gap: 8px; }
+.carrusel-correas { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; scroll-padding: 0 16px; }
+.carrusel-correas::-webkit-scrollbar { display: none; }
+.correa { flex: none; width: 100%; scroll-snap-align: start; display: grid; gap: 4px; align-content: start; }
+.correa .foto { aspect-ratio: 1; display: grid; place-items: center; background: var(--suave); border-radius: 14px; overflow: hidden; }
+.correa .foto img { width: 100%; height: 100%; object-fit: cover; }
+.correa .foto .cargando, .correa .foto .error { padding: 16px; text-align: center; }
+.correa strong { font-size: 16px; }
+.correa .boton { justify-self: start; margin-top: 4px; }
+.puntos { display: flex; justify-content: center; gap: 6px; }
+.puntos i { width: 6px; height: 6px; border-radius: 50%; background: var(--linea); }
+.puntos i.on { background: var(--tinta); }
 .alerta-reloj { background: var(--ocre-suave); border-radius: 14px; padding: 12px 16px; display: grid; gap: 8px; font-size: 14px; }
 .alerta-reloj ul, .bloque ul { margin: 0; padding-left: 16px; display: grid; gap: 4px; font-size: 14px; }
 .tarea { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; }
@@ -1220,6 +1232,7 @@ function pintarReloj(error = "") {
       <button class="boton redondo" data-cerrar-reloj aria-label="Volver a los relojes">←</button>
       <span class="nota">${esc([r.marca, RL.tipo[r.tipo]].filter(Boolean).join(" · "))}</span><span style="width:46px"></span></div>`;
   if (editandoReloj) return pintarEdicionReloj(arriba, error);
+  const desplazado = $("#carrusel-correas")?.scrollLeft || 0;
   $("#reloj-contenido").innerHTML = `${arriba}
     <span class="foto" style="aspect-ratio:1">${actual ? `<img src="${actual.url}" alt="" style="mix-blend-mode:normal">` : ""}</span>
     ${fotos.length > 1 ? `<div class="miniaturas">${fotos.map((x, i) => `<button data-foto-reloj="${i}" aria-current="${i === fotoReloj}"><img src="${x.url}" alt=""></button>`).join("")}</div>` : ""}
@@ -1231,6 +1244,7 @@ function pintarReloj(error = "") {
       <span><strong>Disponible para ponérmelo</strong><small>${r.ponible === true ? "Entra en los looks." : "No entra en los looks hasta que lo marques (p. ej. cuando vuelva del relojero)."}</small></span></label>`
       : `<p class="nota">Los relojes de ${esc((RL.tipo[r.tipo] || "").toLowerCase())} no entran en los looks.</p>`}
     ${bloqueFotoReloj(r)}
+    ${bloqueCorreas(r)}
     ${ia.resumen ? `<p class="porque">${esc(ia.resumen)}</p>` : ""}
     ${ia.alertas?.length ? `<div class="alerta-reloj"><strong>Antes de nada, comprueba</strong><ul>${ia.alertas.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}
     <section class="bloque"><h3>Qué hay que hacerle</h3>
@@ -1254,7 +1268,41 @@ function pintarReloj(error = "") {
     ${r.notas ? `<section class="bloque"><h3>Notas</h3><p class="porque" style="white-space:pre-wrap">${esc(r.notas)}</p></section>` : ""}
     <p class="error">${esc(error)}</p>
     <div class="pie"><button class="boton principal" data-editar-reloj>Editar ficha</button></div>`;
+  const carrusel = $("#carrusel-correas");
+  if (carrusel) { carrusel.scrollLeft = desplazado; marcarPunto(carrusel); }
 }
+
+// Otras correas: la de ahora y las propuestas, cada una con la foto de catálogo redibujada (ver app/correas.py)
+function bloqueCorreas(r) {
+  if (r.tipo !== "pulsera" || !r.catalogo) return "";
+  const c = r.correas;
+  const pedir = (texto) => `<button class="boton pequeno" data-pedir-correas style="justify-self:start">${texto}</button>`;
+  if (!c) return `<section class="bloque correas"><h3>Otras correas</h3>
+      <p class="nota">Claude propone 4 correas que le irían bien y se redibuja la foto con cada una para verlas deslizando (unos céntimos por imagen).</p>
+      ${pedir("Proponer correas")}</section>`;
+  const haciendo = c.estado === "procesando";
+  const props = c.propuestas || [];
+  const meta = p => [p.material, p.ancho_mm ? `${p.ancho_mm} mm entre asas` : "", p.precio].filter(Boolean).join(" · ");
+  const tarjetas = [`<div class="correa"><span class="foto"><img src="${fotoRelojUrl(r.catalogo)}" alt=""></span>
+      <strong>La de ahora</strong><span class="nota">${esc(r.material || "")}</span></div>`,
+    ...props.map((p, i) => `<div class="correa"><span class="foto">${p.foto ? `<img src="${fotoRelojUrl(p.foto)}" alt="" loading="lazy">`
+        : p.error ? `<span class="error">${esc(p.error)}</span>` : haciendo ? `<span class="cargando"><i></i>Poniéndole esta correa…</span>` : `<span class="nota">Sin imagen</span>`}</span>
+      <strong>${esc(p.nombre)}</strong>${p.porque ? `<span class="porque">${esc(p.porque)}</span>` : ""}<span class="nota">${esc(meta(p))}</span>
+      ${!p.foto ? "" : deseos.some(d => d.titulo === `Correa: ${p.nombre}`) ? `<button class="boton pequeno" disabled>En la lista de deseos ✓</button>`
+        : `<button class="boton pequeno" data-correa-deseo="${i}">Añadir a la lista de deseos</button>`}</div>`)];
+  return `<section class="bloque correas"><h3>Otras correas${props.length ? ` · <span class="nota">desliza</span>` : ""}</h3>
+    ${haciendo && !props.length ? `<div class="cargando"><i></i>Pensando qué correas le van… (en unos segundos empiezan a salir las fotos)</div>` : ""}
+    ${props.length ? `<div class="carrusel-correas" id="carrusel-correas">${tarjetas.join("")}</div>
+      <div class="puntos">${tarjetas.map((_, i) => `<i${i ? "" : ' class="on"'}></i>`).join("")}</div>` : ""}
+    ${c.estado === "error" ? `<p class="error">${esc(c.error || "Ha fallado")}</p>` : ""}
+    ${haciendo ? `<p class="nota">Cada foto tarda alrededor de medio minuto; van apareciendo solas.</p>` : pedir("Proponer otras correas")}</section>`;
+}
+
+function marcarPunto(carrusel) {
+  const n = Math.round(carrusel.scrollLeft / (carrusel.firstElementChild?.offsetWidth + 12 || 1));
+  carrusel.parentElement.querySelectorAll(".puntos i").forEach((p, i) => p.classList.toggle("on", i === n));
+}
+document.addEventListener("scroll", e => { if (e.target.id === "carrusel-correas") marcarPunto(e.target); }, true);
 
 let pidiendoFoto = false;
 function bloqueFotoReloj(r) {
@@ -1319,6 +1367,22 @@ document.addEventListener("click", async e => {
       pidiendoFoto = false; fotoReloj = 0;
       await cargar();
     } catch (err) { pintarReloj(err.message); }
+  }
+  else if (t.dataset.pedirCorreas !== undefined) {
+    if (r.correas?.propuestas?.length && !confirm("Se cambian estas propuestas por otras nuevas (y sus fotos). ¿Seguir?")) return;
+    t.disabled = true;
+    try {
+      const nuevo = await api(`/api/relojes/${encodeURIComponent(r.id)}/correas`, { method: "POST" });
+      relojes = relojes.map(x => x.id === r.id ? nuevo : x);
+      await cargar();
+    } catch (err) { pintarReloj(err.message); }
+  }
+  else if (t.dataset.correaDeseo) {
+    t.disabled = true;
+    try {
+      await api(`/api/relojes/${encodeURIComponent(r.id)}/correas/${t.dataset.correaDeseo}/deseo`, { method: "POST" });
+      deseos = await api("/api/deseos"); pintarRelojes(); pintarReloj();
+    } catch (err) { alert(err.message); t.disabled = false; }
   }
   else if (t.dataset.fotosTodas !== undefined) {
     t.disabled = true;
