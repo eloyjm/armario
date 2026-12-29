@@ -23,6 +23,23 @@ def producto_inditex(id, nombre, seccion="MEN"):
                    "xmedia": [{"xmediaItems": [{"medias": [{"extraInfo": {"deliveryUrl": f"https://static/{id}.jpg"}}]}]}]}}]}
 
 
+def producto_hm(id, nombre, categoria="men_cardigansjumpers_jumpers", precios=(19.99,)):
+    return {"id": id, "productName": nombre, "mainCatCode": categoria, "isOnline": True, "colorName": "Burdeos",
+            "prices": [{"price": x} for x in precios], "url": f"/es_es/productpage.{id}.html",
+            "productImage": f"https://image.hm.com/{id}.jpg",
+            "swatches": [{"colorName": "Burdeos", "productImage": f"https://image.hm.com/{id}-burdeos.jpg"},
+                         {"colorName": "Negro", "productImage": f"https://image.hm.com/{id}-negro.jpg"}]}
+
+
+def hm_json():
+    return {"searchHits": {"productList": [
+        producto_hm("1", "Jersey de punto", "ladies_cardigansjumpers_jumpers"),          # de mujer: fuera
+        producto_hm("2", "Jersey relaxed fit", precios=(9.99, 19.99)),                   # rebajado
+        producto_hm("2", "Jersey relaxed fit"),                                           # repetido
+        producto_hm("3", "Jersey sin precio", precios=()),
+        producto_hm("4", "Sudadera", "kids_boy_tops")]}}
+
+
 def tiendas_falsas(vistas, caida=None):
     def manejar(req):
         vistas.append(req)
@@ -31,6 +48,8 @@ def tiendas_falsas(vistas, caida=None):
             return httpx.Response(403)
         if "zara" in host:
             return httpx.Response(200, json=zara_json())
+        if host == "api.hm.com":
+            return httpx.Response(200, json=hm_json())
         if ruta.endswith("/query"):
             if len(req.url.params["query"].split()) > 2:            # consulta larga: nada (como Pull&Bear)
                 return httpx.Response(200, json={"results": []})
@@ -41,10 +60,10 @@ def tiendas_falsas(vistas, caida=None):
     return httpx.MockTransport(manejar)
 
 
-def test_buscar_en_las_tres_tiendas():
+def test_buscar_en_las_cuatro_tiendas():
     vistas = []
     r = asyncio.run(tiendas.buscar("zapatos derby negro", tiendas_falsas(vistas)))
-    assert [p["tienda"] for p in r] == ["zara", "zara", "pullandbear", "bershka"]
+    assert [p["tienda"] for p in r] == ["zara", "zara", "pullandbear", "bershka", "hm"]
     z, pb = r[0], r[2]
     assert z == {"tienda": "zara", "nombre": "Zapato piel 0", "precio": 59.95, "color": "Negro",
                  "foto": "https://static.zara.net/z0.jpg?w=500",
@@ -54,9 +73,23 @@ def test_buscar_en_las_tres_tiendas():
     assert consultas == ["zapatos derby negro hombre", "zapatos derby hombre", "zapatos hombre"]   # quita palabras
 
 
+def test_hm_solo_hombre_con_el_precio_rebajado_y_foto_por_color():
+    vistas = []
+    r = asyncio.run(tiendas.buscar("jersey burdeos", tiendas_falsas(vistas)))
+    hm = [p for p in r if p["tienda"] == "hm"]
+    assert hm == [{"tienda": "hm", "nombre": "Jersey relaxed fit", "precio": 9.99, "color": "Burdeos, Negro",
+                   "foto": "https://image.hm.com/2-burdeos.jpg",
+                   "fotos": {"Burdeos": "https://image.hm.com/2-burdeos.jpg", "Negro": "https://image.hm.com/2-negro.jpg"},
+                   "url": "https://www2.hm.com/es_es/productpage.2.html"}]
+    [pedido] = [v for v in vistas if v.url.host == "api.hm.com"]
+    assert pedido.url.params["query"] == "jersey burdeos hombre" and pedido.url.params["pageSize"] == "60"
+
+
 def test_una_tienda_caida_no_rompe_las_demas():
     r = asyncio.run(tiendas.buscar("blazer", tiendas_falsas([], caida="bershka")))
-    assert {p["tienda"] for p in r} == {"zara", "pullandbear"}
+    assert {p["tienda"] for p in r} == {"zara", "pullandbear", "hm"}
+    r = asyncio.run(tiendas.buscar("blazer", tiendas_falsas([], caida="hm.com")))
+    assert {p["tienda"] for p in r} == {"zara", "pullandbear", "bershka"}
 
 
 def prendas_aprobadas(armario, n=4):

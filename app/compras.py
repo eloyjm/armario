@@ -3,7 +3,7 @@
 Tres pasos: (1) Claude mira las prendas aprobadas y el perfil (con «Hacia dónde quieres ir») y dice, de cada prenda,
 si va con ese estilo, es neutra o le aleja; las piezas clave del estilo y cuáles ya tiene; qué comprar, de más a menos
 impacto (con los looks nuevos que abre y una búsqueda corta para las tiendas), y qué retirar (vender, donar o guardar);
-(2) se busca cada compra en las tres tiendas (tiendas.py); (3) Claude elige, de lo encontrado, lo que mejor va con lo
+(2) se busca cada compra en las cuatro tiendas (tiendas.py); (3) Claude elige, de lo encontrado, lo que mejor va con lo
 que ya tiene. El resultado se guarda (ajustes, clave «compras») con el recuento de cada análisis (`historial`), para
 ver cómo avanza el armario; el análisis tarda unos minutos.
 """
@@ -46,7 +46,7 @@ Devuelve SOLO este JSON:
  "clave": [{{"pieza": "la pieza clave (p. ej. «Cargo oliva»)", "tiene": ["p3"]}}],
  "faltan": [{{"que": "la prenda concreta (p. ej. «Cargo oliva de pernera recta»)", "por_que": "una frase: cómo le \
 acerca al estilo y qué looks le abre", "looks_nuevos": 6, "busqueda": "2 o 3 palabras para buscarla en Zara, \
-Pull&Bear y Bershka, como lo llaman ellos (p. ej. «cargo oliva», «chaqueta workwear», «chino recto»)", \
+Pull&Bear, Bershka y H&M, como lo llaman ellos (p. ej. «cargo oliva», «chaqueta workwear», «chino recto»)", \
 "combina": ["p3", "p7"]}}],
  "retirar": [{{"ref": "p5", "accion": "vender|donar|guardar", "por_que": "una frase"}}]}}
 En «encaje», todas sus prendas. En «looks_nuevos», cuántos conjuntos nuevos y buenos le abre con lo que ya tiene \
@@ -57,7 +57,7 @@ prendas suyas con las que iría.\
 
 INSTRUCCION_ELEGIR = """\
 Eres un estilista personal. Para cada cosa que le falta a este hombre, estos son los productos de hombre que hay ahora \\
-en Zara, Pull&Bear y Bershka (referencia: tienda · nombre · colores · precio en euros):
+en Zara, Pull&Bear, Bershka y H&M (referencia: tienda · nombre · colores · precio en euros):
 {faltas}
 Su armario:
 {prendas}
@@ -165,7 +165,7 @@ def comprobar(armario: Armario) -> None:
 
 
 async def poner_productos(faltan: list[dict], prendas: list[dict], bloque_perfil: str, transport=None) -> None:
-    """Busca cada falta ({que, por_que, busqueda, productos: []}) en las tres tiendas y Claude elige, de lo encontrado,
+    """Busca cada falta ({que, por_que, busqueda, productos: []}) en las cuatro tiendas y Claude elige, de lo encontrado,
     lo que mejor va con su armario; lo deja en su «productos». También lo usa «Quiero este look» (objetivos.py)."""
     # De dos en dos faltas para no lanzar treinta peticiones a la vez
     encontrados = []

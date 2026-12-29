@@ -406,7 +406,7 @@ def ver_compras(request: Request):
 
 @app.post("/api/compras", status_code=202)
 async def analizar_compras(request: Request):
-    """Qué le falta al armario, qué sobra y qué comprar en Zara, Pull&Bear y Bershka. Tarda unos minutos."""
+    """Qué le falta al armario, qué sobra y qué comprar en Zara, Pull&Bear, Bershka y H&M. Tarda unos minutos."""
     armario = _armario(request)
     if _compras["analizando"]:
         raise HTTPException(409, "Ya se está analizando tu armario")
