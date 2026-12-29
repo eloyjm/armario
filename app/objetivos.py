@@ -138,7 +138,7 @@ def _piezas(respuesta: dict, prendas: list[dict]) -> list[dict]:
         # Lo que le falta y lo que solo tiene parecido se busca en las tiendas (la parecida, para que quede igual)
         busqueda = "" if parecido == "igual" else " ".join(str(p.get("busqueda") or nombre).split()[:4])[:60]
         piezas.append({"pieza": nombre, "tiene": tiene, "parecido": parecido,
-                       "diferencia": str(p.get("diferencia") or "").strip()[:200] if tiene else "",
+                       "diferencia": compras.sin_referencias(p.get("diferencia"))[:200] if tiene else "",
                        "busqueda": busqueda,
                        "productos": []})
     return piezas[:MAX_PIEZAS]
@@ -171,8 +171,8 @@ async def analizar(armario: Armario, id: str, perfil: str = "", hoy: date | None
                    "productos": p["productos"]} for p in piezas if p["busqueda"]]
         await compras.poner_productos(faltan, prendas, bloque_perfil, transport)   # rellena p["productos"]
         resultado = {"fecha": datetime.now(timezone.utc).isoformat(timespec="seconds"), "titulo": titulo,
-                     "claves": str(respuesta.get("claves") or "").strip()[:400],
-                     "como": str(respuesta.get("como") or "").strip()[:400],
+                     "claves": compras.sin_referencias(respuesta.get("claves"))[:400],
+                     "como": compras.sin_referencias(respuesta.get("como"))[:400],
                      "encaje": respuesta.get("encaje") if respuesta.get("encaje") in compras.ENCAJES else "neutra",
                      "encaje_por_que": str(respuesta.get("encaje_por_que") or "").strip()[:200],
                      "piezas": piezas}

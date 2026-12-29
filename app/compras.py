@@ -9,6 +9,7 @@ ver cómo avanza el armario; el análisis tarda unos minutos.
 """
 import asyncio
 import json
+import re
 from datetime import date, datetime, timezone
 
 from . import ia, looks, tiendas
@@ -21,6 +22,8 @@ MAX_HISTORIAL = 24
 ENCAJES = ("va", "neutra", "aleja")
 ACCIONES = ("vender", "donar", "guardar")
 MAX_PRODUCTOS = 3
+# Las referencias internas (p28, c3) que a veces se le escapan a Claude en los textos
+REFERENCIA = re.compile(r"\s*\((?:[pc]\d+(?:,\s*)?)+\)|\b[pc]\d+\b", re.IGNORECASE)
 
 INSTRUCCION_ANALISIS = """\
 Eres un estilista personal y vas a hacerle a este hombre un plan para renovar su armario. Esto es lo que tiene:
@@ -59,13 +62,18 @@ en Zara, Pull&Bear y Bershka (referencia: tienda · nombre · colores · precio 
 Su armario:
 {prendas}
 {perfil}
-Elige para cada una hasta {maximo} productos (en «por_que», háblale de tú) que de verdad sean eso (descarta lo que no lo sea aunque haya salido en la \\
-búsqueda), que vayan con su estilo y combinen con su ropa. Si de una no hay nada que valga, déjala sin productos.
+Elige para cada una hasta {maximo} productos (en «por_que», háblale de tú) que de verdad sean eso, también en el color (si pide una camisa negra, solo negras; descarta lo que no lo sea aunque haya salido en la \\
+búsqueda), que vayan con su estilo y combinen con su ropa. Si de una no hay nada que valga, déjala sin productos. En «por_que», nombra sus prendas por lo que son (p. ej. «tu abrigo largo negro»), nunca por la referencia (p1…, c1…).
 
 Devuelve SOLO este JSON:
 {{"elecciones": [{{"falta": 1, "productos": [{{"ref": "c3", "por_que": "una frase corta: por qué este y con qué de su \\
 armario lo combinaría"}}]}}]}}\\
 """
+
+
+def sin_referencias(texto) -> str:
+    """El texto sin «(p28)» ni «c3» sueltos."""
+    return " ".join(REFERENCIA.sub("", str(texto or "")).split())
 
 
 def leer(armario: Armario) -> dict | None:
@@ -175,7 +183,7 @@ async def poner_productos(faltan: list[dict], prendas: list[dict], bloque_perfil
             n, p = candidatos[ref]
             destino = faltan[n - 1]["productos"]
             if len(destino) < MAX_PRODUCTOS and all(d["url"] != p["url"] for d in destino):
-                destino.append({**p, "por_que": str(x.get("por_que") or "").strip()[:200]})
+                destino.append({**p, "por_que": sin_referencias(x.get("por_que"))[:200]})
 
 
 async def analizar(armario: Armario, perfil: str = "", hoy: date | None = None, transport=None) -> dict:
