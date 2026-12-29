@@ -78,8 +78,9 @@ def test_hm_solo_hombre_con_el_precio_rebajado_y_foto_por_color():
     r = asyncio.run(tiendas.buscar("jersey burdeos", tiendas_falsas(vistas)))
     hm = [p for p in r if p["tienda"] == "hm"]
     assert hm == [{"tienda": "hm", "nombre": "Jersey relaxed fit", "precio": 9.99, "color": "Burdeos, Negro",
-                   "foto": "https://image.hm.com/2-burdeos.jpg",
-                   "fotos": {"Burdeos": "https://image.hm.com/2-burdeos.jpg", "Negro": "https://image.hm.com/2-negro.jpg"},
+                   "foto": "https://image.hm.com/2-burdeos.jpg?imwidth=768",
+                   "fotos": {"Burdeos": "https://image.hm.com/2-burdeos.jpg?imwidth=768",
+                             "Negro": "https://image.hm.com/2-negro.jpg?imwidth=768"},
                    "url": "https://www2.hm.com/es_es/productpage.2.html"}]
     [pedido] = [v for v in vistas if v.url.host == "api.hm.com"]
     assert pedido.url.params["query"] == "jersey burdeos hombre" and pedido.url.params["pageSize"] == "60"

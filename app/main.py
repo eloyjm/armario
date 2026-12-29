@@ -12,12 +12,13 @@ import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import httpx
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 
-from . import compras, correas, deseos, estilo, fotos, ia, looks, objetivos, perfil, probador, proceso, relojes
+from . import compras, correas, deseos, estilo, fotos, ia, looks, objetivos, perfil, probador, proceso, relojes, tiendas
 from .datos import COLECCIONES, ESTADOS, FOTOS, Armario
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -184,7 +185,7 @@ ESTADOS_CAMISETA = ("nueva", "muy buen estado", "buen estado", "usada")
 
 @app.get("/api/deseos")
 def ver_deseos(request: Request):
-    """La lista de deseos de la colección (relojes y camisetas), en el orden en que se apuntaron."""
+    """La lista de deseos (relojes, camisetas y ropa de tiendas), en el orden en que se apuntaron."""
     return deseos.leer(_armario(request))
 
 
@@ -204,6 +205,32 @@ async def anadir_deseo(request: Request, tipo: str = Form(...), titulo: str = Fo
     try:
         return deseos.anadir(_armario(request), {"tipo": tipo, "titulo": titulo, "detalle": detalle, "precio": precio,
                                                   "enlace": enlace, "nota": nota}, original)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/tienda/foto")
+async def foto_tienda(url: str):
+    """Las fotos de H&M, a través del armario: su servidor de imágenes rechaza algunos navegadores. Solo de
+    tiendas.FOTOS_POR_EL_ARMARIO; el navegador las guarda una semana."""
+    if not url.startswith(tiendas.FOTOS_POR_EL_ARMARIO):
+        raise HTTPException(400, "Esa foto no es de una tienda")
+    try:
+        async with httpx.AsyncClient(timeout=15, headers={"User-Agent": tiendas.UA}) as c:
+            r = await c.get(url)
+            r.raise_for_status()
+    except httpx.HTTPError:
+        raise HTTPException(502, "La tienda no ha dado la foto")
+    if not r.headers.get("content-type", "").startswith("image/"):
+        raise HTTPException(502, "La tienda no ha dado una foto")
+    return Response(r.content, media_type=r.headers["content-type"], headers={"Cache-Control": "public, max-age=604800"})
+
+
+@app.post("/api/deseos/ropa", status_code=201)
+async def ropa_a_deseos(request: Request):
+    """El corazón de un producto de tienda: lo apunta en la lista de deseos (si ya estaba, devuelve el que había)."""
+    try:
+        return deseos.anadir_producto(_armario(request), await _json(request))
     except ValueError as e:
         raise HTTPException(400, str(e))
 

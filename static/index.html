@@ -61,7 +61,16 @@ h1, h2, h3 { margin: 0; }
 .falta h3 { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
 .productos { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 4px 16px 4px; }
 .productos::-webkit-scrollbar { display: none; }
-.producto { flex: none; width: 152px; display: grid; gap: 4px; align-content: start; color: inherit; text-decoration: none; }
+.producto { flex: none; width: 152px; position: relative; }
+.producto > a { display: grid; gap: 4px; align-content: start; color: inherit; text-decoration: none; }
+/* Corazón: a la lista de deseos (la de la colección, tipo «ropa») */
+.corazon { position: absolute; top: 8px; right: 8px; z-index: 1; width: 36px; height: 36px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center; background: rgb(255 255 255 / .92); color: var(--texto); box-shadow: 0 1px 4px rgb(0 0 0 / .12); cursor: pointer; }
+.corazon svg { width: 20px; height: 20px; }
+.corazon.puesto { color: #b3261e; }
+.corazon.puesto svg { fill: currentColor; }
+.nueva-caja { position: relative; }
+.deseos-ropa .cabecera { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.deseos-ropa .nota { font-size: 14px; }
 .producto img { width: 152px; height: 203px; object-fit: cover; border-radius: 14px; background: var(--suave); }
 .producto .tienda { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--tenue); }
 .producto .nombre { font-size: 14px; font-weight: 500; line-height: 1.25; }
@@ -1077,7 +1086,7 @@ const pildoraPaso = l => l.paso ? `<span class="pildora-paso">Un paso más</span
 
 function pintarLookCompacto(l, tanda, i) {
   const ps = [...l.prendas.map(id => prendas.find(p => p.id === id)), prendaNueva(l)].filter(Boolean).sort((a, b) => rangoPrenda(a) - rangoPrenda(b));
-  const mini = p => p.nueva ? `<span class="mini nueva" title="No la tienes"><img src="${esc(l.paso.producto.foto)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`
+  const mini = p => p.nueva ? `<span class="mini nueva" title="No la tienes"><img src="${esc(fotoTienda(l.paso.producto.foto))}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`
     : `<span class="mini"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></span>`;
   // la foto se amplía al tocarla (el resto de la tarjeta despliega el look)
   const yo = l.probador?.foto ? `<span class="yo" data-ver-probador="${l.probador.foto}" title="Ver en grande"><img src="/probador/${l.probador.foto}" alt="" loading="lazy"><i aria-hidden="true">⤢</i></span>` : "";
@@ -1108,11 +1117,11 @@ function pintarLook(l, tanda, i) {
 
 function pintarNueva(paso) {
   const p = paso.producto;
-  return `<a class="nueva" href="${esc(p.url)}" target="_blank" rel="noopener">
-    <img src="${esc(p.foto)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+  return `<div class="nueva-caja">${corazon(p, paso.que)}<a class="nueva" href="${esc(p.url)}" target="_blank" rel="noopener">
+    <img src="${esc(fotoTienda(p.foto))}" alt="" loading="lazy" referrerpolicy="no-referrer">
     <span class="datos"><span class="no-la-tienes">No la tienes</span><strong>${esc(paso.que)}</strong>
       <small>${esc(TIENDAS[p.tienda] || p.tienda)} · ${esc(p.nombre)}${p.precio != null ? ` · ${euros(p.precio)}` : ""}</small>
-      <span class="ver">Ver en la tienda ↗</span></span></a>`;
+      <span class="ver">Ver en la tienda ↗</span></span></a></div>`;
 }
 
 // «Cómo me queda»: la foto de Eloy con el look puesto (OpenAI, con sus fotos de referencia del perfil)
@@ -1225,7 +1234,7 @@ function lineaCuenta(n) {
 
 // Hasta 4 fotos de las piezas del look: la prenda suya si la tiene; si no, la del producto de la tienda
 function fotosPiezas(o) {
-  const fotos = piezasObjetivo(o).map(p => p.suyas[0] ? foto(p.suyas[0], "catalogo") : (p.productos || []).find(x => x.foto)?.foto).filter(Boolean);
+  const fotos = piezasObjetivo(o).map(p => p.suyas[0] ? foto(p.suyas[0], "catalogo") : fotoTienda((p.productos || []).find(x => x.foto)?.foto)).filter(Boolean);
   return fotos.length === 3 ? fotos.slice(0, 2) : fotos.slice(0, 4);
 }
 
@@ -1297,7 +1306,7 @@ function pintarObjetivo(id) {
   if (r && o.estado !== "analizando") {
     const ps = piezasObjetivo(o), n = cuentaObjetivo(o);
     const faltan = ps.filter(p => !p.suyas.length), aMejorar = ps.filter(p => p.suyas.length && p.parecido === "parecida" && p.productos.length);
-    const tiendaPieza = p => `<section class="falta"><h3>${esc(p.pieza)}</h3>${p.productos.length ? `<div class="productos">${p.productos.map(tarjetaProducto).join("")}</div>`
+    const tiendaPieza = p => `<section class="falta"><h3>${esc(p.pieza)}</h3>${p.productos.length ? `<div class="productos">${p.productos.map(x => tarjetaProducto(x, p.pieza)).join("")}</div>`
         : `<p class="nota">No he encontrado nada que valga ahora en Zara, Pull&amp;Bear, Bershka ni H&amp;M.</p>`}</section>`;
     cuerpo += `
       <div class="encaje-armario"><div><div class="grande">${n.iguales + n.parecidas} de ${n.total}</div><span class="nota">${n.iguales === n.total ? "piezas: lo puedes hacer ya con tu ropa" : `piezas las tienes en tu armario (${lineaCuenta(n)})`}</span></div></div>
@@ -1377,12 +1386,65 @@ const ENCAJE = { va: "Va con tu estilo", neutra: "Neutra", aleja: "Te aleja de t
 const ACCION = { vender: "Vender", donar: "Donar", guardar: "Guardar" };
 const fechaCorta = f => new Date(f).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
 
-const tarjetaProducto = p => `<a class="producto" href="${esc(p.url)}" target="_blank" rel="noopener">
-    <img src="${esc(p.foto)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+// Las fotos de H&M y sus marcas van por el armario (/tienda/foto, tiendas.FOTOS_POR_EL_ARMARIO): sus servidores de
+// imágenes rechazan algunos navegadores
+const fotoTienda = url => /^https:\/\/(image\.hm\.com|media\.(arket|weekday|cos|stories)\.com)\//.test(url || "") ? `/tienda/foto?url=${encodeURIComponent(url)}` : url;
+const tarjetaProducto = (p, que = "") => `<div class="producto">${corazon(p, que)}<a href="${esc(p.url)}" target="_blank" rel="noopener">
+    <img src="${esc(fotoTienda(p.foto))}" alt="" loading="lazy" referrerpolicy="no-referrer">
     <span class="tienda">${esc(TIENDAS[p.tienda] || p.tienda)}</span>
     <span class="nombre">${esc(p.nombre)}</span>
     <span class="precio">${euros(p.precio)}</span>
-    ${p.por_que ? `<small>${esc(p.por_que)}</small>` : ""}</a>`;
+    ${p.por_que ? `<small>${esc(p.por_que)}</small>` : ""}</a></div>`;
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-corazon]");
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  tocarCorazon(b.dataset.corazon);
+}, true);
+
+// --- Lista de deseos de ropa: el corazón de cualquier producto de tienda (POST /api/deseos/ropa) -----------------
+const CORAZON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.1C1.6 8 3.6 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.9 1.3-1.8 2.9-2.9 4.9-2.9 3.5 0 5.5 3.5 4.3 6.9-1.7 4.5-9.2 9.1-9.2 9.1z"/></svg>`;
+const deseoDe = url => deseos.find(d => d.tipo === "ropa" && d.enlace === url);
+const productosCorazon = new Map();   // url → producto, para apuntarlo al tocar su corazón
+function corazon(p, que = "") {
+  if (!p?.url) return "";
+  productosCorazon.set(p.url, { ...p, detalle: que });
+  const puesto = !!deseoDe(p.url);
+  return `<button class="corazon${puesto ? " puesto" : ""}" data-corazon="${esc(p.url)}" aria-pressed="${puesto}" aria-label="${puesto ? "Quitar de" : "Guardar en"} tu lista de deseos">${CORAZON}</button>`;
+}
+async function tocarCorazon(url) {
+  const ya = deseoDe(url);
+  try {
+    if (ya) {
+      await api(`/api/deseos/${ya.id}`, { method: "DELETE" });
+      deseos = deseos.filter(d => d.id !== ya.id);
+    } else {
+      const p = productosCorazon.get(url);
+      if (!p) return;
+      const d = await api("/api/deseos/ropa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) });
+      deseos = [...deseos.filter(x => x.id !== d.id), d];
+    }
+  } catch (err) { alert(err.message); return; }
+  const puesto = !!deseoDe(url);
+  document.querySelectorAll(".corazon").forEach(b => {
+    if (b.dataset.corazon !== url) return;
+    b.classList.toggle("puesto", puesto); b.setAttribute("aria-pressed", puesto);
+    b.setAttribute("aria-label", `${puesto ? "Quitar de" : "Guardar en"} tu lista de deseos`);
+  });
+  if (!$("#vista-compras").hidden) pintarCompras();
+}
+// Lo guardado, todo seguido, arriba de Compras: la tarjeta de siempre, con la foto y el precio de cuando se guardó
+function bloqueDeseosRopa() {
+  const lista = deseos.filter(d => d.tipo === "ropa");
+  if (!lista.length) return "";
+  const total = lista.reduce((s, d) => s + (d.precio || 0), 0);
+  const tarjetas = lista.slice().reverse().map(d => tarjetaProducto(
+    { tienda: d.tienda, nombre: d.titulo, precio: d.precio, foto: d.imagen, url: d.enlace, por_que: d.detalle }, d.detalle)).join("");
+  return `<section class="deseos-ropa"><div class="cabecera"><h2 class="seccion">Tu lista de deseos</h2>
+      <span class="nota">${lista.length} ${lista.length === 1 ? "prenda" : "prendas"}${total ? ` · ${euros(total)}` : ""}</span></div>
+    <div class="productos">${tarjetas}</div></section>`;
+}
 
 // En la ficha de la prenda: qué dijo el último plan de ella
 function lineaEncaje(id) {
@@ -1401,7 +1463,7 @@ function pintarCompras(error = "") {
       <p class="porque">${esc(f.por_que)}</p>
       ${f.combina.map(prenda).filter(Boolean).length ? `<div class="combina"><span>Combina con</span>${f.combina.map(prenda).filter(Boolean).map(p =>
         `<button class="mini" data-abrir="${p.id}" title="${esc(p.ficha.nombre)}" aria-label="${esc(p.ficha.nombre)}"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
-      ${f.productos.length ? `<div class="productos">${f.productos.map(producto).join("")}</div>`
+      ${f.productos.length ? `<div class="productos">${f.productos.map(x => producto(x, f.que)).join("")}</div>`
         : `<p class="nota">No he encontrado nada que valga ahora en las cuatro tiendas.</p>`}
     </section>`;
 
@@ -1431,7 +1493,7 @@ function pintarCompras(error = "") {
       <details class="coleccion"><summary><span>Cómo encaja cada prenda</span><span class="nota">Ver</span></summary>${["va", "neutra", "aleja"].map(grupo).join("")}</details>
       <p class="nota">Plan del ${new Date(c.fecha).toLocaleString("es-ES", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. Precios y existencias de ese momento.</p>`;
   }
-  $("#compras-contenido").innerHTML = `
+  $("#compras-contenido").innerHTML = `${bloqueDeseosRopa()}
     <h2 class="seccion">Tu plan de renovación</h2>
     ${perfilDatos && !perfilDatos.perfil.rumbo ? `<div class="entrada-estilo"><strong>¿Hacia dónde quieres ir?</strong><p class="nota">Vota unas fotos de conjuntos y Claude encuentra el estilo al que quieres llegar; el plan te lleva hacia ahí.</p><div><button class="boton pequeno" data-abrir-estilo>Encontrar mi estilo</button></div></div>` : ""}
     ${analizando ? `<div class="cargando"><i></i>Claude está mirando tu armario y buscando en Zara, Pull&amp;Bear, Bershka y H&amp;M… (unos minutos; puedes salir y volver)</div>` : ""}

@@ -25,6 +25,10 @@ TIENDAS = {
     "hm": {"nombre": "H&M", "web": "https://www2.hm.com",
            "busqueda": "https://api.hm.com/search-services/v1/es_es/search/resultpage"},
 }
+# Las fotos de H&M y de sus marcas que salen en su buscador (ARKET, Weekday, COS, & Other Stories): la web las pide a
+# /tienda/foto (main.py), porque sus servidores de imágenes rechazan algunos navegadores
+FOTOS_POR_EL_ARMARIO = tuple(f"https://{h}/" for h in ("image.hm.com", "media.arket.com", "media.weekday.com",
+                                                         "media.cos.com", "media.stories.com"))
 HM_PEDIDOS = 60   # de una búsqueda de H&M, la mayoría son de mujer
 
 
@@ -109,15 +113,20 @@ async def _inditex(c: httpx.AsyncClient, clave: str, consulta: str) -> list[dict
     return productos
 
 
+def _foto_hm(url: str) -> str:
+    """La foto de H&M en 768 px de ancho (la original pesa ~1 MB; así, ~40 KB)."""
+    return f"{url}?imwidth=768" if url.startswith("https://") and "?" not in url else url
+
+
 def _detalle_hm(p: dict) -> dict | None:
     """Un producto de H&M: solo si es de hombre y tiene precio, foto y enlace. Precio: el más bajo (el rebajado)."""
     t = TIENDAS["hm"]
     if not str(p.get("mainCatCode") or "").startswith("men_") or p.get("removed") or p.get("isOnline") is False:
         return None
     precios = [x.get("price") for x in p.get("prices") or [] if isinstance(x.get("price"), (int, float))]
-    fotos = {s.get("colorName", ""): s.get("productImage", "") for s in p.get("swatches") or []
+    fotos = {s.get("colorName", ""): _foto_hm(s.get("productImage", "")) for s in p.get("swatches") or []
              if s.get("colorName") and s.get("productImage")}
-    foto = fotos.get(p.get("colorName") or "") or p.get("productImage") or next(iter(fotos.values()), "")
+    foto = fotos.get(p.get("colorName") or "") or _foto_hm(p.get("productImage") or "") or next(iter(fotos.values()), "")
     ruta = str(p.get("url") or "")
     if not (precios and foto and ruta.startswith("/")):
         return None
