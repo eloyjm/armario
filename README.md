@@ -70,12 +70,12 @@ foto, y si el look cambia de reloj (ver arriba) se quita, porque llevaba el de a
 
 **Quiero este look** (`app/objetivos.py`): «+ Quiero este look» sube hasta 4 fotos de un look que le gusta (o capturas
 de un reel) y, si quiere, lo que le gusta de él. Si es un reel, basta con mandarle el enlace a Jarvis: lo ve con Gemini y,
-si es de ropa, manda al armario cada look descrito (prendas, colores, cortes) con la portada del post
-(`POST /api/objetivos`, `origen=jarvis`). Claude descompone el look en sus piezas y, de cada una, dice qué prenda suya
+si es de ropa, manda al armario cada look descrito (prendas, colores, cortes) y el enlace, sin foto (la portada del
+post no suele ser el look; `POST /api/objetivos`, `origen=jarvis`). Claude descompone el look en sus piezas y, de cada una, dice qué prenda suya
 hace ese papel (igual o parecida, y qué cambia) o, si no tiene ninguna, cómo buscarla; lo que falta se busca en las tres
 tiendas y Claude elige, igual que en el plan de renovación (`compras.poner_productos`). Tarda un par de minutos y va en
 segundo plano. Se guarda en «Looks que quieres» (ajuste `objetivos`, los 30 últimos; las fotos en `datos/objetivos/`)
-con cuántas piezas tiene ya; «Volver a mirarlo con mi armario» lo repite cuando ha comprado algo, y sale completo.
+con cuántas piezas tiene iguales, parecidas o le faltan; lo parecido también se busca («Para que quede igual»); «Volver a mirarlo con mi armario» lo repite cuando ha comprado algo, y sale completo.
 
 ## Relojes
 
