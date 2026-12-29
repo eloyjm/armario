@@ -1245,7 +1245,9 @@ function pintarObjetivo(id) {
   else if (o.estado === "error") cuerpo = `<p class="error" style="margin:0">${esc(o.error || "No se ha podido mirar")}</p>`;
   if (r && o.estado !== "analizando") {
     const ps = piezasObjetivo(o), n = cuentaObjetivo(o);
-    const faltan = ps.filter(p => !p.suyas.length);
+    const faltan = ps.filter(p => !p.suyas.length), aMejorar = ps.filter(p => p.suyas.length && p.parecido === "parecida" && p.productos.length);
+    const tiendaPieza = p => `<section class="falta"><h3>${esc(p.pieza)}</h3>${p.productos.length ? `<div class="productos">${p.productos.map(tarjetaProducto).join("")}</div>`
+        : `<p class="nota">No he encontrado nada que valga ahora en Zara, Pull&amp;Bear ni Bershka.</p>`}</section>`;
     cuerpo += `
       <div class="encaje-armario"><div><div class="grande">${n.tiene} de ${n.total}</div><span class="nota">${n.tiene === n.total ? "piezas: lo puedes hacer ya con tu ropa" : "piezas las tienes ya en tu armario"}</span></div></div>
       ${r.claves ? `<p class="porque">${esc(r.claves)}</p>` : ""}
@@ -1257,8 +1259,8 @@ function pintarObjetivo(id) {
         const detalle = !p.suyas.length ? "" : p.parecido === "parecida" ? `<small>Parecida${p.diferencia ? `: ${esc(p.diferencia)}` : ""}</small>` : "";
         return `<li class="${clase}"><span class="marca">${marca}</span><span class="pieza">${esc(p.pieza)}${detalle}</span>${p.suyas.length ? `<span class="minis">${p.suyas.map(mini).join("")}</span>` : `<span class="nota">Te falta</span>`}</li>`;
       }).join("")}</ul></section>
-      ${faltan.map(p => `<section class="falta"><h3>${esc(p.pieza)}</h3>${p.productos.length ? `<div class="productos">${p.productos.map(tarjetaProducto).join("")}</div>`
-        : `<p class="nota">No he encontrado nada que valga ahora en Zara, Pull&amp;Bear ni Bershka.</p>`}</section>`).join("")}
+      ${faltan.length ? `<h2 class="seccion" style="margin-top: 8px">Lo que te falta</h2>${faltan.map(tiendaPieza).join("")}` : ""}
+      ${aMejorar.length ? `<h2 class="seccion" style="margin-top: 8px">Para que quede igual</h2><p class="nota">Lo que tienes parecido vale para hoy; con esto quedaría como en el look.</p>${aMejorar.map(tiendaPieza).join("")}` : ""}
       <p class="nota">Mirado el ${new Date(r.fecha).toLocaleString("es-ES", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}${faltan.length ? ". Cuando compres lo que falta, vuelve a mirarlo y saldrá completo." : "."}</p>`;
   }
   $("#objetivo-contenido").innerHTML = `${cabeceraObjetivo(r?.titulo || "Look nuevo")}
