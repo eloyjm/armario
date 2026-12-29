@@ -66,14 +66,17 @@ Elige para cada una hasta {maximo} productos (en «por_que», háblale de tú) q
 búsqueda), que vayan con su estilo y combinen con su ropa. Si de una no hay nada que valga, déjala sin productos. En «por_que», nombra sus prendas por lo que son (p. ej. «tu abrigo largo negro»), nunca por la referencia (p1…, c1…).
 
 Devuelve SOLO este JSON:
-{{"elecciones": [{{"falta": 1, "productos": [{{"ref": "c3", "por_que": "una frase corta: por qué este y con qué de su \\
-armario lo combinaría"}}]}}]}}\\
+{{"elecciones": [{{"falta": 1, "productos": [{{"ref": "c3", "color": "el color del producto que le propones, tal \\
+cual sale en la lista", "por_que": "una frase corta: por qué este y con qué de su armario lo combinaría"}}]}}]}}\\
 """
 
 
-def sin_referencias(texto) -> str:
-    """El texto sin «(p28)» ni «c3» sueltos."""
-    return " ".join(REFERENCIA.sub("", str(texto or "")).split())
+def sin_referencias(texto, maximo: int | None = None) -> str:
+    """El texto sin «(p28)» ni «c3» sueltos y, con `maximo`, cortado por una palabra entera y con «…»."""
+    texto = " ".join(REFERENCIA.sub("", str(texto or "")).split())
+    if maximo is None or len(texto) <= maximo:
+        return texto
+    return texto[:maximo - 1].rsplit(" ", 1)[0].rstrip(",;:") + "…"
 
 
 def leer(armario: Armario) -> dict | None:
@@ -109,7 +112,7 @@ def _encaje(respuesta: dict, prendas: list[dict]) -> dict:
         ref = str(e.get("ref") or "").strip().lower() if isinstance(e, dict) else ""
         if ref in por_ref and e.get("encaje") in ENCAJES:
             encaje[por_ref[ref]] = {"encaje": e["encaje"],
-                                    "por_que": "" if e["encaje"] == "neutra" else str(e.get("por_que") or "").strip()[:200]}
+                                    "por_que": "" if e["encaje"] == "neutra" else sin_referencias(e.get("por_que"), 200)}
     return {p["id"]: encaje.get(p["id"], {"encaje": "neutra", "por_que": ""}) for p in prendas}
 
 
@@ -127,7 +130,7 @@ def _retirar(respuesta: dict, prendas: list[dict]) -> list[dict]:
             continue
         vistas.add(por_ref[ref])
         retirar.append({"id": por_ref[ref], "accion": r.get("accion") if r.get("accion") in ACCIONES else "donar",
-                        "por_que": str(r.get("por_que") or "").strip()[:300]})
+                        "por_que": sin_referencias(r.get("por_que"), 300)})
     return retirar[:MAX_RETIRAR]
 
 
@@ -138,7 +141,7 @@ def _faltas(respuesta: dict, prendas: list[dict]) -> list[dict]:
         if not isinstance(f, dict) or not str(f.get("que") or "").strip():
             continue
         combina = _ids(f.get("combina"), por_ref)
-        faltan.append({"que": str(f["que"]).strip()[:80], "por_que": str(f.get("por_que") or "").strip()[:300],
+        faltan.append({"que": str(f["que"]).strip()[:80], "por_que": sin_referencias(f.get("por_que"), 300),
                        "looks_nuevos": _entero(f.get("looks_nuevos")),
                        "busqueda": " ".join(str(f.get("busqueda") or f["que"]).split()[:4])[:60],
                        "combina": combina[:4], "productos": []})
@@ -183,7 +186,11 @@ async def poner_productos(faltan: list[dict], prendas: list[dict], bloque_perfil
             n, p = candidatos[ref]
             destino = faltan[n - 1]["productos"]
             if len(destino) < MAX_PRODUCTOS and all(d["url"] != p["url"] for d in destino):
-                destino.append({**p, "por_que": sin_referencias(x.get("por_que"))[:200]})
+                fotos = p.get("fotos") or {}
+                elegido = {k: v for k, v in p.items() if k != "fotos"}
+                if x.get("color") in fotos:   # la foto del color que propone, no la del primero
+                    elegido["foto"] = fotos[x["color"]]
+                destino.append({**elegido, "por_que": sin_referencias(x.get("por_que"), 200)})
 
 
 async def analizar(armario: Armario, perfil: str = "", hoy: date | None = None, transport=None) -> dict:
@@ -203,7 +210,7 @@ async def analizar(armario: Armario, perfil: str = "", hoy: date | None = None, 
     fecha = datetime.now(timezone.utc).isoformat(timespec="seconds")
     recuento = {k: sum(1 for e in encaje.values() if e["encaje"] == k) for k in ENCAJES}
     antes = (leer(armario) or {}).get("historial") or []
-    resultado = {"fecha": fecha, "resumen": str(respuesta.get("resumen") or "").strip()[:500],
+    resultado = {"fecha": fecha, "resumen": sin_referencias(respuesta.get("resumen"), 500),
                  "encaje": encaje, "recuento": recuento, "clave": _clave(respuesta, prendas),
                  "faltan": faltan, "retirar": _retirar(respuesta, prendas),
                  "historial": (antes + [{"fecha": fecha, **recuento}])[-MAX_HISTORIAL:]}
