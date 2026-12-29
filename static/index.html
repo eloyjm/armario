@@ -69,6 +69,8 @@ h1, h2, h3 { margin: 0; }
 .corazon.puesto { color: #b3261e; }
 .corazon.puesto svg { fill: currentColor; }
 .nueva-caja { position: relative; }
+/* min-width: 0: sin él, con muchas guardadas, la fila de tarjetas ensanchaba toda la página en vez de deslizarse */
+.deseos-ropa { display: grid; gap: 12px; min-width: 0; }
 .deseos-ropa .cabecera { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .deseos-ropa .nota { font-size: 14px; }
 .producto img { width: 152px; height: 203px; object-fit: cover; border-radius: 14px; background: var(--suave); }
