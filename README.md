@@ -145,6 +145,13 @@ foto; en las camisetas el título es «Equipo · temporada» y el detalle la equ
 /api/deseos` (formulario con foto opcional), `DELETE /api/deseos/{id}` y la foto en `/deseos/{id}`. Claude Code apunta
 aquí lo que Eloy le pasa (p. ej. relojes de un vídeo, con un fotograma como foto).
 
+**Ropa de las tiendas**: cada producto de tienda (plan de renovación, «Quiero este look», «un paso más») lleva un
+corazón que lo apunta como tipo `ropa` (`POST /api/deseos/ropa` con el producto; si ya estaba, devuelve el mismo; se
+quita con `DELETE /api/deseos/{id}`), con su tienda, color, precio de ese momento e `imagen` (la URL de la tienda, no
+se descarga). Todo lo guardado sale seguido arriba de «Compras» («Tu lista de deseos», con cuántas y lo que suman).
+Las fotos de H&M y sus marcas van por `/tienda/foto?url=…` (solo de `tiendas.FOTOS_POR_EL_ARMARIO`): sus servidores
+de imágenes rechazan algunos navegadores.
+
 ## Plan de renovación
 
 En la pestaña «Compras», «Tu plan de renovación»: Claude compara las prendas aprobadas con el estilo al que Eloy quiere
@@ -198,7 +205,7 @@ caracteres), que los looks y el plan de renovación usan para acercarle a ese es
 | `app/looks.py` | Looks a partir de una petición, con los relojes disponibles y el perfil |
 | `app/relojes.py` | La colección de relojes: cambios en las fichas y los que entran en los looks |
 | `app/correas.py` | Otras correas para un reloj: propuestas de Claude y la foto redibujada con cada una (OpenAI) |
-| `app/deseos.py` | La lista de deseos de la colección (relojes y camisetas), con sus fotos en `datos/deseos/` |
+| `app/deseos.py` | La lista de deseos: relojes y camisetas de la colección (fotos en `datos/deseos/`) y ropa de las tiendas |
 | `app/compras.py`, `app/tiendas.py` | Plan de renovación: el análisis con Claude (encaje, piezas clave, qué comprar y qué retirar) y la búsqueda en Zara, Pull&Bear, Bershka y H&M |
 | `app/objetivos.py` | Quiero este look: un look de fotos o de un reel (vía Jarvis), comparado con su ropa, con lo que falta en las tiendas |
 | `app/perfil.py` | El perfil: campos, análisis de las fotos de cara y cuerpo con Claude y el texto para los looks |

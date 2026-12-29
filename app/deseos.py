@@ -1,9 +1,12 @@
-"""La lista de deseos de la colección: relojes y camisetas que Eloy quiere tener, cada uno con su foto si la hay.
+"""La lista de deseos: relojes y camisetas de la colección y ropa de las tiendas que Eloy quiere tener.
 
 Se guarda como JSON en `ajustes` (clave «deseos») y las fotos en `datos/deseos/<id>.jpg` (reducidas con
 fotos.normalizar). Cada deseo: {"id", "tipo": "reloj" | "camiseta", "titulo", "detalle", "precio" (euros o null),
 "enlace", "nota", "foto" (si tiene), "creado"}. En las camisetas, el título es «Equipo · temporada» y el detalle la
 equipación.
+La ropa se apunta con el corazón de un producto de tienda (plan de renovación, «Quiero este look», «un paso más»):
+tipo «ropa», con su tienda, color e `imagen` (la foto de la tienda, una URL https; no se descarga). Una prenda está
+una sola vez (por su enlace).
 """
 import json
 import secrets
@@ -12,7 +15,7 @@ from pathlib import Path
 
 from .datos import Armario
 
-TIPOS = ("reloj", "camiseta")
+TIPOS = ("reloj", "camiseta", "ropa")
 CLAVE = "deseos"
 MAX = 200
 
@@ -61,6 +64,25 @@ def anadir(armario: Armario, datos: dict, foto: bytes | None = None) -> dict:
         (carpeta(armario) / f"{deseo['id']}.jpg").write_bytes(foto)
     armario.poner_ajuste(CLAVE, json.dumps(lista + [deseo], ensure_ascii=False))
     return deseo
+
+
+def anadir_producto(armario: Armario, p: dict) -> dict:
+    """Un producto de tienda (tiendas.py: tienda, nombre, precio, color, foto, url) a la lista, como «ropa». Si ya
+    está (mismo enlace), devuelve el que había. ValueError si le falta el nombre o el enlace, o la foto no es https."""
+    enlace, imagen = str(p.get("url") or "").strip(), str(p.get("foto") or "").strip()
+    if not enlace.startswith("https://"):
+        raise ValueError("El producto no tiene enlace a la tienda")
+    if imagen and not imagen.startswith("https://"):
+        raise ValueError("La foto tiene que ser de la tienda (https://…)")
+    ya = next((d for d in leer(armario) if d.get("tipo") == "ropa" and d.get("enlace") == enlace), None)
+    if ya:
+        return ya
+    deseo = anadir(armario, {"tipo": "ropa", "titulo": p.get("nombre"), "detalle": p.get("detalle"),
+                             "precio": p.get("precio"), "enlace": enlace})
+    extra = {"tienda": str(p.get("tienda") or "")[:30], "color": str(p.get("color") or "")[:120], "imagen": imagen[:600]}
+    lista = [{**d, **extra} if d["id"] == deseo["id"] else d for d in leer(armario)]
+    armario.poner_ajuste(CLAVE, json.dumps(lista, ensure_ascii=False))
+    return {**deseo, **extra}
 
 
 def quitar(armario: Armario, id: str) -> bool:
