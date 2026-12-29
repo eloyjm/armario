@@ -29,17 +29,17 @@ def test_crear_y_analizar(armario, claude, monkeypatch):
     o = objetivos.crear(armario, [jpeg(), jpeg()], "Tres looks para la cena de empresa; el segundo, total black.",
                         "https://www.instagram.com/reel/x", "jarvis")
     assert o["estado"] == "analizando" and len(o["fotos"]) == 2 and o["origen"] == "jarvis"
-    claude.respuestas = [RESPUESTA, {"elecciones": [{"falta": 2, "productos": [{"ref": "c1", "por_que": "Lisos."}]}]}]
+    claude.respuestas = [RESPUESTA, {"elecciones": [{"falta": 3, "productos": [{"ref": "c1", "por_que": "Lisos."}]}]}]
     r = asyncio.run(objetivos.analizar(armario, o["id"], "- Estilo: urbano"))
     assert r["estado"] == "listo" and r["error"] == ""
     res = r["resultado"]
     assert res["titulo"] == "Total black con textura" and res["encaje"] == "va"
     p1, p2, p3 = res["piezas"]
     assert p1 == {"pieza": "Jersey de canalé negro", "tiene": ids[:2], "parecido": "parecida",
-                  "diferencia": "El tuyo es liso.", "busqueda": "", "productos": []}
+                  "diferencia": "El tuyo es liso.", "busqueda": "no hace falta", "productos": []}
     assert p2["tiene"] == [] and p2["busqueda"] == "pantalón pinzas negro" and p2["parecido"] == ""
     assert p3["busqueda"] == "Zapatos de piel" and p3["diferencia"] == ""
-    assert buscadas == ["pantalón pinzas negro", "Zapatos de piel"]
+    assert buscadas == ["no hace falta", "pantalón pinzas negro", "Zapatos de piel"]   # la parecida, también
     assert [p["url"] for p in p3["productos"]] == ["u1"] and p3["productos"][0]["por_que"] == "Lisos."
     instruccion, fotos = claude.vistas[0]
     assert len(fotos) == 2 and "total black" in instruccion and "Prenda 0" in instruccion

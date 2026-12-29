@@ -2,7 +2,7 @@
 y Claude le dice cómo hacerlo con su ropa, qué le falta y dónde comprarlo.
 
 Claude descompone el look en sus piezas y, de cada una, qué prenda suya hace ese papel (igual o parecida, y en qué
-cambia) o, si no tiene ninguna, cómo buscarla; lo que falta se busca en las tres tiendas y Claude elige (lo mismo que
+cambia) o, si no tiene ninguna, cómo buscarla; lo que falta y lo parecido se buscan en las tres tiendas y Claude elige (lo mismo que
 el plan de renovación: compras.poner_productos). Se queda guardado como «look objetivo»: al comprar lo que falta se
 vuelve a mirar con el armario de ese momento y sale completo.
 
@@ -42,7 +42,8 @@ Háblale de tú, con sinceridad. Si hay varios looks, quédate con el principal 
 en una o dos frases qué lo hace funcionar (colores, volúmenes, texturas).
 2. De cada pieza, qué prenda suya hace ese papel («tiene»: una o dos referencias, la mejor primero) y si es igual \
 («igual») o se parece pero cambia algo («parecida», y di qué cambia en «diferencia»). Si no tiene nada que valga, \
-«tiene» vacío y una búsqueda corta para comprarla.
+«tiene» vacío. Sé exigente: si lo suyo cambia mucho el efecto (otra prenda, otro cuello, otra manga, otro \
+tejido que se nota), no vale. En las que le faltan y en las parecidas, una búsqueda corta para comprar la del look.
 3. Cómo hacerlo hoy con lo que tiene, nombrando sus prendas, y si el look va con el estilo hacia el que quiere ir.
 
 Devuelve SOLO este JSON:
@@ -50,7 +51,7 @@ Devuelve SOLO este JSON:
  "claves": "una o dos frases: qué hace que funcione",
  "piezas": [{{"pieza": "la pieza del look (p. ej. «Pantalón de pinzas marrón»)", "tiene": ["p3"], \
 "parecido": "igual|parecida", "diferencia": "una frase corta (vacía si es igual o le falta)", \
-"busqueda": "2 o 3 palabras para buscarla en Zara, Pull&Bear y Bershka si le falta (vacía si la tiene)"}}],
+"busqueda": "2 o 3 palabras para buscar la del look en Zara, Pull&Bear y Bershka (vacía si la tiene igual)"}}],
  "como": "una o dos frases: cómo hacerlo con su ropa (y qué cambiar si le falta algo)",
  "encaje": "va|neutra|aleja", "encaje_por_que": "una frase: si le acerca o le aleja del estilo al que quiere ir"}}
 En los textos, nombra sus prendas por lo que son, nunca por la referencia (p1…).\
@@ -133,10 +134,12 @@ def _piezas(respuesta: dict, prendas: list[dict]) -> list[dict]:
             continue
         tiene = compras._ids(p.get("tiene"), por_ref)[:2]
         nombre = str(p["pieza"]).strip()[:80]
-        piezas.append({"pieza": nombre, "tiene": tiene,
-                       "parecido": (p.get("parecido") if p.get("parecido") in PARECIDOS else "igual") if tiene else "",
+        parecido = (p.get("parecido") if p.get("parecido") in PARECIDOS else "igual") if tiene else ""
+        # Lo que le falta y lo que solo tiene parecido se busca en las tiendas (la parecida, para que quede igual)
+        busqueda = "" if parecido == "igual" else " ".join(str(p.get("busqueda") or nombre).split()[:4])[:60]
+        piezas.append({"pieza": nombre, "tiene": tiene, "parecido": parecido,
                        "diferencia": str(p.get("diferencia") or "").strip()[:200] if tiene else "",
-                       "busqueda": "" if tiene else " ".join(str(p.get("busqueda") or nombre).split()[:4])[:60],
+                       "busqueda": busqueda,
                        "productos": []})
     return piezas[:MAX_PIEZAS]
 
@@ -165,7 +168,7 @@ async def analizar(armario: Armario, id: str, perfil: str = "", hoy: date | None
             raise ia.IAError("Claude no ha sabido sacar las piezas de este look; prueba con otra foto")
         titulo = str(respuesta.get("titulo") or "").strip()[:60] or "Un look"
         faltan = [{"que": p["pieza"], "por_que": f"para el look «{titulo}»", "busqueda": p["busqueda"],
-                   "productos": p["productos"]} for p in piezas if not p["tiene"]]
+                   "productos": p["productos"]} for p in piezas if p["busqueda"]]
         await compras.poner_productos(faltan, prendas, bloque_perfil, transport)   # rellena p["productos"]
         resultado = {"fecha": datetime.now(timezone.utc).isoformat(timespec="seconds"), "titulo": titulo,
                      "claves": str(respuesta.get("claves") or "").strip()[:400],

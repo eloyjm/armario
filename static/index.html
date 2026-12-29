@@ -1177,8 +1177,14 @@ function piezasObjetivo(o) {
   return (o.resultado?.piezas || []).map(p => ({ ...p, suyas: p.tiene.map(id => prendas.find(x => x.id === id && x.estado === "aprobada")).filter(Boolean) }));
 }
 function cuentaObjetivo(o) {
-  const ps = piezasObjetivo(o);
-  return { tiene: ps.filter(p => p.suyas.length).length, total: ps.length };
+  const ps = piezasObjetivo(o), tiene = ps.filter(p => p.suyas.length);
+  return { iguales: tiene.filter(p => p.parecido !== "parecida").length, parecidas: tiene.filter(p => p.parecido === "parecida").length,
+           faltan: ps.length - tiene.length, total: ps.length };
+}
+function lineaCuenta(n) {
+  if (n.iguales === n.total) return "Lo tienes todo";
+  return [n.iguales && `${n.iguales} ${n.iguales === 1 ? "igual" : "iguales"}`, n.parecidas && `${n.parecidas} ${n.parecidas === 1 ? "parecida" : "parecidas"}`,
+          n.faltan && `${n.faltan} ${n.faltan === 1 ? "te falta" : "te faltan"}`].filter(Boolean).join(" · ");
 }
 
 function pintarObjetivos() {
@@ -1190,7 +1196,7 @@ function pintarObjetivos() {
     else if (o.estado === "error") linea = `<span class="nota error" style="margin:0">No se ha podido mirar</span>`;
     else {
       const n = cuentaObjetivo(o);
-      linea = n.tiene === n.total ? `<span class="nota completo">Lo tienes todo</span>` : `<span class="nota">Tienes ${n.tiene} de ${n.total} piezas</span>`;
+      linea = `<span class="nota${n.iguales === n.total ? " completo" : ""}">${lineaCuenta(n)}</span>`;
     }
     return `<button class="objetivo" data-objetivo="${o.id}"><span class="portada">${portada}</span>
       <strong>${esc(o.resultado?.titulo || (o.estado === "analizando" ? "Look nuevo" : "Un look"))}</strong>${linea}</button>`;
@@ -1245,9 +1251,11 @@ function pintarObjetivo(id) {
   else if (o.estado === "error") cuerpo = `<p class="error" style="margin:0">${esc(o.error || "No se ha podido mirar")}</p>`;
   if (r && o.estado !== "analizando") {
     const ps = piezasObjetivo(o), n = cuentaObjetivo(o);
-    const faltan = ps.filter(p => !p.suyas.length);
+    const faltan = ps.filter(p => !p.suyas.length), aMejorar = ps.filter(p => p.suyas.length && p.parecido === "parecida" && p.productos.length);
+    const tiendaPieza = p => `<section class="falta"><h3>${esc(p.pieza)}</h3>${p.productos.length ? `<div class="productos">${p.productos.map(tarjetaProducto).join("")}</div>`
+        : `<p class="nota">No he encontrado nada que valga ahora en Zara, Pull&amp;Bear ni Bershka.</p>`}</section>`;
     cuerpo += `
-      <div class="encaje-armario"><div><div class="grande">${n.tiene} de ${n.total}</div><span class="nota">${n.tiene === n.total ? "piezas: lo puedes hacer ya con tu ropa" : "piezas las tienes ya en tu armario"}</span></div></div>
+      <div class="encaje-armario"><div><div class="grande">${n.iguales + n.parecidas} de ${n.total}</div><span class="nota">${n.iguales === n.total ? "piezas: lo puedes hacer ya con tu ropa" : `piezas las tienes en tu armario (${lineaCuenta(n)})`}</span></div></div>
       ${r.claves ? `<p class="porque">${esc(r.claves)}</p>` : ""}
       ${r.encaje_por_que ? `<p class="encaje-prenda ${r.encaje}"><b>${ENCAJE[r.encaje]}</b> · ${esc(r.encaje_por_que)}</p>` : ""}
       ${r.como ? `<section class="falta"><h3>Cómo hacerlo con lo tuyo</h3><p class="porque">${esc(r.como)}</p></section>` : ""}
@@ -1257,8 +1265,8 @@ function pintarObjetivo(id) {
         const detalle = !p.suyas.length ? "" : p.parecido === "parecida" ? `<small>Parecida${p.diferencia ? `: ${esc(p.diferencia)}` : ""}</small>` : "";
         return `<li class="${clase}"><span class="marca">${marca}</span><span class="pieza">${esc(p.pieza)}${detalle}</span>${p.suyas.length ? `<span class="minis">${p.suyas.map(mini).join("")}</span>` : `<span class="nota">Te falta</span>`}</li>`;
       }).join("")}</ul></section>
-      ${faltan.map(p => `<section class="falta"><h3>${esc(p.pieza)}</h3>${p.productos.length ? `<div class="productos">${p.productos.map(tarjetaProducto).join("")}</div>`
-        : `<p class="nota">No he encontrado nada que valga ahora en Zara, Pull&amp;Bear ni Bershka.</p>`}</section>`).join("")}
+      ${faltan.length ? `<h2 class="seccion" style="margin-top: 8px">Lo que te falta</h2>${faltan.map(tiendaPieza).join("")}` : ""}
+      ${aMejorar.length ? `<h2 class="seccion" style="margin-top: 8px">Para que quede igual</h2><p class="nota">Lo que tienes parecido vale para hoy; con esto quedaría como en el look.</p>${aMejorar.map(tiendaPieza).join("")}` : ""}
       <p class="nota">Mirado el ${new Date(r.fecha).toLocaleString("es-ES", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}${faltan.length ? ". Cuando compres lo que falta, vuelve a mirarlo y saldrá completo." : "."}</p>`;
   }
   $("#objetivo-contenido").innerHTML = `${cabeceraObjetivo(r?.titulo || "Look nuevo")}
