@@ -86,6 +86,11 @@ def leer(armario: Armario) -> dict | None:
         return None
 
 
+def para_looks(armario: Armario) -> list[dict]:
+    """Las faltas del último plan que tienen algún producto: las candidatas al look «un paso más» (looks.py)."""
+    return [f for f in (leer(armario) or {}).get("faltan") or [] if f.get("productos")]
+
+
 def _lineas(prendas: list[dict]) -> str:
     return "\n".join(looks._linea_prenda(f"p{i}", p) for i, p in enumerate(prendas, 1))
 

@@ -51,6 +51,17 @@ y, entre dos que encajan parecido, elige la que menos ha salido. En el historial
 (capa y parte de arriba, debajo la de abajo y el calzado; el reloj y los accesorios al lado), a escala aproximada,
 con las fotos de catálogo recortadas (`/fotos/<id>/recorte`: sin el blanco de alrededor y con el fondo en blanco puro).
 
+**Un paso más**: cada tanda trae, detrás de los demás, un look con una prenda que no tienes, para que veas cómo te
+quedaría antes de comprarla. Si hay plan de renovación, Claude elige en la misma pregunta una de sus «Qué comprar» que
+tenga producto (`compras.para_looks`) y va con el primero que eligió el plan; si no hay plan, Claude describe la pieza
+que más te acerca al estilo hacia el que quieres ir con una búsqueda corta, y se busca y elige en las tres tiendas como
+en el plan (`compras.poner_productos`: una pregunta más). La prenda nueva tiene que encajar con las mismas reglas (si es
+de abajo o calzado, sustituye a la tuya de esa categoría); si no vale o no hay producto, la tanda sale sin él. Se guarda
+en el look (`paso`: qué es, su categoría y el producto: tienda, nombre, precio, foto y enlace) y sale con la etiqueta
+«Un paso más» y la prenda marcada como «No la tienes», con su foto, precio y enlace a la tienda. No tiene vista en
+vertical (la foto de la tienda no es un recorte) ni «Retocar» (perdería la prenda nueva). «Cómo me queda» sí: descarga la
+foto del producto y la manda como una prenda más, diciendo que coja solo esa prenda y no al modelo que la lleva.
+
 **Crear el tuyo**: «+ Crear el mío con tus prendas» abre el armario por categorías para elegir prendas (y un reloj).
 Se guarda en el mismo historial («Creado por ti») con su vista en vertical. «Guardar y que opine Claude» le pide una
 opinión sincera (con las mismas reglas de siluetas y el perfil) y, si no has elegido reloj, que proponga uno. Cada look

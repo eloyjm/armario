@@ -6,6 +6,9 @@ Las fotos de referencia (una de cuerpo entero y hasta tres de la cara) se suben 
 exagera) la sonrisa de las referencias. Cada look sale con una pose distinta (POSES, elegida por el título). Cada foto generada se guarda también ahí
 (`<id de 32 hex>.jpg`) y su id va en el look (`probador`: {estado, foto, error}), así se paga una sola vez (unos 10
 céntimos en calidad media). Se genera en segundo plano: el look pasa a «procesando» y la web lo vuelve a pedir.
+
+En el look «un paso más» (looks.py) la prenda que no tiene va con la foto de su producto, que se descarga de la tienda
+al hacer la foto: se le dice que coja solo esa prenda y no al modelo que la lleva ni lo demás de la foto.
 """
 import asyncio
 import hashlib
@@ -16,7 +19,7 @@ from pathlib import Path
 
 import httpx
 
-from . import fotos, ia
+from . import fotos, ia, tiendas
 from .datos import Armario
 
 log = logging.getLogger("armario")
@@ -93,7 +96,9 @@ def instruccion(prendas: list[dict], reloj: dict | None, perfil: dict, n_caras: 
         capa = (" (worn over the top layer exactly as in its picture: same neckline, closure and zip or no zip, never "
                 "opened into a jacket if it is a pullover; the item below peeks out at the collar or hem)"
                 if f.get("categoria") == "capa" else "")
-        lineas.append(f"- Image {n}: {f.get('nombre', '')} ({f.get('categoria', '')}){capa}")
+        tienda = (", the garment as shown in this shop photo (take only that garment: ignore the model wearing it and "
+                  "anything else in the picture)" if p.get("nueva") else "")
+        lineas.append(f"- Image {n}: {f.get('nombre', '')} ({f.get('categoria', '')}){tienda}{capa}")
     linea_reloj = ""
     if reloj:
         linea_reloj = (f"- Image {n_personales + len(prendas) + 1}: the wristwatch, on his left wrist"
@@ -109,6 +114,21 @@ def instruccion(prendas: list[dict], reloj: dict | None, perfil: dict, n_caras: 
                               prendas="\n".join(lineas), reloj=linea_reloj)
 
 
+async def _foto_tienda(url: str, transport: httpx.AsyncBaseTransport | None) -> bytes:
+    """La foto del producto de la tienda (la prenda nueva del «paso más»), ya reducida. ValueError si no se puede
+    descargar o no es una foto."""
+    if not url.startswith("https://"):
+        raise ValueError("Esta prenda no tiene una foto de la tienda que se pueda usar")
+    try:
+        async with httpx.AsyncClient(timeout=20, headers={"User-Agent": tiendas.UA}, transport=transport,
+                                     follow_redirects=True) as c:
+            r = await c.get(url)
+            r.raise_for_status()
+        return await asyncio.to_thread(fotos.para_ia, r.content, lado=LADO_PRENDA)
+    except (httpx.HTTPError, fotos.FotoError):
+        raise ValueError("No he podido descargar la foto de la tienda; prueba otra vez") from None
+
+
 async def generar(armario: Armario, look: dict, perfil: dict, clave: str,
                   transport: httpx.AsyncBaseTransport | None = None) -> str:
     """Saca la foto del look puesto y devuelve su id. ValueError si faltan fotos de referencia o prendas."""
@@ -120,6 +140,12 @@ async def generar(armario: Armario, look: dict, perfil: dict, clave: str,
                      key=lambda p: ORDEN.get(p["ficha"].get("categoria"), 5))
     if not prendas:
         raise ValueError("Las prendas de este look ya no están en el armario")
+    paso, foto_nueva = look.get("paso"), None
+    if paso:
+        foto_nueva = await _foto_tienda((paso.get("producto") or {}).get("foto") or "", transport)
+        nueva = {"nueva": True, "ficha": {"nombre": paso["producto"].get("nombre") or paso["que"],
+                                          "categoria": paso.get("categoria", "")}}
+        prendas = sorted([*prendas, nueva], key=lambda p: ORDEN.get(p["ficha"].get("categoria"), 5))
     reloj = armario.reloj((look.get("reloj") or {}).get("id") or "")
     if reloj and not (isinstance(reloj.get("catalogo"), str) and ID_FOTO.match(reloj["catalogo"])
                       and (armario.fotos_relojes / reloj["catalogo"]).is_file()):
@@ -128,7 +154,8 @@ async def generar(armario: Armario, look: dict, perfil: dict, clave: str,
 
     def preparar():
         imagenes = [(carpeta(armario) / f"{r}.jpg").read_bytes() for r in ["cuerpo", *caras]]
-        imagenes += [fotos.para_ia(armario.ruta(p["id"], "catalogo").read_bytes(), lado=LADO_PRENDA) for p in prendas]
+        imagenes += [foto_nueva if p.get("nueva") else
+                     fotos.para_ia(armario.ruta(p["id"], "catalogo").read_bytes(), lado=LADO_PRENDA) for p in prendas]
         if reloj:
             imagenes.append(fotos.para_ia((armario.fotos_relojes / reloj["catalogo"]).read_bytes(), lado=LADO_PRENDA))
         return imagenes

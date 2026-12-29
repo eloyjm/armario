@@ -4,12 +4,18 @@ Una sola pregunta de texto a Claude (con la suscripción, ver claude.py): no se 
 enseña con las fotos de catálogo que ya hay. A Claude se le pasan las prendas y los relojes con referencias cortas (p1, r1…) y lo que
 devuelve se comprueba: solo vale lo que existe. De los relojes solo entran los de pulsera que están disponibles para
 ponérselos (relojes.para_looks).
+
+En cada tanda va también un look «un paso más» (`paso`) con una prenda que no tiene, para que vea cómo le quedaría
+antes de comprarla. Si hay plan de renovación (compras.py) con productos, Claude elige en la misma pregunta una de sus
+faltas y va con su producto; si no, Claude describe la pieza que más le acerca a su estilo y se busca y elige en las
+tiendas como en el plan (compras.poner_productos). Ese look se guarda el último, con `paso`: {que, categoria,
+producto: {tienda, nombre, color, precio, foto, url}}; si no sale bien, la tanda va sin él.
 """
 import logging
 from collections import Counter
 from datetime import date
 
-from . import ia
+from . import compras, ia
 
 log = logging.getLogger("armario")
 MAX_LOOKS = 3
@@ -52,10 +58,30 @@ reloj, di solo lo que cuenta su línea (no ves las fotos): no le atribuyas un ta
 - «aviso»: si al armario le falta algo para esta petición (p. ej. no hay calzado formal), dilo en una frase; si no, "". \
 Va una sola vez, fuera de los looks.
 - En «porque» y «aviso», nombra las prendas y los relojes por lo que son, nunca por su referencia (p1, r2…).
-
+{paso}
 Devuelve SOLO este JSON:
-{{"looks": [{{"titulo": "2 a 4 palabras", "prendas": ["p1", "p7"], "reloj": "r2", "porque": "…"}}], "aviso": ""}}\
+{{"looks": [{{"titulo": "2 a 4 palabras", "prendas": ["p1", "p7"], "reloj": "r2", "porque": "…"}}], "aviso": ""\
+{paso_json}}}\
 """
+
+PASO = """
+Además, aparte de esos looks, uno «un paso más» con UNA prenda que no tiene, para que vea cómo le quedaría antes de \
+comprarla. {cual} Combínala con prendas suyas con las mismas reglas que los demás (la nueva cuenta como una más: si \
+es de abajo, no lleva otra de abajo). En «prendas», solo las suyas; la nueva va en «nueva» y su categoría en \
+«categoria». En su «porque», di qué le aporta la prenda nueva y con qué de lo suyo la llevas.{nulo}
+"""
+PASO_PLAN = """Elige de su plan de renovación la que mejor vaya con la petición (referencia n…):
+{faltan}
+"""
+PASO_RUMBO = """La que más le acerque al estilo hacia el que quiere ir (si su perfil lo dice; si no, a su estilo, \
+mejorado) y vaya con la petición; se buscará en Zara, Pull&Bear y Bershka."""
+PASO_JSON = (', "paso": {{"titulo": "2 a 4 palabras", "nueva": {nueva}, "categoria": "arriba|capa|abajo|calzado|accesorio", '
+             '"prendas": ["p2", "p5"], "reloj": "r1", "porque": "…"}}')
+NUEVA_PLAN = '"n1"'
+NUEVA_RUMBO = ('{"que": "la prenda concreta (p. ej. «Cargo oliva de pernera recta»)", "busqueda": "2 o 3 palabras para '
+               'buscarla en las tiendas, como lo llaman ellas (p. ej. «cargo oliva»)"}')
+CATEGORIAS_NUEVA = ("arriba", "capa", "abajo", "calzado", "accesorio")
+UNICAS = ("abajo", "calzado")   # de estas, una por look
 
 
 def temporada(hoy: date) -> str:
@@ -103,10 +129,19 @@ def _linea_uso(n: int) -> str:
     return f" · en {n} de sus últimos looks" if n else " · no ha salido en sus últimos looks"
 
 
+def _linea_falta(ref: str, f: dict) -> str:
+    p = f["productos"][0]
+    return f"{ref}: {f['que']} (en la tienda: {p['nombre']}, {p.get('color') or 'color sin indicar'})"
+
+
 def instruccion(prendas: list[dict], relojes_: list[dict], peticion: str, fija: dict | None, hoy: date,
-                perfil: str = "", usadas: dict[str, int] | None = None) -> str:
+                perfil: str = "", usadas: dict[str, int] | None = None, faltan: list[dict] | None = None) -> str:
+    """`faltan`: las faltas del plan de renovación con algún producto; sin ellas, el «paso más» lo propone Claude."""
     usadas = usadas or {}
+    cual = (PASO_PLAN.format(faltan="\n".join(_linea_falta(f"n{i}", f) for i, f in enumerate(faltan, 1)))
+            if faltan else PASO_RUMBO)
     return INSTRUCCION.format(
+        paso=PASO.format(cual=cual, nulo=' Si ninguna encaja con la petición, "paso": null.' if faltan else ""), paso_json=PASO_JSON.format(nueva=NUEVA_PLAN if faltan else NUEVA_RUMBO),
         perfil=PERFIL.format(perfil) if perfil else "",
         peticion=peticion or "un look que vaya bien con la prenda indicada",
         fija=f"Todos los looks tienen que llevar esta prenda: {fija['ficha'].get('nombre')} "
@@ -118,44 +153,107 @@ def instruccion(prendas: list[dict], relojes_: list[dict], peticion: str, fija: 
         maximo=MAX_LOOKS, siluetas=SILUETAS)
 
 
-def limpiar(respuesta: dict, prendas: list[dict], relojes_: list[dict], fija: dict | None) -> dict:
+def _ids(l: dict, por_ref: dict, fija: dict | None) -> list[str]:
+    ids = []
+    for ref in l.get("prendas") or []:
+        p = por_ref.get(str(ref).strip().lower())
+        if p and p["id"] not in ids:
+            ids.append(p["id"])
+    if fija and fija["id"] not in ids:
+        ids.insert(0, fija["id"])
+    return ids
+
+
+def _reloj(l: dict, reloj_ref: dict) -> dict | None:
+    r = reloj_ref.get(str(l.get("reloj") or "").strip().lower())
+    return _foto_reloj(r) if r else None
+
+
+def _paso(x, prendas: list[dict], por_ref: dict, reloj_ref: dict, fija: dict | None,
+          faltan: list[dict] | None) -> dict | None:
+    """El look «un paso más» si vale: la prenda nueva existe (del plan, con su producto, o descrita con su búsqueda) y,
+    con ella, el look tiene prenda de arriba y al menos otra suya. Sin plan, queda con «busqueda» y sin producto."""
+    if not isinstance(x, dict) or x.get("categoria") not in CATEGORIAS_NUEVA:
+        return None
+    categoria, nueva = x["categoria"], x.get("nueva")
+    if faltan:
+        f = {f"n{i}": f for i, f in enumerate(faltan, 1)}.get(str(nueva or "").strip().lower())
+        if not f:
+            return None
+        paso = {"que": f["que"], "categoria": categoria, "producto": f["productos"][0]}
+    else:
+        if not isinstance(nueva, dict) or not str(nueva.get("que") or "").strip():
+            return None
+        que = str(nueva["que"]).strip()[:80]
+        paso = {"que": que, "categoria": categoria, "producto": None,
+                "busqueda": " ".join(str(nueva.get("busqueda") or que).split()[:4])[:60]}
+    categoria_de = {p["id"]: p["ficha"].get("categoria") for p in prendas}
+    ids = _ids(x, por_ref, fija)
+    if categoria in UNICAS:   # la nueva sustituye a la suya de esa categoría
+        if fija and categoria_de[fija["id"]] == categoria:
+            return None
+        ids = [i for i in ids if categoria_de[i] != categoria]
+    if not ids or not ({"arriba", "conjunto"} & {categoria, *(categoria_de[i] for i in ids)}):
+        return None
+    return {"titulo": str(x.get("titulo") or "Un paso más").strip()[:60], "prendas": ids,
+            "reloj": _reloj(x, reloj_ref), "porque": str(x.get("porque") or "").strip()[:500], "paso": paso}
+
+
+def limpiar(respuesta: dict, prendas: list[dict], relojes_: list[dict], fija: dict | None,
+            faltan: list[dict] | None = None) -> dict:
     """Solo lo que existe: prendas y relojes por su referencia, sin repetir; la prenda fija siempre dentro; un look
-    con menos de dos prendas o sin prenda de arriba (ni conjunto), solo con capas, no vale. Ninguno válido es un error."""
+    con menos de dos prendas o sin prenda de arriba (ni conjunto), solo con capas, no vale. Ninguno válido es un error.
+    El «paso más», si vale, va detrás de los demás."""
     por_ref = {f"p{i}": p for i, p in enumerate(prendas, 1)}
     reloj_ref = {f"r{i}": r for i, r in enumerate(relojes_, 1)}
     looks, crudos = [], respuesta.get("looks") or []
     for l in crudos:
         if not isinstance(l, dict):
             continue
-        ids = []
-        for ref in l.get("prendas") or []:
-            p = por_ref.get(str(ref).strip().lower())
-            if p and p["id"] not in ids:
-                ids.append(p["id"])
-        if fija and fija["id"] not in ids:
-            ids.insert(0, fija["id"])
+        ids = _ids(l, por_ref, fija)
         categorias = [next(p for p in prendas if p["id"] == i)["ficha"].get("categoria") for i in ids]
         if len(ids) < 2 or not ({"arriba", "conjunto"} & set(categorias)):   # sin nada debajo de las capas: no vale
             continue
-        r = reloj_ref.get(str(l.get("reloj") or "").strip().lower())
         looks.append({"titulo": str(l.get("titulo") or "Look").strip()[:60], "prendas": ids,
-                      "reloj": _foto_reloj(r) if r else None,
-                      "porque": str(l.get("porque") or "").strip()[:500]})
+                      "reloj": _reloj(l, reloj_ref), "porque": str(l.get("porque") or "").strip()[:500]})
         if len(looks) == MAX_LOOKS:
             break
     if not looks:
         raise ia.IAError("Claude no ha devuelto ningún look que se pueda montar con tu armario. Prueba otra vez.")
+    paso = _paso(respuesta.get("paso"), prendas, por_ref, reloj_ref, fija, faltan)
     # A veces el aviso viene dentro de un look en lugar de arriba
     aviso = respuesta.get("aviso") or next((l["aviso"] for l in crudos if isinstance(l, dict) and l.get("aviso")), "")
-    return {"looks": looks, "aviso": str(aviso).strip()[:300]}
+    return {"looks": looks + ([paso] if paso else []), "aviso": str(aviso).strip()[:300]}
+
+
+async def _producto_del_paso(look: dict, prendas: list[dict], perfil: str, transport) -> bool:
+    """Sin plan de renovación: busca la prenda nueva en las tiendas y Claude elige (lo mismo que el plan). False si no
+    hay nada que valga o Claude no contesta: la tanda va sin el «paso más»."""
+    paso = look["paso"]
+    falta = {"que": paso["que"], "por_que": look["porque"], "busqueda": paso.pop("busqueda"), "productos": []}
+    try:
+        await compras.poner_productos([falta], prendas, PERFIL.format(perfil) if perfil else "", transport)
+    except ia.IAError as e:
+        log.warning("Un paso más: %s", e)
+        return False
+    if not falta["productos"]:
+        return False
+    paso["producto"] = falta["productos"][0]
+    return True
 
 
 async def montar(prendas: list[dict], relojes_: list[dict], peticion: str, fija: dict | None,
-                 hoy: date | None = None, perfil: str = "", usadas: dict[str, int] | None = None) -> dict:
-    """Los looks para la petición. `prendas`: las aprobadas; `fija`: una de ellas que tiene que ir en todos."""
-    texto = instruccion(prendas, relojes_, peticion, fija, hoy or date.today(), perfil, usadas)
+                 hoy: date | None = None, perfil: str = "", usadas: dict[str, int] | None = None,
+                 faltan: list[dict] | None = None, transport=None) -> dict:
+    """Los looks para la petición. `prendas`: las aprobadas; `fija`: una de ellas que tiene que ir en todos;
+    `faltan`: las del plan de renovación con producto (compras.para_looks), para el «paso más»."""
+    texto = instruccion(prendas, relojes_, peticion, fija, hoy or date.today(), perfil, usadas, faltan)
     respuesta = await ia._preguntar(None, texto)
-    return limpiar(respuesta, prendas, relojes_, fija)
+    resultado = limpiar(respuesta, prendas, relojes_, fija, faltan)
+    ultimo = resultado["looks"][-1]
+    if "paso" in ultimo and not ultimo["paso"]["producto"] and not await _producto_del_paso(ultimo, prendas, perfil, transport):
+        resultado["looks"].pop()
+    return resultado
 
 
 INSTRUCCION_OPINION = """\
