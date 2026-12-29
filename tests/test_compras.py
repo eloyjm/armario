@@ -235,3 +235,10 @@ def test_foto_del_color_elegido(armario, claude, monkeypatch):
     asyncio.run(compras.poner_productos(faltan, armario.vestibles(), ""))
     assert faltan[0]["productos"][0]["foto"] == "negro.jpg" and "fotos" not in faltan[0]["productos"][0]
     assert faltan[1]["productos"][0]["foto"] == "arena.jpg"          # color que no existe: la primera
+
+
+def test_hasta_seis_productos_y_el_presupuesto():
+    from app import perfil
+    assert compras.MAX_PRODUCTOS == 6
+    assert "Lo que pagas como mucho" in compras.INSTRUCCION_ELEGIR and "mejor menos productos que pasarse" in compras.INSTRUCCION_ELEGIR
+    assert "- Lo que pagas como mucho: jerséis 50 €" in perfil.texto({"presupuesto": "jerséis 50 €"})
