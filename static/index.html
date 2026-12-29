@@ -98,6 +98,18 @@ h1, h2, h3 { margin: 0; }
 .grupo-encaje { display: grid; gap: 8px; }
 .grupo-encaje h4 { margin: 0; font-size: 14px; font-weight: 500; }
 .grupo-encaje div { display: flex; flex-wrap: wrap; gap: 4px; }
+.objetivos { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px; }
+.objetivos::-webkit-scrollbar { display: none; }
+.objetivo { flex: none; width: 136px; display: grid; gap: 6px; align-content: start; padding: 0; border: 0; background: none; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.objetivo .portada { width: 136px; height: 170px; border-radius: 14px; background: var(--suave); overflow: hidden; display: grid; place-items: center; color: var(--tenue); }
+.objetivo .portada img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.objetivo strong { font-size: 14px; font-weight: 600; line-height: 1.25; }
+.objetivo .nota { font-size: 12px; }
+.objetivo .nota.completo { color: var(--verde); font-weight: 700; }
+.fotos-objetivo { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+.fotos-objetivo img { height: 260px; max-width: 80%; flex: none; object-fit: cover; border-radius: 18px; background: var(--suave); }
+.claves .pieza small { display: block; font-size: 12px; font-weight: 400; color: var(--tenue); margin-top: 2px; }
+.claves .parecida .marca { background: #e4ebe6; color: var(--verde); }
 .encaje-prenda { font-size: 14px; margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--suave); }
 .encaje-prenda b { font-weight: 700; }
 .encaje-prenda.va b { color: var(--verde); }
@@ -218,9 +230,9 @@ h2.seccion { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
 form.ficha { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
 form.ficha label { display: grid; gap: 4px; font-size: 12px; color: var(--tenue); }
 form.ficha .ancho { grid-column: 1 / -1; }
-form.ficha input, form.ficha select, form.ficha textarea, .corregir textarea, .subir input[type=text] {
+form.ficha input, form.ficha select, form.ficha textarea, .corregir textarea, .subir input[type=text], #texto-objetivo {
   border: 1px solid var(--linea); background: var(--fondo); border-radius: 12px; padding: 12px 12px; font-size: 16px; color: var(--texto); width: 100%; }
-form.ficha textarea, .corregir textarea { resize: vertical; min-height: 64px; }
+form.ficha textarea, .corregir textarea, #texto-objetivo { resize: vertical; min-height: 64px; }
 .corregir { display: grid; gap: 8px; }
 
 .fila { display: flex; gap: 12px; align-items: center; border: 1px solid var(--linea); border-radius: 16px; padding: 8px; }
@@ -456,8 +468,15 @@ form.ficha label.tarea input { width: 20px; height: 20px; padding: 0; margin: 0;
         <button type="button" class="chip" data-sugerencia="Boda de día">Boda de día</button>
       </div>
       <p class="error" id="error-look"></p>
-      <button type="button" class="boton pequeno" id="crear-propio" style="justify-self: start">+ Crear el mío con tus prendas</button>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <button type="button" class="boton pequeno" id="crear-propio">+ Crear el mío con tus prendas</button>
+        <button type="button" class="boton pequeno" id="quiero-look">+ Quiero este look</button>
+      </div>
     </form>
+    <div id="bloque-objetivos" hidden style="display: grid; gap: 12px">
+      <h2 class="seccion">Looks que quieres</h2>
+      <div class="objetivos" id="objetivos"></div>
+    </div>
     <div id="looks" style="display: grid; gap: 26px"></div>
   </section>
 
@@ -514,6 +533,7 @@ form.ficha label.tarea input { width: 20px; height: 20px; padding: 0; margin: 0;
 <dialog id="figura" aria-label="Look en vertical"><div class="hoja" id="figura-contenido"></div></dialog>
 <dialog id="camiseta" aria-label="Ficha de la camiseta"><div class="hoja" id="camiseta-contenido"></div></dialog>
 <dialog id="reloj" aria-label="Ficha del reloj"><div class="hoja" id="reloj-contenido"></div></dialog>
+<dialog id="objetivo" aria-label="Quiero este look"><div class="hoja" id="objetivo-contenido"></div></dialog>
 <dialog id="crear" aria-label="Crear tu conjunto"><div class="hoja" id="crear-contenido"></div></dialog>
 <dialog id="perfil" aria-label="Tu perfil"><div class="hoja" id="perfil-contenido"></div></dialog>
 <dialog id="estilo" aria-label="Encuentra tu estilo"><div class="hoja" id="estilo-contenido"></div></dialog>
@@ -890,7 +910,7 @@ function irA(vista, desdeAviso = false) {
   document.querySelectorAll("nav.barra button").forEach(b => b.setAttribute("aria-selected", b.dataset.vista === vista));
   ["armario", "relojes", "looks", "compras", "subir"].forEach(v => $(`#vista-${v}`).hidden = v !== vista);
   $("#resumen").style.visibility = vista === "armario" ? "" : "hidden";
-  if (vista === "looks") cargarLooks();
+  if (vista === "looks") { cargarLooks(); cargarObjetivos(); }
   if (vista === "compras") pintarCompras();
   if (vista === "subir" && desdeAviso) $("#bloque-revisar").scrollIntoView();
   else window.scrollTo(0, 0);
@@ -1147,6 +1167,155 @@ function verFigura(tanda, n) {
   $("#figura-contenido").scrollTop = 0;
 }
 
+// --- «Quiero este look»: un look que le gusta (fotos o un reel, vía Jarvis) y cómo hacerlo con su ropa -------------
+let objetivosLista = [], objetivoAbierto = null, esperaObjetivos = null;
+const MAX_FOTOS_OBJETIVO = 4;
+const ICONO_LOOK = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 3l3 2 3-2 4 3-2 4-2-1v12H9V9l-2 1-2-4z"/></svg>`;
+
+// Las piezas que de verdad tiene (si quitó la prenda, ya no cuenta)
+function piezasObjetivo(o) {
+  return (o.resultado?.piezas || []).map(p => ({ ...p, suyas: p.tiene.map(id => prendas.find(x => x.id === id && x.estado === "aprobada")).filter(Boolean) }));
+}
+function cuentaObjetivo(o) {
+  const ps = piezasObjetivo(o);
+  return { tiene: ps.filter(p => p.suyas.length).length, total: ps.length };
+}
+
+function pintarObjetivos() {
+  $("#bloque-objetivos").hidden = !objetivosLista.length;
+  $("#objetivos").innerHTML = objetivosLista.map(o => {
+    const portada = o.fotos[0] ? `<img src="/objetivos/foto/${o.fotos[0]}" alt="" loading="lazy">` : ICONO_LOOK;
+    let linea;
+    if (o.estado === "analizando") linea = `<span class="nota">Mirándolo…</span>`;
+    else if (o.estado === "error") linea = `<span class="nota error" style="margin:0">No se ha podido mirar</span>`;
+    else {
+      const n = cuentaObjetivo(o);
+      linea = n.tiene === n.total ? `<span class="nota completo">Lo tienes todo</span>` : `<span class="nota">Tienes ${n.tiene} de ${n.total} piezas</span>`;
+    }
+    return `<button class="objetivo" data-objetivo="${o.id}"><span class="portada">${portada}</span>
+      <strong>${esc(o.resultado?.titulo || (o.estado === "analizando" ? "Look nuevo" : "Un look"))}</strong>${linea}</button>`;
+  }).join("");
+}
+
+function ponerObjetivos(lista) {
+  objetivosLista = lista;
+  pintarObjetivos();
+  if ($("#objetivo").open && objetivoAbierto) pintarObjetivo(objetivoAbierto);
+  clearTimeout(esperaObjetivos);
+  if (lista.some(o => o.estado === "analizando")) esperaObjetivos = setTimeout(cargarObjetivos, 4000);
+}
+async function cargarObjetivos() {
+  try { ponerObjetivos((await api("/api/objetivos")).objetivos); } catch {}
+}
+
+function cabeceraObjetivo(titulo) {
+  return `<div class="arriba-hoja" style="display:flex;align-items:center;gap:10px">
+    <button class="boton redondo" data-cerrar-objetivo aria-label="Volver a los looks">←</button>
+    <h2 style="font-size: 20px;flex:1">${esc(titulo)}</h2></div>`;
+}
+
+function pintarNuevoObjetivo(error = "") {
+  objetivoAbierto = null;
+  $("#objetivo-contenido").innerHTML = `${cabeceraObjetivo("Quiero este look")}
+    <p class="porque">Sube fotos de un look que te guste (o capturas de un reel) y te digo cómo hacerlo con tu ropa, qué te falta y dónde comprarlo.
+      Si es un reel, también puedes mandarle el enlace a Jarvis.</p>
+    <form id="form-objetivo" style="display:grid;gap:12px">
+      <label class="zona">
+        <input type="file" id="fotos-objetivo" accept="image/*" multiple>
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2f4a3b" stroke-width="1.8" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
+        <strong>Elegir fotos</strong><span class="nota">Hasta ${MAX_FOTOS_OBJETIVO}, del mismo look</span>
+      </label>
+      <div class="previas" id="previas-objetivo" hidden></div>
+      <textarea id="texto-objetivo" rows="3" maxlength="3000" placeholder="Opcional: qué te gusta de él o cómo es (p. ej. «el segundo, el total black»)"></textarea>
+      <p class="error">${esc(error)}</p>
+      <button class="boton principal" type="submit" id="boton-objetivo">Ver cómo hacerlo</button>
+    </form>`;
+}
+
+function pintarObjetivo(id) {
+  const o = objetivosLista.find(x => x.id === id);
+  if (!o) { $("#objetivo").close(); return; }
+  objetivoAbierto = id;
+  const r = o.resultado;
+  const mini = p => `<button class="mini" data-abrir="${p.id}" title="${esc(p.ficha.nombre)}" aria-label="${esc(p.ficha.nombre)}"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></button>`;
+  const fotosHtml = o.fotos.length ? `<div class="fotos-objetivo">${o.fotos.map(f => `<img src="/objetivos/foto/${f}" alt="El look">`).join("")}</div>` : "";
+  const fuente = o.fuente ? `<a class="nota" href="${esc(o.fuente)}" target="_blank" rel="noopener" style="color:var(--tenue)">Ver el reel original</a>` : "";
+  let cuerpo = "";
+  if (o.estado === "analizando") cuerpo = `<div class="cargando"><i></i>Claude está mirando el look con tu armario y buscando lo que falta… (un par de minutos; puedes salir y volver)</div>`;
+  else if (o.estado === "error") cuerpo = `<p class="error" style="margin:0">${esc(o.error || "No se ha podido mirar")}</p>`;
+  if (r && o.estado !== "analizando") {
+    const ps = piezasObjetivo(o), n = cuentaObjetivo(o);
+    const faltan = ps.filter(p => !p.suyas.length);
+    cuerpo += `
+      <div class="encaje-armario"><div><div class="grande">${n.tiene} de ${n.total}</div><span class="nota">${n.tiene === n.total ? "piezas: lo puedes hacer ya con tu ropa" : "piezas las tienes ya en tu armario"}</span></div></div>
+      ${r.claves ? `<p class="porque">${esc(r.claves)}</p>` : ""}
+      ${r.encaje_por_que ? `<p class="encaje-prenda ${r.encaje}"><b>${ENCAJE[r.encaje]}</b> · ${esc(r.encaje_por_que)}</p>` : ""}
+      ${r.como ? `<section class="falta"><h3>Cómo hacerlo con lo tuyo</h3><p class="porque">${esc(r.como)}</p></section>` : ""}
+      <section class="falta"><h3>Las piezas</h3><ul class="claves">${ps.map(p => {
+        const clase = !p.suyas.length ? "no" : p.parecido === "parecida" ? "si parecida" : "si";
+        const marca = !p.suyas.length ? "" : p.parecido === "parecida" ? "≈" : `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+        const detalle = !p.suyas.length ? "" : p.parecido === "parecida" ? `<small>Parecida${p.diferencia ? `: ${esc(p.diferencia)}` : ""}</small>` : "";
+        return `<li class="${clase}"><span class="marca">${marca}</span><span class="pieza">${esc(p.pieza)}${detalle}</span>${p.suyas.length ? `<span class="minis">${p.suyas.map(mini).join("")}</span>` : `<span class="nota">Te falta</span>`}</li>`;
+      }).join("")}</ul></section>
+      ${faltan.map(p => `<section class="falta"><h3>${esc(p.pieza)}</h3>${p.productos.length ? `<div class="productos">${p.productos.map(tarjetaProducto).join("")}</div>`
+        : `<p class="nota">No he encontrado nada que valga ahora en Zara, Pull&amp;Bear ni Bershka.</p>`}</section>`).join("")}
+      <p class="nota">Mirado el ${new Date(r.fecha).toLocaleString("es-ES", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}${faltan.length ? ". Cuando compres lo que falta, vuelve a mirarlo y saldrá completo." : "."}</p>`;
+  }
+  $("#objetivo-contenido").innerHTML = `${cabeceraObjetivo(r?.titulo || "Look nuevo")}
+    ${fotosHtml}
+    ${o.descripcion && !o.fotos.length ? `<p class="porque" style="white-space:pre-wrap">${esc(o.descripcion.length > 400 ? o.descripcion.slice(0, 400) + "…" : o.descripcion)}</p>` : ""}
+    ${fuente}
+    ${cuerpo}
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${o.estado !== "analizando" ? `<button class="boton" data-repetir-objetivo="${o.id}">${o.estado === "error" ? "Volver a intentarlo" : "Volver a mirarlo con mi armario"}</button>` : ""}
+      <button class="boton" data-borrar-objetivo="${o.id}" style="color:var(--tenue)">Borrar</button>
+    </div>`;
+}
+
+function abrirObjetivo(id) {
+  if (id) pintarObjetivo(id); else pintarNuevoObjetivo();
+  $("#objetivo").showModal();
+  $("#objetivo").scrollTop = 0;
+}
+
+$("#quiero-look").onclick = () => abrirObjetivo(null);
+document.addEventListener("change", e => {
+  if (e.target.id !== "fotos-objetivo") return;
+  const fs = [...e.target.files].slice(0, MAX_FOTOS_OBJETIVO);
+  $("#previas-objetivo").hidden = !fs.length;
+  $("#previas-objetivo").innerHTML = fs.map(f => `<figure class="previa"><img src="${URL.createObjectURL(f)}" alt=""></figure>`).join("");
+});
+document.addEventListener("submit", async e => {
+  if (e.target.id !== "form-objetivo") return;
+  e.preventDefault();
+  const fs = [...$("#fotos-objetivo").files].slice(0, MAX_FOTOS_OBJETIVO), texto = $("#texto-objetivo").value.trim();
+  if (!fs.length && !texto) { pintarNuevoObjetivo("Sube una foto del look o cuenta cómo es"); return; }
+  $("#boton-objetivo").disabled = true;
+  const datos = new FormData();
+  fs.forEach(f => datos.append("fotos", f));
+  datos.append("descripcion", texto); datos.append("origen", "web");
+  try {
+    const o = await api("/api/objetivos", { method: "POST", body: datos });
+    ponerObjetivos([o, ...objetivosLista.filter(x => x.id !== o.id)]);
+    pintarObjetivo(o.id);
+  } catch (err) { pintarNuevoObjetivo(err.message); }
+});
+document.addEventListener("click", async e => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  if (t.dataset.objetivo) abrirObjetivo(t.dataset.objetivo);
+  else if (t.dataset.cerrarObjetivo !== undefined) $("#objetivo").close();
+  else if (t.dataset.repetirObjetivo) {
+    try { await api(`/api/objetivos/${t.dataset.repetirObjetivo}/repetir`, { method: "POST" }); } catch (err) { alert(err.message); }
+    cargarObjetivos();
+  } else if (t.dataset.borrarObjetivo) {
+    if (!confirm("¿Borrar este look?")) return;
+    try { await api(`/api/objetivos/${t.dataset.borrarObjetivo}`, { method: "DELETE" }); $("#objetivo").close(); }
+    catch (err) { alert(err.message); }
+    cargarObjetivos();
+  }
+});
+
 // --- Plan de renovación: cuánto del armario va con tu estilo, qué comprar y qué retirar (el último se guarda) ------
 let comprasDatos = null, analizando = false;
 const TIENDAS = { zara: "Zara", pullandbear: "Pull&Bear", bershka: "Bershka" };
@@ -1154,6 +1323,13 @@ const euros = n => n == null ? "" : n.toLocaleString("es-ES", { style: "currency
 const ENCAJE = { va: "Va con tu estilo", neutra: "Neutra", aleja: "Te aleja de tu estilo" };
 const ACCION = { vender: "Vender", donar: "Donar", guardar: "Guardar" };
 const fechaCorta = f => new Date(f).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
+
+const tarjetaProducto = p => `<a class="producto" href="${esc(p.url)}" target="_blank" rel="noopener">
+    <img src="${esc(p.foto)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+    <span class="tienda">${esc(TIENDAS[p.tienda] || p.tienda)}</span>
+    <span class="nombre">${esc(p.nombre)}</span>
+    <span class="precio">${euros(p.precio)}</span>
+    ${p.por_que ? `<small>${esc(p.por_que)}</small>` : ""}</a>`;
 
 // En la ficha de la prenda: qué dijo el último plan de ella
 function lineaEncaje(id) {
@@ -1166,12 +1342,7 @@ function pintarCompras(error = "") {
   const c = comprasDatos;
   const prenda = id => prendas.find(p => p.id === id);
   const mini = p => `<button class="mini" data-abrir="${p.id}" title="${esc(p.ficha.nombre)}" aria-label="${esc(p.ficha.nombre)}"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></button>`;
-  const producto = p => `<a class="producto" href="${esc(p.url)}" target="_blank" rel="noopener">
-      <img src="${esc(p.foto)}" alt="" loading="lazy" referrerpolicy="no-referrer">
-      <span class="tienda">${esc(TIENDAS[p.tienda] || p.tienda)}</span>
-      <span class="nombre">${esc(p.nombre)}</span>
-      <span class="precio">${euros(p.precio)}</span>
-      ${p.por_que ? `<small>${esc(p.por_que)}</small>` : ""}</a>`;
+  const producto = tarjetaProducto;
   const falta = (f, i) => `<section class="falta">
       <h3><span>${i + 1}. ${esc(f.que)}</span>${f.looks_nuevos ? `<small>+${f.looks_nuevos} looks</small>` : ""}</h3>
       <p class="porque">${esc(f.por_que)}</p>

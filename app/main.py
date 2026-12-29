@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 
-from . import compras, correas, deseos, estilo, fotos, ia, looks, perfil, probador, proceso, relojes
+from . import compras, correas, deseos, estilo, fotos, ia, looks, objetivos, perfil, probador, proceso, relojes
 from .datos import COLECCIONES, ESTADOS, FOTOS, Armario
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -41,6 +41,7 @@ async def vida(app: FastAPI):
     probador.recuperar(app.state.armario)
     correas.recuperar(app.state.armario)
     estilo.recuperar(app.state.armario)
+    objetivos.recuperar(app.state.armario)
     tarea = asyncio.create_task(proceso.bucle(app.state.armario, CLAVE_OPENAI)) if COLA else None
     yield
     if tarea:
@@ -429,6 +430,76 @@ async def _analizar_luego(armario: Armario) -> None:
         _compras["error"] = "Ha fallado algo; prueba otra vez"
     finally:
         _compras["analizando"] = False
+
+
+# «Quiero este look»: se mira en segundo plano (Claude y las tiendas tardan uno o dos minutos) y la web pregunta
+@app.get("/api/objetivos")
+def ver_objetivos(request: Request):
+    """Los looks objetivo, lo último primero."""
+    return {"objetivos": objetivos.leer(_armario(request))}
+
+
+@app.post("/api/objetivos", status_code=202)
+async def crear_objetivo(request: Request, fotos_: list[UploadFile] = File([], alias="fotos"),
+                         descripcion: str = Form(""), fuente: str = Form(""), origen: str = Form("web")):
+    """Un look que le gusta: fotos (o capturas de un reel) y/o lo que se sabe de él (Jarvis manda lo que ha visto en
+    el reel, con su portada). Devuelve el look objetivo, todavía «analizando»."""
+    if len(fotos_) > objetivos.MAX_FOTOS:
+        raise HTTPException(400, f"Como mucho {objetivos.MAX_FOTOS} fotos por look")
+    imagenes = []
+    for f in fotos_:
+        datos = await f.read(MAX_FOTO + 1)
+        if len(datos) > MAX_FOTO:
+            raise HTTPException(413, "Una foto pesa más de 30 MB")
+        try:
+            imagenes.append(await asyncio.to_thread(fotos.normalizar, datos))
+        except fotos.FotoError as e:
+            raise HTTPException(400, str(e))
+    armario = _armario(request)
+    try:
+        o = objetivos.crear(armario, imagenes, descripcion, fuente, origen)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    _en_segundo_plano(_objetivo_luego(armario, o["id"]))
+    return o
+
+
+@app.post("/api/objetivos/{id}/repetir", status_code=202)
+async def repetir_objetivo(request: Request, id: str):
+    """Lo vuelve a mirar con el armario de ahora (p. ej. después de comprar lo que faltaba)."""
+    armario = _armario(request)
+    try:
+        o = objetivos.empezar(armario, id)
+    except KeyError:
+        raise HTTPException(404, "No existe ese look")
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    _en_segundo_plano(_objetivo_luego(armario, id))
+    return o
+
+
+async def _objetivo_luego(armario: Armario, id: str) -> None:
+    try:
+        await objetivos.analizar(armario, id, perfil.texto(perfil.leer(armario)))
+    except (KeyError, ValueError, ia.IAError):
+        pass   # ya queda con su error
+    except Exception:   # noqa: BLE001
+        log.exception("Quiero este look")
+
+
+@app.delete("/api/objetivos/{id}")
+def borrar_objetivo(request: Request, id: str):
+    if not objetivos.borrar(_armario(request), id):
+        raise HTTPException(404, "No existe ese look")
+    return Response(status_code=204)
+
+
+@app.get("/objetivos/foto/{id}")
+def foto_objetivo(request: Request, id: str):
+    ruta = objetivos.carpeta(_armario(request)) / f"{id}.jpg"
+    if not objetivos.ID.match(id) or not ruta.is_file():
+        raise HTTPException(404, "No existe esa foto")
+    return FileResponse(ruta, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
 @app.get("/api/perfil")

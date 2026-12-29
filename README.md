@@ -68,6 +68,15 @@ salía con piernas de modelo), el tono de piel de sus fotos (lo blanqueaba), una
 (`probador`: estado, foto, error), así se paga una vez; «Repetir la foto» la sustituye. Al borrar el look se borra la
 foto, y si el look cambia de reloj (ver arriba) se quita, porque llevaba el de antes.
 
+**Quiero este look** (`app/objetivos.py`): «+ Quiero este look» sube hasta 4 fotos de un look que le gusta (o capturas
+de un reel) y, si quiere, lo que le gusta de él. Si es un reel, basta con mandarle el enlace a Jarvis: lo ve con Gemini y,
+si es de ropa, manda al armario cada look descrito (prendas, colores, cortes) con la portada del post
+(`POST /api/objetivos`, `origen=jarvis`). Claude descompone el look en sus piezas y, de cada una, dice qué prenda suya
+hace ese papel (igual o parecida, y qué cambia) o, si no tiene ninguna, cómo buscarla; lo que falta se busca en las tres
+tiendas y Claude elige, igual que en el plan de renovación (`compras.poner_productos`). Tarda un par de minutos y va en
+segundo plano. Se guarda en «Looks que quieres» (ajuste `objetivos`, los 30 últimos; las fotos en `datos/objetivos/`)
+con cuántas piezas tiene ya; «Volver a mirarlo con mi armario» lo repite cuando ha comprado algo, y sale completo.
+
 ## Relojes
 
 La colección de relojes de la familia, que antes era la app pelucos (repo eloyjm/pelucos, ya retirado): en la pestaña
@@ -180,6 +189,7 @@ caracteres), que los looks y el plan de renovación usan para acercarle a ese es
 | `app/correas.py` | Otras correas para un reloj: propuestas de Claude y la foto redibujada con cada una (OpenAI) |
 | `app/deseos.py` | La lista de deseos de la colección (relojes y camisetas), con sus fotos en `datos/deseos/` |
 | `app/compras.py`, `app/tiendas.py` | Plan de renovación: el análisis con Claude (encaje, piezas clave, qué comprar y qué retirar) y la búsqueda en Zara, Pull&Bear y Bershka |
+| `app/objetivos.py` | Quiero este look: un look de fotos o de un reel (vía Jarvis), comparado con su ropa, con lo que falta en las tiendas |
 | `app/perfil.py` | El perfil: campos, análisis de las fotos de cara y cuerpo con Claude y el texto para los looks |
 | `static/index.html` | La web: Armario, Looks, Compras y Añadir (con lo que queda por revisar) |
 | `static/logo.svg`, `icono-*.png`, `manifest.webmanifest` | Logo (percha con el punto ocre), iconos para el móvil; servidos en `/estaticos/` |

@@ -148,6 +148,36 @@ def comprobar(armario: Armario) -> None:
         raise ValueError("Aprueba al menos tres prendas para que haya algo que analizar")
 
 
+async def poner_productos(faltan: list[dict], prendas: list[dict], bloque_perfil: str, transport=None) -> None:
+    """Busca cada falta ({que, por_que, busqueda, productos: []}) en las tres tiendas y Claude elige, de lo encontrado,
+    lo que mejor va con su armario; lo deja en su «productos». También lo usa «Quiero este look» (objetivos.py)."""
+    # De dos en dos faltas para no lanzar treinta peticiones a la vez
+    encontrados = []
+    for i in range(0, len(faltan), 2):
+        encontrados += await asyncio.gather(*(tiendas.buscar(f["busqueda"], transport) for f in faltan[i:i + 2]))
+    candidatos, bloques = {}, []
+    for n, (f, productos) in enumerate(zip(faltan, encontrados), 1):
+        lineas = []
+        for p in productos:
+            ref = f"c{len(candidatos) + 1}"
+            candidatos[ref] = (n, p)
+            lineas.append(_linea_producto(ref, p))
+        bloques.append(f"{n}. {f['que']} ({f['por_que']})\n" + ("\n".join(lineas) or "(no se ha encontrado nada)"))
+    if not candidatos:
+        return
+    eleccion = await ia._preguntar(None, INSTRUCCION_ELEGIR.format(
+        faltas="\n\n".join(bloques), prendas=_lineas(prendas), perfil=bloque_perfil, maximo=MAX_PRODUCTOS))
+    for e in eleccion.get("elecciones") or []:
+        for x in (e.get("productos") or []) if isinstance(e, dict) else []:
+            ref = str(x.get("ref") or "").strip().lower() if isinstance(x, dict) else ""
+            if ref not in candidatos:
+                continue
+            n, p = candidatos[ref]
+            destino = faltan[n - 1]["productos"]
+            if len(destino) < MAX_PRODUCTOS and all(d["url"] != p["url"] for d in destino):
+                destino.append({**p, "por_que": str(x.get("por_que") or "").strip()[:200]})
+
+
 async def analizar(armario: Armario, perfil: str = "", hoy: date | None = None, transport=None) -> dict:
     """Hace los tres pasos, guarda el resultado y lo devuelve. IAError/Saturado si Claude no contesta."""
     comprobar(armario)
@@ -160,31 +190,7 @@ async def analizar(armario: Armario, perfil: str = "", hoy: date | None = None, 
     faltan = _faltas(respuesta, prendas)
     encaje = _encaje(respuesta, prendas)
 
-    # Las tiendas, de dos en dos faltas para no lanzar treinta peticiones a la vez
-    encontrados = []
-    for i in range(0, len(faltan), 2):
-        encontrados += await asyncio.gather(*(tiendas.buscar(f["busqueda"], transport) for f in faltan[i:i + 2]))
-    candidatos, bloques = {}, []
-    for n, (f, productos) in enumerate(zip(faltan, encontrados), 1):
-        lineas = []
-        for p in productos:
-            ref = f"c{len(candidatos) + 1}"
-            candidatos[ref] = (n, p)
-            lineas.append(_linea_producto(ref, p))
-        bloques.append(f"{n}. {f['que']} ({f['por_que']})\n" + ("\n".join(lineas) or "(no se ha encontrado nada)"))
-
-    if candidatos:
-        eleccion = await ia._preguntar(None, INSTRUCCION_ELEGIR.format(
-            faltas="\n\n".join(bloques), prendas=_lineas(prendas), perfil=bloque_perfil, maximo=MAX_PRODUCTOS))
-        for e in eleccion.get("elecciones") or []:
-            for x in (e.get("productos") or []) if isinstance(e, dict) else []:
-                ref = str(x.get("ref") or "").strip().lower() if isinstance(x, dict) else ""
-                if ref not in candidatos:
-                    continue
-                n, p = candidatos[ref]
-                destino = faltan[n - 1]["productos"]
-                if len(destino) < MAX_PRODUCTOS and all(d["url"] != p["url"] for d in destino):
-                    destino.append({**p, "por_que": str(x.get("por_que") or "").strip()[:200]})
+    await poner_productos(faltan, prendas, bloque_perfil, transport)
 
     fecha = datetime.now(timezone.utc).isoformat(timespec="seconds")
     recuento = {k: sum(1 for e in encaje.values() if e["encaje"] == k) for k in ENCAJES}
