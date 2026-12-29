@@ -16,7 +16,7 @@ ID_RELOJ = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
 ID_FOTO = re.compile(r"^[0-9a-f]{32}$")
 MAX_FICHA = 256 * 1024
 MAX_FOTOS = 6
-INTERNOS = {"id", "alta", "foto", "catalogo", "fotos", "original", "error", "rotacion"}   # los lleva la cola
+INTERNOS = {"id", "alta", "foto", "catalogo", "fotos", "original", "error", "rotacion", "correas"}   # la cola y correas.py
 TIPOS_FOTO = {b"\xff\xd8\xff": "image/jpeg", b"\x89PNG": "image/png", b"RIFF": "image/webp", b"GIF8": "image/gif"}
 
 

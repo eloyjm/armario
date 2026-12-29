@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 
-from . import compras, deseos, estilo, fotos, ia, looks, perfil, probador, proceso, relojes
+from . import compras, correas, deseos, estilo, fotos, ia, looks, perfil, probador, proceso, relojes
 from .datos import COLECCIONES, ESTADOS, FOTOS, Armario
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -39,6 +39,7 @@ log = logging.getLogger("armario")
 async def vida(app: FastAPI):
     app.state.armario = Armario(DATOS)
     probador.recuperar(app.state.armario)
+    correas.recuperar(app.state.armario)
     estilo.recuperar(app.state.armario)
     tarea = asyncio.create_task(proceso.bucle(app.state.armario, CLAVE_OPENAI)) if COLA else None
     yield
@@ -545,6 +546,31 @@ def reintentar_reloj(request: Request, id: str):
         raise HTTPException(404, "Ese reloj no existe")
     except ValueError as e:
         raise HTTPException(409, str(e))
+
+
+@app.post("/api/relojes/{id}/correas", status_code=202)
+async def pedir_correas(request: Request, id: str):
+    """Propuestas de otras correas, cada una con la foto de catálogo redibujada con ella (en segundo plano, ~2 min)."""
+    armario = _armario(request)
+    try:
+        nuevo = correas.pedir(armario, id)
+    except KeyError:
+        raise HTTPException(404, "Solo para relojes de pulsera de la colección con foto de catálogo")
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    _en_segundo_plano(correas.generar(armario, id, CLAVE_OPENAI))
+    return nuevo
+
+
+@app.post("/api/relojes/{id}/correas/{n}/deseo", status_code=201)
+def correa_a_deseos(request: Request, id: str, n: int):
+    """Apunta una de las correas propuestas en la lista de deseos, con su imagen."""
+    try:
+        return correas.a_deseos(_armario(request), id, n)
+    except KeyError:
+        raise HTTPException(404, "No existe esa propuesta")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 @app.get("/api/relojes/ponibles")

@@ -182,7 +182,7 @@ class Armario:
         relojes = self.relojes()
         r["relojes_pendientes"] = sum(x.get("alta") == "pendiente" for x in relojes)
         r["relojes_en_proceso"] = sum(x.get("alta") in ("en_cola", "procesando") or x.get("foto") in ("en_cola", "procesando")
-                                      for x in relojes)
+                                      or (x.get("correas") or {}).get("estado") == "procesando" for x in relojes)
         return r
 
     # --- looks ------------------------------------------------------------------
@@ -286,7 +286,8 @@ class Armario:
             c.execute("DELETE FROM relojes WHERE id = ?", (id,))
             c.commit()
         ref = (r.get("referenciaFoto") or {}).get("id")
-        for f in {*(r.get("fotos") or []), r.get("original"), r.get("catalogo"), ref}:
+        correas = [c.get("foto") for c in (r.get("correas") or {}).get("propuestas") or []]
+        for f in {*(r.get("fotos") or []), r.get("original"), r.get("catalogo"), ref, *correas}:
             if isinstance(f, str) and len(f) == 32 and f.isalnum():
                 (self.fotos_relojes / f).unlink(missing_ok=True)
         return True
