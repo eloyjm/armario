@@ -277,6 +277,44 @@ nav.barra button { border: 0; background: none; color: #b8c2bb; display: flex; f
 nav.barra button[aria-selected="true"] { color: #fff; font-weight: 700; }
 nav.barra .punto { position: absolute; top: 4px; left: calc(50% + 8px); min-width: 18px; height: 18px; border-radius: 999px; background: var(--ocre); color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
 
+/* «¿Te lo pondrías?» */
+.entrada-tarjetas { display: flex; align-items: center; gap: 12px; border: 1px solid var(--linea); border-radius: 18px; padding: 12px 16px; min-width: 0; }
+.entrada-tarjetas .texto { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 14px; }
+.entrada-tarjetas .texto strong { font-size: 16px; }
+.abanico { position: relative; width: 60px; height: 64px; flex: none; }
+.abanico img { position: absolute; top: 6px; width: 40px; height: 52px; object-fit: cover; border-radius: 8px; background: var(--suave); border: 2px solid var(--fondo); box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
+.abanico img:nth-child(1) { left: 0; transform: rotate(-9deg); }
+.abanico img:nth-child(2) { left: 10px; top: 2px; z-index: 1; }
+.abanico img:nth-child(3) { left: 20px; transform: rotate(9deg); z-index: 2; }
+.mazo { display: grid; }
+.carta { grid-area: 1 / 1; position: relative; z-index: 1; background: var(--fondo); border: 1px solid var(--linea); border-radius: 22px; overflow: hidden; display: grid; touch-action: pan-y; user-select: none; -webkit-user-select: none; box-shadow: 0 8px 28px rgb(0 0 0 / .10); transition: transform .25s ease, opacity .25s ease; }
+.carta.debajo { z-index: 0; transform: scale(.94) translateY(14px); box-shadow: none; background: var(--suave); }
+.carta.arrastrando { transition: none; }
+.carta img { -webkit-user-drag: none; }
+.bodegon { background: var(--suave); display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 8px; padding: 16px; height: min(50dvh, 430px); }
+.bodegon.n2 { grid-template-rows: 1fr; }
+.bodegon.n3 img:last-child { grid-column: 1 / -1; }
+.bodegon.n5, .bodegon.n6 { grid-template-columns: repeat(3, 1fr); }
+.bodegon img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.foto-producto { background: var(--suave); height: min(44dvh, 400px); }
+.foto-producto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pie-carta { padding: 12px 16px 16px; display: grid; gap: 4px; }
+.pie-carta h3 { font-size: 18px; }
+.pie-carta p { margin: 0; font-size: 14px; color: var(--tenue); line-height: 1.4; }
+.pie-carta .tienda { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tenue); }
+.pie-carta .ver { font-size: 14px; color: var(--texto); justify-self: start; padding: 4px 0; }
+.sello { position: absolute; top: 24px; z-index: 2; padding: 4px 12px; border: 3px solid currentColor; border-radius: 10px; font-weight: 800; font-size: 18px; letter-spacing: .04em; background: rgb(255 255 255 / .9); opacity: 0; pointer-events: none; }
+.sello.si { left: 20px; color: var(--verde); transform: rotate(-10deg); }
+.sello.no { right: 20px; color: var(--rojo); transform: rotate(10deg); }
+.botones-carta { display: flex; justify-content: center; gap: 40px; }
+.voto { width: 64px; height: 64px; border-radius: 50%; border: 1px solid var(--linea); background: var(--fondo); display: grid; place-items: center; box-shadow: 0 2px 10px rgb(0 0 0 / .08); cursor: pointer; padding: 0; color: var(--texto); }
+.voto svg { width: 28px; height: 28px; }
+.voto.si { color: #b3261e; }
+.voto.si svg { fill: currentColor; }
+.motivos-no { display: grid; gap: 8px; }
+.motivos-no .chips { flex-wrap: wrap; margin: 0; padding: 0; }
+.fin-mazo { display: grid; gap: 12px; justify-items: center; text-align: center; padding: 40px 16px; background: var(--suave); border-radius: 22px; }
+.fin-mazo strong { font-size: 20px; }
 dialog { border: 0; padding: 0; margin: 0 auto; width: 100%; max-width: 560px; height: 100dvh; max-height: 100dvh; background: var(--fondo); color: var(--texto); }
 @media (min-width: 620px) { dialog { margin: auto; height: auto; max-height: calc(100dvh - 40px); border-radius: 24px; } }
 dialog::backdrop { background: rgb(0 0 0 / .4); }
@@ -502,6 +540,7 @@ form.ficha label.tarea input { width: 20px; height: 20px; padding: 0; margin: 0;
         <button type="button" class="boton pequeno" id="quiero-look">+ Quiero este look</button>
       </div>
     </form>
+    <div id="entrada-tarjetas"></div>
     <div id="bloque-objetivos" hidden style="display: grid; gap: 12px">
       <h2 class="seccion">Looks que quieres</h2>
       <div class="objetivos" id="objetivos"></div>
@@ -566,6 +605,7 @@ form.ficha label.tarea input { width: 20px; height: 20px; padding: 0; margin: 0;
 <dialog id="crear" aria-label="Crear tu conjunto"><div class="hoja" id="crear-contenido"></div></dialog>
 <dialog id="perfil" aria-label="Tu perfil"><div class="hoja" id="perfil-contenido"></div></dialog>
 <dialog id="estilo" aria-label="Encuentra tu estilo"><div class="hoja" id="estilo-contenido"></div></dialog>
+<dialog id="tarjetas" aria-label="¿Te lo pondrías?"><div class="hoja" id="tarjetas-contenido"></div></dialog>
 <dialog id="hoja" aria-label="Ficha de la prenda"><div class="hoja" id="hoja-contenido"></div></dialog>
 
 <script>
@@ -939,8 +979,8 @@ function irA(vista, desdeAviso = false) {
   document.querySelectorAll("nav.barra button").forEach(b => b.setAttribute("aria-selected", b.dataset.vista === vista));
   ["armario", "relojes", "looks", "compras", "subir"].forEach(v => $(`#vista-${v}`).hidden = v !== vista);
   $("#resumen").style.visibility = vista === "armario" ? "" : "hidden";
-  if (vista === "looks") { cargarLooks(); cargarObjetivos(); }
-  if (vista === "compras") pintarCompras();
+  if (vista === "looks") { cargarLooks(); cargarObjetivos(); cargarTarjetas(); }
+  if (vista === "compras") { pintarCompras(); cargarTarjetas(); }
   if (vista === "subir" && desdeAviso) $("#bloque-revisar").scrollIntoView();
   else window.scrollTo(0, 0);
 }
@@ -1380,6 +1420,180 @@ document.addEventListener("click", async e => {
   }
 });
 
+// --- «¿Te lo pondrías?»: tarjetas que se deslizan (derecha sí, izquierda no) para que el armario aprenda tu gusto.
+// Dos mazos: conjuntos de tu ropa (el sí se guarda como look) y la ropa de tienda del plan (el sí va a la lista de
+// deseos; el no la descarta para siempre). Ver app/tarjetas.py.
+let tarjetasDatos = null, mazoTipo = "conjuntos", mazoVistas = 0, mazoSi = 0, ultimaNo = null, motivoNo = "",
+  esperaTarjetas = null, errorTarjetas = "", votando = false;
+const ICONO_NO = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+
+async function cargarTarjetas() {
+  try { tarjetasDatos = await api("/api/tarjetas"); } catch { return; }
+  pintarEntradaTarjetas();
+  if (!$("#vista-compras").hidden) pintarCompras();
+  if ($("#tarjetas").open && !votando) pintarTarjetas();
+  clearTimeout(esperaTarjetas);
+  if (tarjetasDatos.montando) esperaTarjetas = setTimeout(cargarTarjetas, 3000);
+}
+
+// Tres fotos en abanico: de las prendas del primer conjunto que queda o, si no hay mazo, de tu armario
+function abanico(fotos) {
+  return `<span class="abanico" aria-hidden="true">${fotos.slice(0, 3).map(f => `<img src="${esc(f)}" alt="" loading="lazy" referrerpolicy="no-referrer">`).join("")}</span>`;
+}
+
+function pintarEntradaTarjetas() {
+  const d = tarjetasDatos;
+  if (!d) return;
+  const quedan = d.mazo.length, total = d.contestadas.si + d.contestadas.no;
+  const ps = (quedan ? d.mazo[0].prendas.map(id => prendas.find(p => p.id === id)) : prendas.filter(vestible)).filter(Boolean);
+  const texto = d.montando ? "Claude está montando conjuntos con tu ropa…"
+    : quedan ? `Te quedan ${quedan} ${quedan === 1 ? "conjunto" : "conjuntos"} por mirar.`
+    : "Conjuntos de tu ropa, uno a uno: lo que te pondrías se guarda en tus looks y Claude aprende tu gusto.";
+  $("#entrada-tarjetas").innerHTML = `<div class="entrada-tarjetas">${abanico(ps.map(p => foto(p, "catalogo")))}
+    <span class="texto"><strong>¿Te lo pondrías?</strong><span class="nota">${texto}${total ? ` Llevas ${total}.` : ""}</span></span>
+    <button class="boton pequeno principal" data-abrir-tarjetas="conjuntos" ${d.montando ? "disabled" : ""}>${quedan ? "Seguir" : "Empezar"}</button></div>`;
+}
+
+// En Compras: la entrada al mazo de ropa de tienda
+function entradaTiendaTarjetas() {
+  const ps = tarjetasDatos?.productos || [];
+  if (!ps.length) return "";
+  return `<div class="entrada-tarjetas">${abanico(ps.map(p => fotoTienda(p.foto)))}
+    <span class="texto"><strong>Repásalo en tarjetas</strong><span class="nota">${ps.length} ${ps.length === 1 ? "prenda" : "prendas"} del plan, una a una. Lo que quieras, a tu lista de deseos.</span></span>
+    <button class="boton pequeno principal" data-abrir-tarjetas="tienda">Empezar</button></div>`;
+}
+
+async function abrirTarjetas(tipo) {
+  mazoTipo = tipo; mazoVistas = 0; mazoSi = 0; ultimaNo = null; motivoNo = ""; errorTarjetas = "";
+  if (!$("#tarjetas").open) $("#tarjetas").showModal();
+  if (tipo === "conjuntos" && !tarjetasDatos?.mazo.length && !tarjetasDatos?.montando) return otroMazo();
+  pintarTarjetas();
+}
+
+async function otroMazo() {
+  errorTarjetas = ""; mazoVistas = 0; mazoSi = 0; ultimaNo = null;
+  try { tarjetasDatos = await api("/api/tarjetas", { method: "POST" }); }
+  catch (e) { errorTarjetas = e.message; }
+  pintarTarjetas();
+  clearTimeout(esperaTarjetas);
+  if (tarjetasDatos?.montando) esperaTarjetas = setTimeout(cargarTarjetas, 3000);
+}
+
+function bodegon(t) {
+  const ps = t.prendas.map(id => prendas.find(p => p.id === id)).filter(Boolean).sort((a, b) => rangoPrenda(a) - rangoPrenda(b));
+  return `<div class="bodegon n${Math.min(ps.length, 6)}">${ps.map(p => `<img src="${foto(p, "catalogo")}" alt="${esc(p.ficha.nombre)}" draggable="false">`).join("")}</div>`;
+}
+
+function pintarTarjetas() {
+  const d = tarjetasDatos || { mazo: [], productos: [], motivos: [] }, tienda = mazoTipo === "tienda";
+  const lista = tienda ? d.productos : d.mazo, t = lista[0];
+  const sub = t ? (tienda ? `${mazoVistas + 1} de ${mazoVistas + lista.length} · ${esc(t.que)}`
+    : `${mazoVistas + 1} de ${mazoVistas + lista.length}${t.ocasion ? ` · para ${esc(t.ocasion)}` : ""}`) : "";
+  let cuerpo;
+  if (!tienda && d.montando) cuerpo = `<div class="cargando"><i></i>Claude está montando conjuntos con tu ropa… (alrededor de un minuto; puedes salir y volver)</div>`;
+  else if (!t) cuerpo = `<div class="fin-mazo">
+      <strong>${mazoVistas ? (tienda ? `${mazoSi} a tu lista de deseos` : `${mazoSi} de ${mazoVistas} te los pondrías`) : "No queda nada por mirar"}</strong>
+      <span class="nota">${tienda ? "Lo que has descartado no vuelve a salir en los planes." : mazoSi ? "Están en tus looks. Claude tiene en cuenta lo que te gusta y lo que no para los looks, el plan y el siguiente mazo." : "Claude tiene en cuenta lo que no te gusta para los looks, el plan y el siguiente mazo."}</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">${tienda ? "" : `<button class="boton principal" data-otro-mazo>Otro mazo</button>`}<button class="boton" data-cerrar-tarjetas>Hecho</button></div></div>`;
+  else {
+    const contenido = tienda
+      ? `<div class="foto-producto"><img src="${esc(fotoTienda(t.foto))}" alt="" draggable="false" referrerpolicy="no-referrer"></div>
+         <div class="pie-carta"><span class="tienda">${esc(TIENDAS[t.tienda] || t.tienda)}${t.precio != null ? ` · ${euros(t.precio)}` : ""}</span><h3>${esc(t.nombre)}</h3>${t.por_que ? `<p>${esc(t.por_que)}</p>` : ""}
+           <a href="${esc(t.url)}" target="_blank" rel="noopener" class="ver">Ver en la tienda ↗</a></div>`
+      : `${bodegon(t)}<div class="pie-carta"><h3>${esc(t.titulo)}</h3>${t.porque ? `<p>${esc(t.porque)}</p>` : ""}</div>`;
+    const motivos = !tienda && ultimaNo ? `<div class="motivos-no"><span class="nota">¿Qué no te gustaba del anterior?</span>
+      <div class="chips">${d.motivos.map(m => `<button class="chip" data-motivo-no="${esc(m)}" aria-pressed="${motivoNo === m}">${esc(m)}</button>`).join("")}</div></div>` : "";
+    cuerpo = `<div class="mazo">${lista[1] ? `<div class="carta debajo" aria-hidden="true"></div>` : ""}
+        <article class="carta" id="carta"><span class="sello si">${tienda ? "LO QUIERO" : "ME LO PONGO"}</span><span class="sello no">NO</span>${contenido}</article></div>
+      ${motivos}
+      <div class="botones-carta">
+        <button class="voto no" data-votar="no" aria-label="${tienda ? "No lo quiero" : "No me lo pondría"}">${ICONO_NO}</button>
+        <button class="voto si" data-votar="si" aria-label="${tienda ? "Lo quiero: a la lista de deseos" : "Me lo pondría"}">${CORAZON}</button></div>`;
+  }
+  $("#tarjetas-contenido").innerHTML = `
+    <div class="arriba-hoja" style="display:flex;align-items:center;gap:10px">
+      <button class="boton redondo" data-cerrar-tarjetas aria-label="Volver">←</button>
+      <span style="flex:1;display:grid"><h2 style="font-size: 20px">${tienda ? "¿Lo quieres?" : "¿Te lo pondrías?"}</h2>${sub ? `<span class="nota">${sub}</span>` : ""}</span>
+    </div>
+    ${!tienda && !d.montando && t && !mazoVistas ? `<p class="nota" style="margin:0">Desliza a la derecha si te lo pondrías y a la izquierda si no.</p>` : ""}
+    ${tienda && t && !mazoVistas ? `<p class="nota" style="margin:0">Desliza a la derecha para guardarlo en tu lista de deseos y a la izquierda para descartarlo.</p>` : ""}
+    ${cuerpo}
+    ${errorTarjetas || (!tienda && d.error) ? `<p class="error">${esc(errorTarjetas || d.error)}</p>` : ""}
+    ${!tienda && !d.montando && d.error && !t ? `<div><button class="boton pequeno" data-otro-mazo>Volver a intentarlo</button></div>` : ""}`;
+  arrastrable($("#carta"));
+}
+
+// Deslizar la carta con el dedo: pasado un tercio de su ancho, cuenta como voto
+function arrastrable(carta) {
+  if (!carta) return;
+  let x0 = null, dx = 0;
+  const sello = (s, v) => carta.querySelector(`.sello.${s}`).style.opacity = v;
+  carta.addEventListener("pointerdown", e => {
+    if (e.target.closest("a")) return;
+    x0 = e.clientX; dx = 0; carta.setPointerCapture(e.pointerId); carta.classList.add("arrastrando");
+  });
+  carta.addEventListener("pointermove", e => {
+    if (x0 == null) return;
+    dx = e.clientX - x0;
+    carta.style.transform = `translateX(${dx}px) rotate(${dx / 20}deg)`;
+    sello("si", Math.max(0, Math.min(1, dx / 100))); sello("no", Math.max(0, Math.min(1, -dx / 100)));
+  });
+  const soltar = () => {
+    if (x0 == null) return;
+    x0 = null; carta.classList.remove("arrastrando");
+    if (Math.abs(dx) > carta.offsetWidth / 3) votar(dx > 0);
+    else { carta.style.transform = ""; sello("si", 0); sello("no", 0); }
+  };
+  carta.addEventListener("pointerup", soltar);
+  carta.addEventListener("pointercancel", soltar);
+}
+
+async function votar(si) {
+  const tienda = mazoTipo === "tienda", lista = tienda ? tarjetasDatos.productos : tarjetasDatos.mazo, t = lista[0], carta = $("#carta");
+  if (!t || votando) return;
+  votando = true;
+  if (carta) {
+    carta.querySelector(`.sello.${si ? "si" : "no"}`).style.opacity = 1;
+    carta.style.transform = `translateX(${si ? 130 : -130}%) rotate(${si ? 18 : -18}deg)`;
+    carta.style.opacity = 0;
+  }
+  try {
+    if (tienda) {
+      const r = await api("/api/tarjetas/producto", json("POST", { url: t.url, si }));
+      if (r.deseo) deseos = [...deseos.filter(x => x.id !== r.deseo.id), r.deseo];
+    } else await api(`/api/tarjetas/${t.id}`, json("POST", { si }));
+    errorTarjetas = "";
+    lista.shift(); mazoVistas++; if (si) mazoSi++;
+    ultimaNo = !si && !tienda ? t.id : null; motivoNo = "";
+    if (!tienda) tarjetasDatos.contestadas[si ? "si" : "no"]++;
+  } catch (e) { errorTarjetas = e.message; }
+  await new Promise(r => setTimeout(r, 180));
+  votando = false;
+  pintarTarjetas();
+}
+
+async function motivoTarjeta(m) {
+  if (!ultimaNo) return;
+  motivoNo = motivoNo === m ? "" : m;
+  document.querySelectorAll("[data-motivo-no]").forEach(b => b.setAttribute("aria-pressed", b.dataset.motivoNo === motivoNo));
+  try { await api(`/api/tarjetas/${ultimaNo}`, json("POST", { si: false, motivo: motivoNo })); } catch {}
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-abrir-tarjetas], [data-votar], [data-motivo-no], [data-otro-mazo], [data-cerrar-tarjetas]");
+  if (!b) return;
+  if (b.dataset.abrirTarjetas) abrirTarjetas(b.dataset.abrirTarjetas);
+  else if (b.dataset.votar) votar(b.dataset.votar === "si");
+  else if (b.dataset.motivoNo) motivoTarjeta(b.dataset.motivoNo);
+  else if (b.hasAttribute("data-otro-mazo")) otroMazo();
+  else $("#tarjetas").close();
+});
+$("#tarjetas").addEventListener("close", () => {
+  pintarEntradaTarjetas();
+  if (!$("#vista-looks").hidden) cargarLooks();
+  if (!$("#vista-compras").hidden) pintarCompras();
+});
+
 // --- Plan de renovación: cuánto del armario va con tu estilo, qué comprar y qué retirar (el último se guarda) ------
 let comprasDatos = null, analizando = false;
 const TIENDAS = { zara: "Zara", pullandbear: "Pull&Bear", bershka: "Bershka", hm: "H&M" };
@@ -1490,7 +1704,7 @@ function pintarCompras(error = "") {
         const ps = k.tiene.map(prenda).filter(Boolean);
         return `<li class="${ps.length ? "si" : "no"}"><span class="marca">${ps.length ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>` : ""}</span><span class="pieza">${esc(k.pieza)}</span>${ps.length ? `<span class="minis">${ps.map(mini).join("")}</span>` : `<span class="nota">Te falta</span>`}</li>`;
       }).join("")}</ul></section>` : ""}
-      ${c.faltan.length ? `<h2 class="seccion" style="margin-top: 8px">Qué comprar, por orden</h2>${c.faltan.map(falta).join("")}` : ""}
+      ${c.faltan.length ? `<h2 class="seccion" style="margin-top: 8px">Qué comprar, por orden</h2>${entradaTiendaTarjetas()}${c.faltan.map(falta).join("")}` : ""}
       ${retirar.length ? `<h2 class="seccion" style="margin-top: 8px">Qué retirar</h2><section class="falta">${retirar.map(([r, p]) => `<div class="retirar">${mini(p)}<div><strong>${esc(p.ficha.nombre)}</strong><span class="accion ${r.accion}">${ACCION[r.accion]}</span><span>${esc(r.por_que)}</span></div></div>`).join("")}</section>` : ""}
       <details class="coleccion"><summary><span>Cómo encaja cada prenda</span><span class="nota">Ver</span></summary>${["va", "neutra", "aleja"].map(grupo).join("")}</details>
       <p class="nota">Plan del ${new Date(c.fecha).toLocaleString("es-ES", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. Precios y existencias de ese momento.</p>`;
