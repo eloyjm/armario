@@ -166,9 +166,11 @@ def comprobar(armario: Armario) -> None:
         raise ValueError("Aprueba al menos tres prendas para que haya algo que analizar")
 
 
-async def poner_productos(faltan: list[dict], prendas: list[dict], bloque_perfil: str, transport=None) -> None:
+async def poner_productos(faltan: list[dict], prendas: list[dict], bloque_perfil: str, transport=None,
+                          excluir: set[str] = frozenset()) -> None:
     """Busca cada falta ({que, por_que, busqueda, productos: []}) en las cuatro tiendas y Claude elige, de lo encontrado,
-    lo que mejor va con su armario; lo deja en su «productos». También lo usa «Quiero este look» (objetivos.py)."""
+    lo que mejor va con su armario; lo deja en su «productos». También lo usa «Quiero este look» (objetivos.py).
+    `excluir`: enlaces que ha descartado en las tarjetas (tarjetas.py): ni se le enseñan a Claude."""
     # De dos en dos faltas para no lanzar treinta peticiones a la vez
     encontrados = []
     for i in range(0, len(faltan), 2):
@@ -177,6 +179,8 @@ async def poner_productos(faltan: list[dict], prendas: list[dict], bloque_perfil
     for n, (f, productos) in enumerate(zip(faltan, encontrados), 1):
         lineas = []
         for p in productos:
+            if p.get("url") in excluir:
+                continue
             ref = f"c{len(candidatos) + 1}"
             candidatos[ref] = (n, p)
             lineas.append(_linea_producto(ref, p))
@@ -200,7 +204,8 @@ async def poner_productos(faltan: list[dict], prendas: list[dict], bloque_perfil
                 destino.append({**elegido, "por_que": sin_referencias(x.get("por_que"), 200)})
 
 
-async def analizar(armario: Armario, perfil: str = "", hoy: date | None = None, transport=None) -> dict:
+async def analizar(armario: Armario, perfil: str = "", hoy: date | None = None, transport=None,
+                   excluir: set[str] = frozenset()) -> dict:
     """Hace los tres pasos, guarda el resultado y lo devuelve. IAError/Saturado si Claude no contesta."""
     comprobar(armario)
     prendas = armario.vestibles()
@@ -212,7 +217,7 @@ async def analizar(armario: Armario, perfil: str = "", hoy: date | None = None, 
     faltan = _faltas(respuesta, prendas)
     encaje = _encaje(respuesta, prendas)
 
-    await poner_productos(faltan, prendas, bloque_perfil, transport)
+    await poner_productos(faltan, prendas, bloque_perfil, transport, excluir)
 
     fecha = datetime.now(timezone.utc).isoformat(timespec="seconds")
     recuento = {k: sum(1 for e in encaje.values() if e["encaje"] == k) for k in ENCAJES}

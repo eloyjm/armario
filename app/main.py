@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 
-from . import compras, correas, deseos, estilo, fotos, ia, looks, objetivos, perfil, probador, proceso, relojes, tiendas
+from . import compras, correas, deseos, estilo, fotos, ia, looks, objetivos, perfil, probador, proceso, relojes, tarjetas, tiendas
 from .datos import COLECCIONES, ESTADOS, FOTOS, Armario
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -352,7 +352,7 @@ async def montar_looks(request: Request):
 async def _montar_luego(armario: Armario, aprobadas: list[dict], peticion: str, fija: dict | None) -> None:
     try:
         resultado = await looks.montar(aprobadas, relojes.para_looks(armario), peticion, fija,
-                                       perfil=perfil.texto(perfil.leer(armario)),
+                                       perfil=_perfil_y_gustos(armario),
                                        usadas=looks.usos(armario.listar_looks(limite=ULTIMAS_TANDAS)),
                                        faltan=compras.para_looks(armario))
         armario.guardar_look(peticion, fija["id"] if fija else "", resultado)
@@ -421,6 +421,83 @@ async def cambiar_relojes_looks(request: Request):
         raise HTTPException(502, str(e))
 
 
+def _perfil_y_gustos(armario: Armario) -> str:
+    """El perfil para Claude con lo que ha contestado en «¿Te lo pondrías?» (looks, plan y mazo siguiente)."""
+    return "\n".join(x for x in (perfil.texto(perfil.leer(armario)), tarjetas.texto(armario, armario.vestibles())) if x)
+
+
+# «¿Te lo pondrías?»: el mazo de conjuntos lo monta Claude en segundo plano (como los looks)
+_mazo = {"montando": False, "error": ""}
+
+
+@app.get("/api/tarjetas")
+def ver_tarjetas(request: Request):
+    """Lo que queda del mazo de conjuntos, el de ropa de tienda, cuántas ha contestado y si se está montando otro."""
+    armario = _armario(request)
+    d = tarjetas.leer(armario)
+    return {"mazo": d["mazo"], "productos": tarjetas.productos(armario), "motivos": tarjetas.MOTIVOS,
+            "contestadas": {"si": sum(1 for r in d["respuestas"] if r["si"]),
+                            "no": sum(1 for r in d["respuestas"] if not r["si"])}, **_mazo}
+
+
+@app.post("/api/tarjetas", status_code=202)
+async def montar_mazo(request: Request):
+    """Un mazo nuevo de conjuntos con su ropa (tarda un minuto: en segundo plano)."""
+    armario = _armario(request)
+    if _mazo["montando"]:
+        raise HTTPException(409, "Ya se están montando las tarjetas")
+    if len(armario.vestibles()) < 3:
+        raise HTTPException(409, "Aprueba al menos tres prendas para montar conjuntos")
+    _mazo.update(montando=True, error="")
+    _en_segundo_plano(_mazo_luego(armario))
+    return ver_tarjetas(request)
+
+
+async def _mazo_luego(armario: Armario) -> None:
+    try:
+        await tarjetas.nuevo_mazo(armario, _perfil_y_gustos(armario),
+                                  looks.usos(armario.listar_looks(limite=ULTIMAS_TANDAS)))
+    except ia.Saturado as e:
+        _mazo["error"] = f"{e} Prueba en un minuto."
+    except (ValueError, ia.IAError) as e:
+        _mazo["error"] = str(e)
+    except Exception:   # noqa: BLE001 — que no se quede montando para siempre
+        log.exception("Tarjetas")
+        _mazo["error"] = "Ha fallado algo; prueba otra vez"
+    finally:
+        _mazo["montando"] = False
+
+
+@app.post("/api/tarjetas/producto")
+async def contestar_producto(request: Request):
+    """{url, si}: «sí» la apunta en la lista de deseos (y la devuelve); «no» la descarta para siempre."""
+    datos = await _json(request)
+    try:
+        deseo = tarjetas.responder_producto(_armario(request), str(datos.get("url") or ""), bool(datos.get("si")))
+    except KeyError:
+        raise HTTPException(404, "Ese producto ya no está en el plan")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"deseo": deseo}
+
+
+@app.post("/api/tarjetas/{id}")
+async def contestar_tarjeta(request: Request, id: str):
+    """{si, motivo}: contesta un conjunto del mazo (o cambia el motivo). Con «sí» se guarda como look."""
+    datos = await _json(request)
+    armario = _armario(request)
+    try:
+        t = tarjetas.responder(armario, id, bool(datos.get("si")), str(datos.get("motivo") or ""))
+    except KeyError:
+        raise HTTPException(404, "Esa tarjeta ya no está")
+    look = None
+    if t:
+        look = armario.guardar_look(f"¿Te lo pondrías? · {t['ocasion']}" if t["ocasion"] else "¿Te lo pondrías?", "",
+                                    {"looks": [{"titulo": t["titulo"], "prendas": t["prendas"], "reloj": None,
+                                                "porque": t["porque"]}], "aviso": ""})
+    return {"look": look}
+
+
 # El análisis tarda unos minutos: va en segundo plano (el móvil corta las peticiones largas) y la web pregunta
 _compras = {"analizando": False, "error": ""}
 
@@ -448,7 +525,7 @@ async def analizar_compras(request: Request):
 
 async def _analizar_luego(armario: Armario) -> None:
     try:
-        await compras.analizar(armario, perfil.texto(perfil.leer(armario)))
+        await compras.analizar(armario, _perfil_y_gustos(armario), excluir=tarjetas.descartados(armario))
     except ia.Saturado as e:
         _compras["error"] = f"{e} Prueba en un minuto."
     except (ValueError, ia.IAError) as e:
