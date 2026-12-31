@@ -213,7 +213,7 @@ def _limpiar_ficha(d: dict) -> dict:
         "colores_secundarios": lista(d.get("colores_secundarios"))[:6],
         "estampado": str(d.get("estampado") or "").strip()[:40],
         "tejido": str(d.get("tejido") or "").strip()[:40],
-        "corte": str(d.get("corte") or "").strip()[:60],
+        "corte": _corto(str(d.get("corte") or ""), 120),
         "formalidad": entero(d.get("formalidad"), 2),
         "abrigo": entero(d.get("abrigo"), 2),
         "proporcion": _proporcion(d.get("proporcion")),
@@ -286,6 +286,16 @@ def _euros(v) -> int | None:
     except (TypeError, ValueError):
         return None
     return v if v >= 0 else None
+
+
+def _corto(texto: str, maximo: int) -> str:
+    """El texto hasta `maximo` letras sin dejar una palabra a medias (si hay que cortar, hasta la última coma o
+    palabra entera)."""
+    texto = " ".join(texto.split())
+    if len(texto) <= maximo:
+        return texto
+    texto = texto[:maximo + 1].rsplit(" ", 1)[0]
+    return (texto.rsplit(",", 1)[0] if "," in texto else texto).rstrip(" ,;:")
 
 
 def limpiar_camiseta(d: dict) -> dict:
