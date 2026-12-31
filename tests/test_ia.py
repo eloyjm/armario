@@ -83,3 +83,10 @@ def test_errores_de_openai(codigo, error, clase, texto):
 def test_sin_clave_de_openai():
     with pytest.raises(ia.SinSaldo, match="ARMARIO_OPENAI_CLAVE"):
         asyncio.run(ia.planchar(jpeg(), FICHA, ""))
+
+
+def test_el_corte_no_se_queda_a_medias():
+    largo = "recto y clásico: el cuerpo es ligeramente más largo que ancho, con mangas cortas que llegan a medio brazo y bajo acanalado"
+    corte = ia._limpiar_ficha({"corte": largo})["corte"]
+    assert len(corte) <= 120 and largo.startswith(corte) and corte.endswith("ancho")
+    assert ia._limpiar_ficha({"corte": "  recto   y slim "})["corte"] == "recto y slim"
