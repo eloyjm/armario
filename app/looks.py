@@ -257,21 +257,28 @@ async def montar(prendas: list[dict], relojes_: list[dict], peticion: str, fija:
 
 
 INSTRUCCION_OPINION = """\
-Eres un estilista personal. Quien lleva este armario ha montado su propio conjunto, «{titulo}», con estas prendas:
+Eres un estilista personal. Quien lleva este armario ha empezado su propio conjunto, «{titulo}», con estas prendas \
+(se quedan todas):
 {elegidas}
 {reloj}
 Hoy es {hoy} ({temporada}).
 {perfil}
-Dale tu opinión sincera, como un amigo que sabe de ropa: qué funciona y, si algo no pega, qué cambiarías. Para \
+Si al conjunto le falta algo, complétalo con prendas de su armario (referencias p…): una prenda de categoría «arriba» \
+(o un conjunto) si no la tiene, calzado si no lo tiene, y capas si hacen falta por el frío o el estilo. No añadas lo \
+que ya tiene (nunca dos prendas de abajo ni dos calzados) y, si ya está completo, no añadas nada. Para elegir y para \
 juzgarlo:
 - Las sudaderas, los jerséis y las chaquetas son capas: debajo tiene que ir una prenda de arriba.
 {siluetas}- Que la formalidad, el abrigo y los colores casen entre sí y con la época.
-Explícalo con tus palabras (sin hablar de reglas) y con nombres de prenda cortos. Si propones un cambio, que sea \
-con algo de su armario (si cambias la prenda de arriba por una sudadera o un jersey, di qué llevar debajo):
+Su armario (lo que no ha elegido):
 {armario}
 
+Luego dale tu opinión sincera del conjunto completo, como un amigo que sabe de ropa: qué has añadido y por qué, qué \
+funciona y, si algo de lo suyo no pega, qué cambiarías (con algo de su armario). Explícalo con tus palabras (sin \
+hablar de reglas ni de referencias) y con nombres de prenda cortos.
+
 Devuelve SOLO este JSON:
-{{"opinion": "dos o tres frases cortas en español, concretas y sin adornos", "reloj": {formato_reloj}}}\
+{{"anadir": ["p3"], "opinion": "dos o tres frases cortas en español, concretas y sin adornos", \
+"reloj": {formato_reloj}}}\
 """
 
 
@@ -288,7 +295,8 @@ def instruccion_opinion(prendas: list[dict], relojes_: list[dict], titulo: str, 
     return INSTRUCCION_OPINION.format(
         titulo=titulo, elegidas="\n".join(_linea_prenda("", por_id[i]) for i in ids), reloj=linea_reloj,
         hoy=hoy.isoformat(), temporada=temporada(hoy), perfil=PERFIL.format(perfil) if perfil else "",
-        siluetas=SILUETAS, armario="\n".join(_linea_prenda("", p) for p in prendas if p["id"] not in ids),
+        siluetas=SILUETAS, armario="\n".join(_linea_prenda(f"p{i}", p) for i, p in enumerate(prendas, 1)
+                                             if p["id"] not in ids) or "(nada más)",
         formato_reloj=formato)
 
 
@@ -338,18 +346,48 @@ async def cambiar_relojes(prendas: list[dict], relojes_: list[dict], pendientes:
     return salida
 
 
+def _completar(ids: list[str], refs, prendas: list[dict]) -> list[str]:
+    """Las prendas que Claude añade a un conjunto propio, si existen y caben: sin repetir y sin una segunda prenda de
+    abajo o un segundo calzado (ni nada de abajo si ya lleva un conjunto)."""
+    por_ref = {f"p{i}": p for i, p in enumerate(prendas, 1)}
+    categoria = {p["id"]: p["ficha"].get("categoria") for p in prendas}
+    tiene = {categoria[i] for i in ids}
+    nuevas = []
+    for ref in refs if isinstance(refs, list) else []:
+        p = por_ref.get(str(ref).strip().lower())
+        if not p or p["id"] in ids or p["id"] in nuevas:
+            continue
+        c = categoria[p["id"]]
+        if c in (*UNICAS, "conjunto") and c in tiene or c in ("abajo", "conjunto") and {"abajo", "conjunto"} & tiene:
+            continue
+        nuevas.append(p["id"])
+        tiene.add(c)
+    return nuevas
+
+
+ORDEN = ("arriba", "abajo", "capa", "calzado", "accesorio", "conjunto")   # el de CATEGORIAS en la web
+
+
+def _ordenar(ids: list[str], prendas: list[dict]) -> list[str]:
+    categoria = {p["id"]: p["ficha"].get("categoria") for p in prendas}
+    return sorted(ids, key=lambda i: ORDEN.index(categoria[i]) if categoria[i] in ORDEN else len(ORDEN))
+
+
 def _foto_reloj(r: dict) -> dict:
     return {"id": r["id"], "nombre": r["nombre"], "foto": r["foto"]}
 
 
 async def propio(prendas: list[dict], relojes_: list[dict], titulo: str, ids: list[str], reloj_id: str | None,
                  opinar: bool, hoy: date | None = None, perfil: str = "") -> dict:
-    """Un conjunto montado a mano. `prendas`: las aprobadas (las de `ids` tienen que estar ahí, al menos dos).
-    Con `opinar`, Claude da su opinión y, si no hay reloj, propone uno. ValueError si algo no existe."""
+    """Un conjunto montado a mano. `prendas`: las aprobadas (las de `ids` tienen que estar ahí: al menos dos, o una si
+    opina Claude). Con `opinar`, Claude lo completa con lo que le falte (arriba, calzado, capas), da su opinión y, si no
+    hay reloj, propone uno. ValueError si algo no existe."""
     aprobadas = {p["id"] for p in prendas}
     ids = list(dict.fromkeys(ids))
-    if len(ids) < 2 or any(i not in aprobadas for i in ids):
-        raise ValueError("Elige al menos dos prendas de tu armario")
+    if any(i not in aprobadas for i in ids):
+        raise ValueError("Esa prenda no está en tu armario")
+    if len(ids) < (1 if opinar else 2):
+        raise ValueError("Elige al menos una prenda" if opinar else "Elige al menos dos prendas, o que Claude lo complete")
     reloj = next((r for r in relojes_ if r["id"] == reloj_id), None) if reloj_id else None
     if reloj_id and not reloj:
         raise ValueError("Ese reloj no está disponible")
@@ -359,6 +397,7 @@ async def propio(prendas: list[dict], relojes_: list[dict], titulo: str, ids: li
     if opinar:
         texto = instruccion_opinion(prendas, relojes_, titulo, ids, reloj, hoy or date.today(), perfil)
         respuesta = await ia._preguntar(None, texto)
+        look["prendas"] = _ordenar(ids + _completar(ids, respuesta.get("anadir"), prendas), prendas)
         look["porque"] = str(respuesta.get("opinion") or "").strip()[:600]
         if not reloj:
             r = {f"r{i}": r for i, r in enumerate(relojes_, 1)}.get(str(respuesta.get("reloj") or "").strip().lower())

@@ -2054,7 +2054,7 @@ function pintarCrear(titulo) {
     <p class="error" id="error-crear"></p>
     <div class="pie" id="pie-crear">
       <button class="boton" data-guardar-propio="0">Guardar</button>
-      <button class="boton principal" data-guardar-propio="1">Guardar y que opine Claude</button>
+      <button class="boton principal" data-guardar-propio="1">Que Claude lo complete</button>
     </div>`;
   contarCrear();
 }
@@ -2067,10 +2067,10 @@ function contarCrear() {
 async function guardarPropio(opinar) {
   if (guardandoPropio) return;
   $("#error-crear").textContent = "";
-  if (seleccion.size < 2) { $("#error-crear").textContent = "Elige al menos dos prendas."; return; }
+  if (seleccion.size < (opinar ? 1 : 2)) { $("#error-crear").textContent = opinar ? "Elige al menos una prenda." : "Elige al menos dos prendas, o que Claude lo complete."; return; }
   guardandoPropio = true;
   const pie = $("#pie-crear"), antes = pie.innerHTML;
-  if (opinar) pie.innerHTML = `<div class="cargando" style="flex:1"><i></i>Claude está mirando tu conjunto…</div>`;
+  if (opinar) pie.innerHTML = `<div class="cargando" style="flex:1"><i></i>Claude está completando tu conjunto…</div>`;
   try {
     // En el orden del armario: capas, arriba, abajo, calzado… (así se ven igual que los de Claude)
     const orden = Object.keys(CATEGORIAS);
