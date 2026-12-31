@@ -194,7 +194,23 @@ def test_propio_sin_opinion_y_con_opinion(claude):
     assert "aspecto: Mediano, esfera negra; discreto" in claude.vistas[-1][0]
 
 
+def test_propio_lo_completa_claude(claude):
+    """Con pantalón y calzado, Claude añade la parte de arriba (y lo que sobra o no existe no entra)."""
+    vaquero, zapatilla, polo, chino = PRENDAS[3]["id"], PRENDAS[2]["id"], PRENDAS[0]["id"], PRENDAS[1]["id"]
+    claude.respuestas = [{"anadir": ["p1", "p2", "p3", "p99", "p1"], "opinion": "Le he puesto el polo rojo.",
+                          "reloj": None}]
+    l = asyncio.run(looks.propio(PRENDAS, RELOJES, "", [zapatilla, vaquero], None, True))["looks"][0]
+    assert l["prendas"] == [polo, vaquero, zapatilla] and l["porque"] == "Le he puesto el polo rojo."
+    texto = claude.vistas[-1][0]
+    assert "complétalo" in texto and "p1: Polo rojo" in texto and "Vaquero" not in texto.split("Su armario")[1]
+    assert chino not in l["prendas"]
+    claude.respuestas = [{"anadir": ["p2"], "opinion": "Con el polo, el chino.", "reloj": None}]   # una sola prenda
+    l = asyncio.run(looks.propio(PRENDAS, RELOJES, "", [polo], None, True))["looks"][0]
+    assert l["prendas"] == [polo, chino]
+
+
 @pytest.mark.parametrize("ids, reloj", [([], None), (["a" * 32], None), (["a" * 32, "z" * 32], None),
+                                        (["z" * 32], None),
                                         (["a" * 32, "b" * 32], "no-existe")])
 def test_propio_invalido(ids, reloj):
     with pytest.raises(ValueError):
