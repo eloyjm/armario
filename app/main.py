@@ -501,6 +501,7 @@ async def contestar_tarjeta(request: Request, id: str):
 
 # El análisis tarda unos minutos: va en segundo plano (el móvil corta las peticiones largas) y la web pregunta
 _compras = {"analizando": False, "error": ""}
+MAX_LOOKS_WEB = 300   # tandas que ve la web (cada una con sus looks): todas en la práctica
 
 
 @app.get("/api/compras")
@@ -848,7 +849,23 @@ async def borrar_reloj(request: Request, id: str):
 @app.get("/api/looks")
 def listar_looks(request: Request):
     """Los looks guardados (lo último, primero) y si se están montando otros (con su petición y, si falló, el error)."""
-    return {"looks": _armario(request).listar_looks(), **_looks}
+    return {"looks": _armario(request).listar_looks(limite=MAX_LOOKS_WEB), **_looks}
+
+
+@app.delete("/api/looks/{id}/{n}")
+def borrar_un_look(request: Request, id: str, n: int):
+    """Quita un look de su tanda (la web los enseña uno a uno); si era el último, se va la tanda entera."""
+    armario = _armario(request)
+    guardado = armario.look(id) if ID.match(id) else None
+    looks_ = (guardado or {}).get("resultado", {}).get("looks") or []
+    if not 0 <= n < len(looks_):
+        raise HTTPException(404, "No existe ese look")
+    probador.borrar_foto(armario, looks_[n])
+    if len(looks_) == 1:
+        armario.borrar_look(id)
+    else:
+        armario.cambiar_look(id, {**guardado["resultado"], "looks": looks_[:n] + looks_[n + 1:]})
+    return Response(status_code=204)
 
 
 @app.delete("/api/looks/{id}")

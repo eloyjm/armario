@@ -137,6 +137,18 @@ def test_api_looks(cliente, monkeypatch):
     assert len(cliente.get("/api/looks").json()["looks"]) == 1
 
 
+def test_api_borrar_un_look_de_su_tanda(cliente):
+    polo, chino = _aprobar(cliente, "Polo", "arriba"), _aprobar(cliente, "Chino", "abajo")
+    armario = cliente.app.state.armario
+    tanda = armario.guardar_look("oficina", "", {"aviso": "", "looks": [
+        {"titulo": "Uno", "prendas": [polo, chino]}, {"titulo": "Dos", "prendas": [chino, polo]}]})
+    assert cliente.delete(f"/api/looks/{tanda['id']}/5").status_code == 404
+    assert cliente.delete(f"/api/looks/{tanda['id']}/0").status_code == 204
+    assert [l["titulo"] for l in armario.look(tanda["id"])["resultado"]["looks"]] == ["Dos"]
+    assert cliente.delete(f"/api/looks/{tanda['id']}/0").status_code == 204      # era el último: fuera la tanda
+    assert armario.look(tanda["id"]) is None
+
+
 def test_api_looks_con_claude_saturado_o_mal(cliente, monkeypatch):
     _aprobar(cliente, "Polo", "arriba"), _aprobar(cliente, "Chino", "abajo")
 

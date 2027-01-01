@@ -70,9 +70,6 @@ h1, h2, h3 { margin: 0; }
 .corazon.puesto svg { fill: currentColor; }
 .nueva-caja { position: relative; }
 /* min-width: 0: sin él, con muchas guardadas, la fila de tarjetas ensanchaba toda la página en vez de deslizarse */
-.deseos-ropa { display: grid; gap: 12px; min-width: 0; }
-.deseos-ropa .cabecera { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.deseos-ropa .nota { font-size: 14px; }
 .producto img { width: 152px; height: 203px; object-fit: cover; border-radius: 14px; background: var(--suave); }
 .producto .tienda { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--tenue); }
 .producto .nombre { font-size: 14px; font-weight: 500; line-height: 1.25; }
@@ -104,6 +101,11 @@ h1, h2, h3 { margin: 0; }
 .claves .mini, .retirar .mini, .grupo-encaje .mini { width: 40px; height: 48px; padding: 0; border: 0; border-radius: 8px; background: var(--suave); overflow: hidden; flex: none; }
 .claves .mini img, .retirar .mini img, .grupo-encaje .mini img { width: 100%; height: 100%; object-fit: cover; mix-blend-mode: multiply; display: block; }
 .falta h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+details.falta > summary { list-style: none; cursor: pointer; display: grid; gap: 6px; }
+details.falta > summary::-webkit-details-marker { display: none; }
+details.falta > summary h3 span::after { content: " ▾"; color: var(--tenue); font-weight: 400; }
+details.falta[open] > summary h3 span::after { content: " ▴"; }
+details.falta:not([open]) { gap: 0; }
 .falta h3 small { flex: none; font-size: 12px; font-weight: 700; color: var(--verde); background: #e4ebe6; border-radius: 999px; padding: 2px 8px; }
 .retirar { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: start; }
 .retirar .mini { width: 56px; height: 68px; border-radius: 12px; }
@@ -282,14 +284,6 @@ nav.barra button[aria-selected="true"] { color: #fff; font-weight: 700; }
 nav.barra .punto { position: absolute; top: 4px; left: calc(50% + 8px); min-width: 18px; height: 18px; border-radius: 999px; background: var(--ocre); color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
 
 /* «¿Te lo pondrías?» */
-.entrada-tarjetas { display: flex; align-items: center; gap: 12px; border: 1px solid var(--linea); border-radius: 18px; padding: 12px 16px; min-width: 0; }
-.entrada-tarjetas .texto { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 14px; }
-.entrada-tarjetas .texto strong { font-size: 16px; }
-.abanico { position: relative; width: 60px; height: 64px; flex: none; }
-.abanico img { position: absolute; top: 6px; width: 40px; height: 52px; object-fit: cover; border-radius: 8px; background: var(--suave); border: 2px solid var(--fondo); box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
-.abanico img:nth-child(1) { left: 0; transform: rotate(-9deg); }
-.abanico img:nth-child(2) { left: 10px; top: 2px; z-index: 1; }
-.abanico img:nth-child(3) { left: 20px; transform: rotate(9deg); z-index: 2; }
 .mazo { display: grid; }
 .carta { grid-area: 1 / 1; position: relative; z-index: 1; background: var(--fondo); border: 1px solid var(--linea); border-radius: 22px; overflow: hidden; display: grid; touch-action: pan-y; user-select: none; -webkit-user-select: none; box-shadow: 0 8px 28px rgb(0 0 0 / .10); transition: transform .25s ease, opacity .25s ease; }
 .carta.debajo { z-index: 0; transform: scale(.94) translateY(14px); box-shadow: none; background: var(--suave); }
@@ -337,22 +331,27 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 .fija { display: inline-flex; align-items: center; gap: 8px; background: var(--ocre-suave); border-radius: 999px; padding: 4px 4px 4px 12px; font-size: 14px; justify-self: start; }
 .fija button { border: 0; background: #fff; border-radius: 999px; width: 28px; height: 28px; }
 .look { border: 1px solid var(--linea); border-radius: 22px; padding: 16px; display: grid; gap: 12px; }
+#dialogo-look .look { border: 0; padding: 0; }
+.acciones-looks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.accion-look { display: flex; align-items: center; gap: 10px; border: 1px solid var(--linea); border-radius: 16px; background: var(--fondo); padding: 10px 12px; text-align: left; color: inherit; font: inherit; min-height: 60px; cursor: pointer; }
+.accion-look svg { flex: none; color: var(--verde); }
+.accion-look span { display: grid; gap: 2px; min-width: 0; }
+.accion-look strong { font-size: 14px; font-weight: 700; }
+.accion-look small { font-size: 12px; color: var(--tenue); }
+.accion-look .globo { margin-left: auto; flex: none; min-width: 22px; height: 22px; border-radius: 999px; background: var(--ocre); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; padding: 0 6px; }
+.rejilla-looks { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; }
+.rejilla-looks .objetivo, .look-tarjeta { width: auto; display: grid; gap: 4px; align-content: start; padding: 0; border: 0; background: none; text-align: left; color: inherit; font: inherit; cursor: pointer; position: relative; }
+.rejilla-looks .objetivo .portada, .look-tarjeta .portada { width: 100%; height: auto; aspect-ratio: 4 / 5; }
+.look-tarjeta .portada { border-radius: 14px; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 2px; background: var(--fondo); }
+.look-tarjeta .portada span { background: var(--suave); display: grid; place-items: center; overflow: hidden; min-height: 0; }
+.look-tarjeta .portada img { width: 100%; height: 100%; object-fit: contain; padding: 8px; mix-blend-mode: multiply; }
+.look-tarjeta .portada.foto-yo { grid-template-columns: 1fr; }
+.look-tarjeta .portada.foto-yo img { object-fit: cover; padding: 0; mix-blend-mode: normal; }
+.look-tarjeta .portada.una { grid-template-columns: 1fr; }
+.look-tarjeta strong { font-size: 14px; font-weight: 600; line-height: 1.25; margin-top: 4px; }
+.look-tarjeta .nota { font-size: 12px; }
+.look-tarjeta .nuevo { position: absolute; top: 8px; left: 8px; background: var(--verde); color: #fff; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 8px; }
 .look h3 { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
-/* Look plegado: las prendas en miniatura de arriba abajo y el reloj a la derecha; al tocarlo se despliega */
-.look-compacto { width: 100%; text-align: left; border: 1px solid var(--linea); border-radius: 18px; background: var(--fondo); padding: 12px; display: grid; gap: 8px; cursor: pointer; color: inherit; font: inherit; }
-.look-compacto h3 { font-size: 16px; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-.look-compacto h3 small { color: var(--tenue); font-weight: 400; font-size: 18px; line-height: 1; }
-.look-compacto .tira { display: flex; gap: 8px; align-items: stretch; }
-.look-compacto .yo { flex: none; width: 92px; border-radius: 12px; overflow: hidden; background: var(--suave); position: relative; }
-.look-compacto .yo i { position: absolute; right: 5px; bottom: 5px; width: 22px; height: 22px; border-radius: 50%; background: rgb(255 255 255 / .85); color: var(--texto); font-style: normal; font-size: 14px; display: grid; place-items: center; }
-.look-compacto .yo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.look-compacto .prendas { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 8px; }
-.look-compacto .mini { aspect-ratio: 1; border-radius: 12px; background: var(--suave); overflow: hidden; }
-.look-compacto .mini img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
-.look-compacto .mini.reloj { box-shadow: inset 0 0 0 1.5px var(--linea); }
-.look-compacto .mini.reloj.no-disponible { opacity: .5; }
-.look .plegar { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 8px; }
-.look .plegar small { color: var(--tenue); font-size: 18px; line-height: 1; }
 .collage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .collage .tarjeta .nombre { font-size: 12px; }
 .collage .foto { border-radius: 12px; }
@@ -363,7 +362,6 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 .reloj.no-disponible { opacity: .6; }
 /* Look «un paso más»: lleva una prenda que no tiene, con la foto, el precio y el enlace de la tienda */
 .pildora-paso { justify-self: start; display: inline-flex; align-items: center; gap: 4px; background: var(--ocre-suave); color: var(--ocre-texto); border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 700; }
-.look-compacto .pildora-paso { margin-bottom: -4px; }
 .nueva { display: flex; gap: 12px; align-items: stretch; background: var(--suave); border-radius: 14px; padding: 8px; color: inherit; text-decoration: none; }
 .nueva img { width: 84px; height: 112px; border-radius: 10px; object-fit: cover; flex: none; background: var(--fondo); }
 .nueva .datos { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px 0; font-size: 14px; }
@@ -371,8 +369,6 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 .nueva strong { font-size: 14px; font-weight: 700; line-height: 1.3; }
 .nueva small { font-size: 12px; color: var(--tenue); line-height: 1.35; }
 .nueva .ver { margin-top: auto; font-size: 14px; font-weight: 500; color: var(--verde); }
-.look-compacto .mini.nueva { box-shadow: inset 0 0 0 2px var(--ocre); position: relative; }
-.look-compacto .mini.nueva img { object-fit: cover; mix-blend-mode: normal; }
 .porque { margin: 0; font-size: 14px; line-height: 1.5; color: #4c4a44; }
 .tanda { display: grid; gap: 12px; }
 .tanda .cabecera { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -511,9 +507,10 @@ form.ficha label.tarea input { width: 20px; height: 20px; padding: 0; margin: 0;
       <span class="cuerpo"><strong>Relojes por revisar</strong><small>Identificados y con su foto de catálogo</small></span>
       <span aria-hidden="true" style="font-size: 18px">→</span>
     </button>
+    <div class="chips" id="relojes-lado"></div>
     <div class="rejilla estuche" id="estuche"></div>
-    <button class="boton pequeno" data-anadir-reloj style="justify-self: center">Añadir un reloj</button>
-    <div class="rejilla vitrina" id="deseos-relojes"></div>
+    <button class="boton pequeno" data-anadir-reloj id="anadir-reloj" style="justify-self: center">Añadir un reloj</button>
+    <div class="rejilla vitrina" id="deseos-relojes" hidden></div>
     </div>
     <div id="col-camisetas" hidden style="display: grid; gap: 14px">
       <div id="resumen-camisetas" style="display: grid"></div>
@@ -524,32 +521,40 @@ form.ficha label.tarea input { width: 20px; height: 20px; padding: 0; margin: 0;
   </section>
 
   <section id="vista-looks" hidden style="display: grid; gap: 18px">
-    <form class="pedir" id="form-look">
-      <h2 class="seccion">¿Para qué te vistes?</h2>
-      <span class="fija" id="fija" hidden><span id="fija-nombre"></span><button type="button" id="quitar-fija" aria-label="Quitar la prenda">×</button></span>
-      <div class="caja">
-        <textarea id="peticion" rows="1" maxlength="300" placeholder="Ej.: oficina con frío" aria-label="Para qué es el look"></textarea>
-        <button class="boton principal pequeno" type="submit" id="boton-look">Montar</button>
-      </div>
-      <div class="chips" id="sugerencias">
-        <button type="button" class="chip" data-sugerencia="Cena un poco formal">Cena un poco formal</button>
-        <button type="button" class="chip" data-sugerencia="Día de oficina">Oficina</button>
-        <button type="button" class="chip" data-sugerencia="Fin de semana tranquilo">Fin de semana</button>
-        <button type="button" class="chip" data-sugerencia="Salir de noche con amigos">Salir de noche</button>
-        <button type="button" class="chip" data-sugerencia="Boda de día">Boda de día</button>
-      </div>
-      <p class="error" id="error-look"></p>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap">
-        <button type="button" class="boton pequeno" id="crear-propio">+ Crear el mío con tus prendas</button>
-        <button type="button" class="boton pequeno" id="quiero-look">+ Quiero este look</button>
-      </div>
-    </form>
-    <div id="entrada-tarjetas"></div>
-    <div id="bloque-objetivos" hidden style="display: grid; gap: 12px">
-      <h2 class="seccion">Looks que quieres</h2>
-      <div class="objetivos" id="objetivos"></div>
+    <div class="segmento" role="group" aria-label="Qué looks ves">
+      <button type="button" data-looks-vista="mios" aria-pressed="true">Mis looks</button><button type="button" data-looks-vista="quiero" aria-pressed="false">Quiero conseguir</button>
     </div>
-    <div id="looks" style="display: grid; gap: 26px"></div>
+    <div id="looks-mios" style="display: grid; gap: 16px">
+      <form class="pedir" id="form-look">
+        <span class="fija" id="fija" hidden><span id="fija-nombre"></span><button type="button" id="quitar-fija" aria-label="Quitar la prenda">×</button></span>
+        <div class="caja">
+          <textarea id="peticion" rows="1" maxlength="300" placeholder="¿Para qué te vistes?" aria-label="Para qué es el look"></textarea>
+          <button class="boton principal pequeno" type="submit" id="boton-look">Montar</button>
+        </div>
+        <div class="chips" id="sugerencias" hidden>
+          <button type="button" class="chip" data-sugerencia="Cena un poco formal">Cena un poco formal</button>
+          <button type="button" class="chip" data-sugerencia="Día de oficina">Oficina</button>
+          <button type="button" class="chip" data-sugerencia="Fin de semana tranquilo">Fin de semana</button>
+          <button type="button" class="chip" data-sugerencia="Salir de noche con amigos">Salir de noche</button>
+          <button type="button" class="chip" data-sugerencia="Boda de día">Boda de día</button>
+        </div>
+        <p class="error" id="error-look"></p>
+      </form>
+      <div class="acciones-looks">
+        <button type="button" class="accion-look" id="crear-propio">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3l3 2 3-2 4 3-2 4-2-1v12H9V9l-2 1-2-4z"/></svg>
+          <span><strong>Crear el mío</strong><small>Con tus prendas</small></span></button>
+        <span id="entrada-tarjetas" style="display: contents"></span>
+      </div>
+      <div id="estado-looks"></div>
+      <div class="chips" id="filtros-looks"></div>
+      <div class="rejilla-looks" id="looks"></div>
+    </div>
+    <div id="looks-quiero" hidden style="display: grid; gap: 16px">
+      <p class="nota">Looks que te gustan (de un reel o una foto): cómo hacerlos con tu ropa y lo que te falta.</p>
+      <button type="button" class="boton principal" id="quiero-look">+ Quiero este look</button>
+      <div class="rejilla-looks" id="objetivos"></div>
+    </div>
   </section>
 
   <section id="vista-subir" hidden style="display: grid; gap: 26px">
@@ -567,8 +572,8 @@ form.ficha label.tarea input { width: 20px; height: 20px; padding: 0; margin: 0;
       <div class="previas" id="previas" hidden></div>
       <input type="text" id="nota" placeholder="Nota opcional (p. ej. «la uso para trabajar»)" maxlength="500">
       <div class="acciones"><button class="boton principal" type="submit" id="boton-subir">Subir</button><span class="nota" id="progreso"></span></div>
-      <p class="nota" id="ayuda-prenda">Se genera la foto de catálogo y la ficha, y la prenda aparece aquí debajo, en «Por revisar». Para subir muchas a la vez,
-        déjalas en <code id="carpeta"></code> desde FileBrowser: se recogen solas en menos de un minuto.</p>
+      <div class="nota" id="ayuda-prenda">Sale con su foto de catálogo y su ficha aquí debajo, en «Por revisar».
+        <details><summary style="cursor: pointer; text-decoration: underline">¿Muchas a la vez?</summary>Déjalas en <code id="carpeta"></code> desde FileBrowser: se recogen solas en menos de un minuto.</details></div>
       <p class="nota" id="ayuda-camiseta" hidden>Una camiseta de fútbol de la colección: primero el delantero y, si puedes, la espalda con el
         dorsal. Claude la identifica (equipo, temporada, jugador y valor), se generan las fotos de catálogo y aparece aquí debajo, en «Por revisar».
         No entra en tus looks hasta que marques «Me la pongo» en su ficha.</p>
@@ -586,18 +591,21 @@ form.ficha label.tarea input { width: 20px; height: 20px; padding: 0; margin: 0;
     </div>
   </section>
 
-  <section id="vista-compras" hidden style="display: grid; gap: 26px">
-    <form class="pedir" id="form-busqueda">
-      <h2 class="seccion">¿Qué te busco?</h2>
+  <section id="vista-compras" hidden style="display: grid; gap: 18px">
+    <div class="segmento" role="group" aria-label="Qué ves de compras">
+      <button type="button" data-compras-vista="busca" aria-pressed="true">Búscame</button><button type="button" data-compras-vista="deseos" aria-pressed="false">Deseos</button><button type="button" data-compras-vista="plan" aria-pressed="false">Plan</button>
+    </div>
+    <form class="pedir" id="form-busqueda" data-panel-compras="busca">
       <div class="caja">
         <textarea id="texto-busqueda" rows="1" maxlength="300" placeholder="Ej.: jersey negro, hasta 40 €" aria-label="Qué quieres que te busque"></textarea>
         <button class="boton principal pequeno" type="submit" id="boton-busqueda">Buscar</button>
       </div>
-      <p class="nota">Lo busco en Zara, Pull&amp;Bear, Bershka y H&amp;M, lo comparo y te digo cuál me quedaría. También se lo puedes pedir a Jarvis.</p>
+      <p class="nota">Dime qué quieres: lo busco en Zara, Pull&amp;Bear, Bershka y H&amp;M y te digo cuál me quedaría. También por Jarvis.</p>
       <p class="error" id="error-busqueda"></p>
-      <div class="objetivos" id="busquedas" hidden></div>
+      <div class="rejilla-looks" id="busquedas"></div>
     </form>
-    <div id="compras-contenido" style="display: grid; gap: 16px"></div>
+    <div id="compras-deseos" data-panel-compras="deseos" hidden style="display: grid; gap: 16px"></div>
+    <div id="compras-contenido" data-panel-compras="plan" hidden style="display: grid; gap: 16px"></div>
   </section>
 </main>
 
@@ -617,6 +625,7 @@ form.ficha label.tarea input { width: 20px; height: 20px; padding: 0; margin: 0;
 <dialog id="figura" aria-label="Look en vertical"><div class="hoja" id="figura-contenido"></div></dialog>
 <dialog id="camiseta" aria-label="Ficha de la camiseta"><div class="hoja" id="camiseta-contenido"></div></dialog>
 <dialog id="reloj" aria-label="Ficha del reloj"><div class="hoja" id="reloj-contenido"></div></dialog>
+<dialog id="dialogo-look" aria-label="El look"><div class="hoja" id="dialogo-look-contenido"></div></dialog>
 <dialog id="busqueda" aria-label="Lo que te he buscado"><div class="hoja" id="busqueda-contenido"></div></dialog>
 <dialog id="objetivo" aria-label="Quiero este look"><div class="hoja" id="objetivo-contenido"></div></dialog>
 <dialog id="crear" aria-label="Crear tu conjunto"><div class="hoja" id="crear-contenido"></div></dialog>
@@ -1129,8 +1138,6 @@ const tarjetaPrenda = id => {
     <span class="nombre">${esc(p.ficha.nombre)}</span></button>`;
 };
 
-// Looks desplegados («tanda:n»): por defecto plegados; los de la tanda recién montada, desplegados
-const desplegados = new Set();
 // De fuera adentro y de arriba abajo, como se ve puesto: abrigo o chaqueta, sudadera o jersey, camiseta, pantalón…
 const EXTERIOR = /abrigo|chaqueta|cazadora|plum|gabardina|blazer|americana|parka|chaleco/i;
 const rangoPrenda = p => {
@@ -1143,25 +1150,11 @@ const rangoPrenda = p => {
 const prendaNueva = l => l.paso ? { nueva: true, ficha: { categoria: l.paso.categoria, tipo: l.paso.que, nombre: l.paso.que } } : null;
 const pildoraPaso = l => l.paso ? `<span class="pildora-paso">Un paso más</span>` : "";
 
-function pintarLookCompacto(l, tanda, i) {
-  const ps = [...l.prendas.map(id => prendas.find(p => p.id === id)), prendaNueva(l)].filter(Boolean).sort((a, b) => rangoPrenda(a) - rangoPrenda(b));
-  const mini = p => p.nueva ? `<span class="mini nueva" title="No la tienes"><img src="${esc(fotoTienda(l.paso.producto.foto))}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`
-    : `<span class="mini"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></span>`;
-  // la foto se amplía al tocarla (el resto de la tarjeta despliega el look)
-  const yo = l.probador?.foto ? `<span class="yo" data-ver-probador="${l.probador.foto}" title="Ver en grande"><img src="/probador/${l.probador.foto}" alt="" loading="lazy"><i aria-hidden="true">⤢</i></span>` : "";
-  const reloj = l.reloj && fotoRelojLook(l) ? `<span class="mini reloj${relojLookDisponible(l) ? "" : " no-disponible"}"><img src="${fotoRelojLook(l)}" alt="" loading="lazy"></span>` : "";
-  return `<button class="look-compacto" data-desplegar="${tanda}:${i}" aria-expanded="false" aria-label="${esc(l.titulo)}: ver el look">
-    ${pildoraPaso(l)}<h3>${esc(l.titulo)}<small aria-hidden="true">▾</small></h3>
-    <span class="tira">${yo}<span class="prendas">${ps.map(mini).join("")}${reloj}</span></span>
-  </button>`;
-}
-
 function pintarLook(l, tanda, i) {
-  if (!desplegados.has(`${tanda}:${i}`)) return pintarLookCompacto(l, tanda, i);
   // En el «paso más» no hay vista en vertical (la foto de la tienda no es un recorte) ni «Retocar» (perdería la nueva)
   return `<article class="look">
     ${pildoraPaso(l)}
-    <div class="cabecera-look"><button class="plegar" data-plegar="${tanda}:${i}" aria-expanded="true"><h3>${esc(l.titulo)}</h3><small aria-hidden="true">▴</small></button>
+    <div class="cabecera-look"><span></span>
       ${l.paso ? "" : `<button class="boton pequeno" data-figura="${tanda}" data-n="${i}">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3h8l3 5-3 1v12H8V9L5 8z"></path></svg>Vertical</button>`}</div>
     ${l.paso ? pintarNueva(l.paso) : ""}
@@ -1195,19 +1188,60 @@ function pintarProbador(l, tanda, i) {
   return `<div class="probador">${boton("Cómo me queda")}</div>`;
 }
 
+// Mis looks: todos en una cuadrícula (cada look por separado, lo último primero), con filtro por origen; al tocar uno
+// se abre entero en un diálogo
+let filtroLooks = "", lookAbierto = null;
+const nuevosLooks = new Set();
+const ORIGENES_LOOK = [["", "Todos"], ["claude", "De Claude"], ["tuyos", "Tuyos"], ["tarjetas", "¿Te lo pondrías?"]];
+const origenLook = t => t.peticion === "Creado por ti" ? "tuyos" : /^¿Te lo pondrías\?/.test(t.peticion || "") ? "tarjetas" : "claude";
+const cuandoLook = t => new Date(t).toLocaleString("es-ES", { day: "numeric", month: "short" });
+function queLook(t) {
+  const p = t.prenda && prendas.find(x => x.id === t.prenda);
+  const origen = origenLook(t);
+  const texto = origen === "tuyos" ? "Tuyo" : origen === "tarjetas" ? (t.peticion.split("·")[1] || "¿Te lo pondrías?").trim() : (t.peticion || "Un look");
+  return texto + (p ? ` · con ${p.ficha.nombre}` : "");
+}
+function portadaLook(l) {
+  if (l.probador?.foto) return `<span class="portada foto-yo"><span><img src="/probador/${l.probador.foto}" alt="" loading="lazy"></span></span>`;
+  const ps = [...l.prendas.map(id => prendas.find(p => p.id === id)), prendaNueva(l)].filter(Boolean).sort((a, b) => rangoPrenda(a) - rangoPrenda(b));
+  // Lo que más se ve: la de arriba (o la capa), la de abajo, el calzado y una más
+  const fotos = ps.slice(0, 4).map(p => p.nueva ? fotoTienda(l.paso.producto.foto) : foto(p, "catalogo"));
+  return `<span class="portada${fotos.length === 1 ? " una" : ""}">${fotos.map(f => `<span><img src="${esc(f)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`).join("")}</span>`;
+}
 function pintarLooks() {
-  const cuando = t => new Date(t).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  const titulo = t => {
-    const p = t.prenda && prendas.find(x => x.id === t.prenda);
-    return esc(t.peticion || "Un look") + (p ? ` · con ${esc(p.ficha.nombre)}` : "");
-  };
-  $("#looks").innerHTML = (montando ? `<div class="cargando"><i></i>Montando looks${peticionMontando ? ` para «${esc(peticionMontando)}»` : ""} con tu armario… (puede tardar un minuto; puedes salir y volver)</div>` : "") +
-    (historial.length ? historial.map(t => `<section class="tanda" data-look="${t.id}">
-      <div class="cabecera"><strong>${titulo(t)}</strong><span class="nota">${cuando(t.creado)}
-        <button class="enlace" data-borrar-look="${t.id}" style="border:0;background:none;color:var(--tenue);text-decoration:underline;font-size: 14px;padding:6px 2px;cursor:pointer">Borrar</button></span></div>
-      ${t.resultado.aviso ? `<div class="aviso ocre"><span class="cuerpo"><strong>Te falta algo</strong><small>${esc(t.resultado.aviso)}</small></span></div>` : ""}
-      ${t.resultado.looks.map((l, i) => pintarLook(l, t.id, i)).join("")}
-    </section>`).join("") : (montando ? "" : `<div class="vacio">Escribe para qué te vistes y se montan looks con tu armario y tus relojes.</div>`));
+  const todos = historial.flatMap(t => t.resultado.looks.map((l, i) => ({ t, l, i })));
+  const cuenta = k => todos.filter(x => !k || origenLook(x.t) === k).length;
+  if (filtroLooks && !cuenta(filtroLooks)) filtroLooks = "";
+  $("#filtros-looks").innerHTML = todos.length ? ORIGENES_LOOK.filter(([k]) => !k || cuenta(k))
+    .map(([k, texto]) => `<button type="button" class="chip" data-filtro-looks="${k}" aria-pressed="${filtroLooks === k}">${texto} · ${cuenta(k)}</button>`).join("") : "";
+  $("#estado-looks").innerHTML = montando ? `<div class="cargando"><i></i>Montando looks${peticionMontando ? ` para «${esc(peticionMontando)}»` : ""}… (un minuto; puedes salir y volver)</div>` : "";
+  const visibles = todos.filter(x => !filtroLooks || origenLook(x.t) === filtroLooks);
+  $("#looks").innerHTML = visibles.length ? visibles.map(({ t, l, i }) => `<button type="button" class="look-tarjeta" data-ver-look="${t.id}" data-n="${i}">
+      ${portadaLook(l)}${nuevosLooks.has(t.id) ? `<span class="nuevo">Nuevo</span>` : ""}
+      <strong>${esc(l.titulo)}</strong><span class="nota">${esc(queLook(t))} · ${cuandoLook(t.creado)}</span></button>`).join("")
+    : (montando ? "" : `<div class="vacio">Escribe para qué te vistes y Claude monta looks con tu armario y tus relojes.</div>`);
+  if ($("#dialogo-look").open && lookAbierto) pintarDialogoLook(...lookAbierto);
+}
+function pintarDialogoLook(tanda, n) {
+  const t = historial.find(x => x.id === tanda), l = t?.resultado.looks[n];
+  if (!l) { $("#dialogo-look").close(); return; }
+  lookAbierto = [tanda, n];
+  $("#dialogo-look-contenido").innerHTML = `
+    <div class="arriba-hoja" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <button class="boton redondo" data-cerrar-look aria-label="Volver a tus looks">←</button>
+      <h2 style="font-size: 20px;flex:1">${esc(l.titulo)}</h2>
+    </div>
+    <p class="nota">${esc(queLook(t))} · ${new Date(t.creado).toLocaleString("es-ES", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</p>
+    ${t.resultado.aviso ? `<div class="aviso ocre"><span class="cuerpo"><strong>Te falta algo</strong><small>${esc(t.resultado.aviso)}</small></span></div>` : ""}
+    ${pintarLook(l, t.id, n)}
+    <button class="boton" data-borrar-un-look="${t.id}" data-n="${n}" style="color:var(--tenue);justify-self:start">Borrar este look</button>`;
+}
+function abrirLook(tanda, n) {
+  nuevosLooks.delete(tanda);
+  pintarDialogoLook(tanda, n);
+  $("#dialogo-look").showModal();
+  $("#dialogo-look").scrollTop = 0;
+  pintarLooks();
 }
 
 let temporizadorLooks;
@@ -1218,7 +1252,8 @@ function ponerLooks(r) {
   $("#boton-look").disabled = montando;
   if (estaba && !montando) {
     if (r.error) $("#error-look").textContent = r.error;
-    historial.filter(t => !conocidos.has(t.id)).forEach(t => t.resultado.looks.forEach((_, i) => desplegados.add(`${t.id}:${i}`)));
+    historial.filter(t => !conocidos.has(t.id)).forEach(t => nuevosLooks.add(t.id));
+    filtroLooks = "";
   }
   pintarLooks();
   clearTimeout(temporizadorLooks);
@@ -1298,8 +1333,10 @@ function fotosPiezas(o) {
 }
 
 function pintarObjetivos() {
-  $("#bloque-objetivos").hidden = !objetivosLista.length;
-  $("#objetivos").innerHTML = objetivosLista.map(o => {
+  const pestana = $("[data-looks-vista=quiero]");
+  pestana.textContent = objetivosLista.length ? `Quiero conseguir · ${objetivosLista.length}` : "Quiero conseguir";
+  $("#objetivos").innerHTML = objetivosLista.length ? "" : `<div class="vacio">Cuando veas un look que te guste, súbelo o pásale el reel a Jarvis.</div>`;
+  $("#objetivos").innerHTML += objetivosLista.map(o => {
     const imagenes = o.fotos[0] ? [] : fotosPiezas(o);
     const portada = o.fotos[0] ? `<img src="/objetivos/foto/${o.fotos[0]}" alt="" loading="lazy">` : imagenes.length ? "" : ICONO_LOOK;
     const clase = imagenes.length ? ` piezas${imagenes.length === 1 ? " una" : imagenes.length === 2 ? " dos" : ""}` : "";
@@ -1453,31 +1490,24 @@ async function cargarTarjetas() {
   if (tarjetasDatos.montando) esperaTarjetas = setTimeout(cargarTarjetas, 3000);
 }
 
-// Tres fotos en abanico: de las prendas del primer conjunto que queda o, si no hay mazo, de tu armario
-function abanico(fotos) {
-  return `<span class="abanico" aria-hidden="true">${fotos.slice(0, 3).map(f => `<img src="${esc(f)}" alt="" loading="lazy" referrerpolicy="no-referrer">`).join("")}</span>`;
-}
 
 function pintarEntradaTarjetas() {
   const d = tarjetasDatos;
   if (!d) return;
-  const quedan = d.mazo.length, total = d.contestadas.si + d.contestadas.no;
-  const ps = (quedan ? d.mazo[0].prendas.map(id => prendas.find(p => p.id === id)) : prendas.filter(vestible)).filter(Boolean);
-  const texto = d.montando ? "Claude está montando conjuntos con tu ropa…"
-    : quedan ? `Te quedan ${quedan} ${quedan === 1 ? "conjunto" : "conjuntos"} por mirar.`
-    : "Conjuntos de tu ropa, uno a uno: lo que te pondrías se guarda en tus looks y Claude aprende tu gusto.";
-  $("#entrada-tarjetas").innerHTML = `<div class="entrada-tarjetas">${abanico(ps.map(p => foto(p, "catalogo")))}
-    <span class="texto"><strong>¿Te lo pondrías?</strong><span class="nota">${texto}${total ? ` Llevas ${total}.` : ""}</span></span>
-    <button class="boton pequeno principal" data-abrir-tarjetas="conjuntos" ${d.montando ? "disabled" : ""}>${quedan ? "Seguir" : "Empezar"}</button></div>`;
+  const quedan = d.mazo.length;
+  const nota = d.montando ? "Preparando…" : quedan ? `Te quedan ${quedan}` : "Sí o no, uno a uno";
+  $("#entrada-tarjetas").innerHTML = `<button type="button" class="accion-look" data-abrir-tarjetas="conjuntos" ${d.montando ? "disabled" : ""}>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="6" y="3" width="12" height="17" rx="2"/><path d="M3 7v12a2 2 0 0 0 2 2h9"/></svg>
+    <span><strong>¿Te lo pondrías?</strong><small>${nota}</small></span>${quedan ? `<span class="globo">${quedan}</span>` : ""}</button>`;
 }
 
 // En Compras: la entrada al mazo de ropa de tienda
 function entradaTiendaTarjetas() {
   const ps = tarjetasDatos?.productos || [];
   if (!ps.length) return "";
-  return `<div class="entrada-tarjetas">${abanico(ps.map(p => fotoTienda(p.foto)))}
-    <span class="texto"><strong>Repásalo en tarjetas</strong><span class="nota">${ps.length} ${ps.length === 1 ? "prenda" : "prendas"} del plan, una a una. Lo que quieras, a tu lista de deseos.</span></span>
-    <button class="boton pequeno principal" data-abrir-tarjetas="tienda">Empezar</button></div>`;
+  return `<button type="button" class="accion-look" data-abrir-tarjetas="tienda">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="6" y="3" width="12" height="17" rx="2"/><path d="M3 7v12a2 2 0 0 0 2 2h9"/></svg>
+    <span><strong>Repásalo en tarjetas</strong><small>${ps.length} ${ps.length === 1 ? "prenda" : "prendas"} del plan, una a una</small></span><span class="globo">${ps.length}</span></button>`;
 }
 
 async function abrirTarjetas(tipo) {
@@ -1677,8 +1707,8 @@ function notaBusqueda(b) {
   return ps.length ? `${ps.length} ${ps.length === 1 ? "opción" : "opciones"}${precios.length ? ` · desde ${euros(Math.min(...precios))}` : ""}` : "Nada que valga";
 }
 function pintarBusquedas() {
-  $("#busquedas").hidden = !busquedasLista.length;
-  $("#busquedas").innerHTML = busquedasLista.map(b => {
+  $("#busquedas").innerHTML = busquedasLista.length ? "" : `<div class="vacio">Aquí saldrá lo que te busque, con mi recomendación.</div>`;
+  $("#busquedas").innerHTML += busquedasLista.map(b => {
     const imagenes = (b.resultado?.productos || []).map(p => fotoTienda(p.foto)).filter(Boolean).slice(0, 4);
     const portada = imagenes.length ? `<span class="portada piezas${imagenes.length === 1 ? " una" : ""}">${imagenes.map(f => `<span><img src="${esc(f)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`).join("")}</span>`
       : `<span class="portada">${b.estado === "buscando" ? `<div class="cargando"><i></i></div>` : ""}</span>`;
@@ -1753,13 +1783,12 @@ document.addEventListener("click", async e => {
 
 function bloqueDeseosRopa() {
   const lista = deseos.filter(d => d.tipo === "ropa");
-  if (!lista.length) return "";
+  if (!lista.length) return `<div class="vacio">Lo que marques con el corazón en una búsqueda, un look o el plan, se guarda aquí.</div>`;
   const total = lista.reduce((s, d) => s + (d.precio || 0), 0);
   const tarjetas = lista.slice().reverse().map(d => tarjetaProducto(
     { tienda: d.tienda, nombre: d.titulo, precio: d.precio, foto: d.imagen, url: d.enlace, por_que: d.detalle }, d.detalle)).join("");
-  return `<section class="deseos-ropa"><div class="cabecera"><h2 class="seccion">Tu lista de deseos</h2>
-      <span class="nota">${lista.length} ${lista.length === 1 ? "prenda" : "prendas"}${total ? ` · ${euros(total)}` : ""}</span></div>
-    <div class="productos">${tarjetas}</div></section>`;
+  return `<p class="nota">${lista.length} ${lista.length === 1 ? "prenda" : "prendas"}${total ? ` · ${euros(total)} en total` : ""}. Toca el corazón para quitarla.</p>
+    <div class="productos rejilla">${tarjetas}</div>`;
 }
 
 // En la ficha de la prenda: qué dijo el último plan de ella
@@ -1774,14 +1803,14 @@ function pintarCompras(error = "") {
   const prenda = id => prendas.find(p => p.id === id);
   const mini = p => `<button class="mini" data-abrir="${p.id}" title="${esc(p.ficha.nombre)}" aria-label="${esc(p.ficha.nombre)}"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></button>`;
   const producto = tarjetaProducto;
-  const falta = (f, i) => `<section class="falta">
+  const falta = (f, i) => `<details class="falta"><summary>
       <h3><span>${i + 1}. ${esc(f.que)}</span>${f.looks_nuevos ? `<small>+${f.looks_nuevos} looks</small>` : ""}</h3>
-      <p class="porque">${esc(f.por_que)}</p>
+      <p class="porque">${esc(f.por_que)}</p></summary>
       ${f.combina.map(prenda).filter(Boolean).length ? `<div class="combina"><span>Combina con</span>${f.combina.map(prenda).filter(Boolean).map(p =>
         `<button class="mini" data-abrir="${p.id}" title="${esc(p.ficha.nombre)}" aria-label="${esc(p.ficha.nombre)}"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
       ${f.productos.length ? `<div class="productos">${f.productos.map(x => producto(x, f.que)).join("")}</div>`
         : `<p class="nota">No he encontrado nada que valga ahora en las cuatro tiendas.</p>`}
-    </section>`;
+    </details>`;
 
   let plan = "";
   if (c) {
@@ -1800,17 +1829,19 @@ function pintarCompras(error = "") {
         <div class="leyenda"><span class="va">Van · ${n.va}</span><span class="neutra">Neutras · ${n.neutra}</span><span class="aleja">Te alejan · ${n.aleja}</span></div>
       </div>
       <p class="porque resumen-compras" tabindex="0" title="Tócalo para leerlo entero">${esc(c.resumen)}</p>
-      ${c.clave.length ? `<section class="falta"><h3>Las piezas clave de tu estilo</h3><ul class="claves">${c.clave.map(k => {
+      ${c.clave.length ? `<details class="coleccion"><summary><span>Piezas clave de tu estilo · tienes ${c.clave.filter(k => k.tiene.map(prenda).some(Boolean)).length} de ${c.clave.length}</span><span class="nota">Ver</span></summary><ul class="claves">${c.clave.map(k => {
         const ps = k.tiene.map(prenda).filter(Boolean);
         return `<li class="${ps.length ? "si" : "no"}"><span class="marca">${ps.length ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>` : ""}</span><span class="pieza">${esc(k.pieza)}</span>${ps.length ? `<span class="minis">${ps.map(mini).join("")}</span>` : `<span class="nota">Te falta</span>`}</li>`;
-      }).join("")}</ul></section>` : ""}
+      }).join("")}</ul></details>` : ""}
       ${c.faltan.length ? `<h2 class="seccion" style="margin-top: 8px">Qué comprar, por orden</h2>${entradaTiendaTarjetas()}${c.faltan.map(falta).join("")}` : ""}
-      ${retirar.length ? `<h2 class="seccion" style="margin-top: 8px">Qué retirar</h2><section class="falta">${retirar.map(([r, p]) => `<div class="retirar">${mini(p)}<div><strong>${esc(p.ficha.nombre)}</strong><span class="accion ${r.accion}">${ACCION[r.accion]}</span><span>${esc(r.por_que)}</span></div></div>`).join("")}</section>` : ""}
+      ${retirar.length ? `<details class="coleccion"><summary><span>Qué retirar · ${retirar.length}</span><span class="nota">Ver</span></summary>${retirar.map(([r, p]) => `<div class="retirar">${mini(p)}<div><strong>${esc(p.ficha.nombre)}</strong><span class="accion ${r.accion}">${ACCION[r.accion]}</span><span>${esc(r.por_que)}</span></div></div>`).join("")}</details>` : ""}
       <details class="coleccion"><summary><span>Cómo encaja cada prenda</span><span class="nota">Ver</span></summary>${["va", "neutra", "aleja"].map(grupo).join("")}</details>
       <p class="nota">Plan del ${new Date(c.fecha).toLocaleString("es-ES", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. Precios y existencias de ese momento.</p>`;
   }
-  $("#compras-contenido").innerHTML = `${bloqueDeseosRopa()}
-    <h2 class="seccion">Tu plan de renovación</h2>
+  const nDeseos = deseos.filter(d => d.tipo === "ropa").length;
+  $("[data-compras-vista=deseos]").textContent = nDeseos ? `Deseos · ${nDeseos}` : "Deseos";
+  $("#compras-deseos").innerHTML = bloqueDeseosRopa();
+  $("#compras-contenido").innerHTML = `
     ${perfilDatos && !perfilDatos.perfil.rumbo ? `<div class="entrada-estilo"><strong>¿Hacia dónde quieres ir?</strong><p class="nota">Vota unas fotos de conjuntos y Claude encuentra el estilo al que quieres llegar; el plan te lleva hacia ahí.</p><div><button class="boton pequeno" data-abrir-estilo>Encontrar mi estilo</button></div></div>` : ""}
     ${analizando ? `<div class="cargando"><i></i>Claude está mirando tu armario y buscando en Zara, Pull&amp;Bear, Bershka y H&amp;M… (unos minutos; puedes salir y volver)</div>` : ""}
     ${!c && !analizando ? `<p class="nota" style="font-size: 14px">Claude compara tu armario con el estilo al que quieres llegar: cuánto encaja ya, las piezas clave que te faltan, qué comprar primero (con lo que encuentra en Zara, Pull&amp;Bear, Bershka y H&amp;M) y qué retirar.</p>` : ""}
@@ -1907,7 +1938,14 @@ function pintarRelojes() {
     </button>`;
   }).join("") : `<div class="vacio">Todavía no hay relojes. Añádelos con el botón de abajo o desde «Añadir».</div>`);
   $("#deseos-relojes").innerHTML = bloqueDeseos("reloj");
+  // Los que tienes y los que quieres (lista de deseos y correas recomendadas), por separado
+  const quiero = deseos.filter(d => d.tipo === "reloj").length;
+  $("#relojes-lado").innerHTML = [["tengo", `Tengo · ${relojes.length}`], ["quiero", quiero ? `Quiero · ${quiero}` : "Quiero"]]
+    .map(([k, t]) => `<button type="button" class="chip" data-relojes-lado="${k}" aria-pressed="${relojesLado === k}">${t}</button>`).join("");
+  $("#estuche").hidden = $("#anadir-reloj").hidden = relojesLado !== "tengo";
+  $("#deseos-relojes").hidden = relojesLado !== "quiero";
 }
+let relojesLado = "tengo";
 
 function abrirReloj(id, nueva = true) {
   relojAbierto = id;
@@ -2176,9 +2214,10 @@ async function guardarPropio(opinar) {
     const orden = Object.keys(CATEGORIAS);
     const ids = [...seleccion].sort((a, b) => orden.indexOf(prendas.find(p => p.id === a)?.ficha.categoria) - orden.indexOf(prendas.find(p => p.id === b)?.ficha.categoria));
     const nuevo = await api("/api/looks/propio", json("POST", { titulo: $("#crear-titulo").value, prendas: ids, reloj: relojElegido || null, opinar }));
-    desplegados.add(`${nuevo.id}:0`);
     $("#crear").close();
     irA("looks");
+    await cargarLooks();
+    abrirLook(nuevo.id, 0);   // recién guardado (y completado por Claude, si lo pidió): se ve entero
   } catch (e) {
     pie.innerHTML = antes;
     $("#error-crear").textContent = e.message;
@@ -2507,6 +2546,8 @@ $("#form-look").onsubmit = async e => {
   window.scrollTo(0, 0);
 };
 $("#quitar-fija").onclick = () => ponerFija("");
+$("#peticion").addEventListener("focus", () => { $("#sugerencias").hidden = false; });
+$("#peticion").addEventListener("blur", () => setTimeout(() => { if (!$("#peticion").value.trim()) $("#sugerencias").hidden = true; }, 300));
 $("#peticion").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#form-look").requestSubmit(); } });
 
 document.addEventListener("click", async e => {
@@ -2514,8 +2555,23 @@ document.addEventListener("click", async e => {
   if (!t) return;
   if (t.dataset.sugerencia) { $("#peticion").value = t.dataset.sugerencia; $("#form-look").requestSubmit(); }
   else if (t.dataset.figura) verFigura(t.dataset.figura, +t.dataset.n);
-  else if (t.dataset.desplegar) { desplegados.add(t.dataset.desplegar); pintarLooks(); }
-  else if (t.dataset.plegar) { desplegados.delete(t.dataset.plegar); pintarLooks(); }
+  else if (t.dataset.verLook) abrirLook(t.dataset.verLook, +t.dataset.n);
+  else if (t.dataset.cerrarLook !== undefined) $("#dialogo-look").close();
+  else if (t.dataset.filtroLooks !== undefined) { filtroLooks = t.dataset.filtroLooks; pintarLooks(); }
+  else if (t.dataset.relojesLado) { relojesLado = t.dataset.relojesLado; pintarRelojes(); }
+  else if (t.dataset.comprasVista) {
+    document.querySelectorAll("[data-compras-vista]").forEach(b => b.setAttribute("aria-pressed", b === t));
+    document.querySelectorAll("[data-panel-compras]").forEach(x => x.hidden = x.dataset.panelCompras !== t.dataset.comprasVista);
+  }
+  else if (t.dataset.looksVista) {
+    document.querySelectorAll("[data-looks-vista]").forEach(b => b.setAttribute("aria-pressed", b === t));
+    $("#looks-mios").hidden = t.dataset.looksVista !== "mios"; $("#looks-quiero").hidden = t.dataset.looksVista !== "quiero";
+  }
+  else if (t.dataset.borrarUnLook) {
+    if (!confirm("¿Borrar este look?")) return;
+    try { await api(`/api/looks/${t.dataset.borrarUnLook}/${t.dataset.n}`, { method: "DELETE" }); $("#dialogo-look").close(); await cargarLooks(); }
+    catch (err) { alert(err.message); }
+  }
   else if (t.dataset.probar) probar(t.dataset.probar, +t.dataset.n, t.dataset.repetir !== undefined);
   else if (t.dataset.verProbador) {
     $("#figura-contenido").innerHTML = `<div class="arriba-hoja" style="display:flex;align-items:center;gap:10px">
@@ -2524,12 +2580,7 @@ document.addEventListener("click", async e => {
     $("#figura").showModal();
   }
   else if (t.dataset.cerrarFigura !== undefined) $("#figura").close();
-  else if (t.dataset.lookCon) { $("#hoja").close(); $("#figura").close(); $("#camiseta").close(); ponerFija(t.dataset.lookCon); irA("looks"); $("#peticion").focus(); }
-  else if (t.dataset.borrarLook) {
-    if (!confirm("¿Borrar estos looks?")) return;
-    try { await api(`/api/looks/${t.dataset.borrarLook}`, { method: "DELETE" }); historial = historial.filter(x => x.id !== t.dataset.borrarLook); pintarLooks(); }
-    catch (err) { alert(err.message); }
-  }
+  else if (t.dataset.lookCon) { $("#hoja").close(); $("#figura").close(); $("#camiseta").close(); ponerFija(t.dataset.lookCon); irA("looks"); $("[data-looks-vista=mios]").click(); $("#peticion").focus(); }
 });
 
 // --- Camisetas de fútbol: prendas de la colección (ficha.coleccion = "futbol", datos en ficha.futbol) -------------
