@@ -106,6 +106,12 @@ details.falta > summary::-webkit-details-marker { display: none; }
 details.falta > summary h3 span::after { content: " ▾"; color: var(--tenue); font-weight: 400; }
 details.falta[open] > summary h3 span::after { content: " ▴"; }
 details.falta:not([open]) { gap: 0; }
+.vistazo { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+.vistazo img { width: 36px; height: 48px; object-fit: cover; border-radius: 8px; background: var(--suave); }
+.vistazo span { margin-left: 8px; font-size: 12px; color: var(--tenue); }
+details.falta[open] .vistazo { display: none; }
+.falta .producto small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+input::placeholder, textarea::placeholder { color: var(--tenue); }
 .falta h3 small { flex: none; font-size: 12px; font-weight: 700; color: var(--verde); background: #e4ebe6; border-radius: 999px; padding: 2px 8px; }
 .retirar { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: start; }
 .retirar .mini { width: 56px; height: 68px; border-radius: 12px; }
@@ -1803,9 +1809,15 @@ function pintarCompras(error = "") {
   const prenda = id => prendas.find(p => p.id === id);
   const mini = p => `<button class="mini" data-abrir="${p.id}" title="${esc(p.ficha.nombre)}" aria-label="${esc(p.ficha.nombre)}"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></button>`;
   const producto = tarjetaProducto;
+  // Con la prenda cerrada: tres fotos y el precio más bajo, para ver qué hay sin abrirla
+  const vistazo = ps => {
+    const fotos = ps.filter(x => x.foto).slice(0, 3), precios = ps.map(x => x.precio).filter(x => x > 0);
+    if (!fotos.length) return "";
+    return `<span class="vistazo">${fotos.map(x => `<img src="${esc(fotoTienda(x.foto))}" alt="" loading="lazy" referrerpolicy="no-referrer">`).join("")}<span>${ps.length} ${ps.length === 1 ? "opción" : "opciones"}${precios.length ? ` · desde ${euros(Math.min(...precios))}` : ""}</span></span>`;
+  };
   const falta = (f, i) => `<details class="falta"><summary>
       <h3><span>${i + 1}. ${esc(f.que)}</span>${f.looks_nuevos ? `<small>+${f.looks_nuevos} looks</small>` : ""}</h3>
-      <p class="porque">${esc(f.por_que)}</p></summary>
+      <p class="porque">${esc(f.por_que)}</p>${vistazo(f.productos)}</summary>
       ${f.combina.map(prenda).filter(Boolean).length ? `<div class="combina"><span>Combina con</span>${f.combina.map(prenda).filter(Boolean).map(p =>
         `<button class="mini" data-abrir="${p.id}" title="${esc(p.ficha.nombre)}" aria-label="${esc(p.ficha.nombre)}"><img src="${foto(p, "catalogo")}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
       ${f.productos.length ? `<div class="productos">${f.productos.map(x => producto(x, f.que)).join("")}</div>`
