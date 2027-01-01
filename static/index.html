@@ -78,6 +78,10 @@ h1, h2, h3 { margin: 0; }
 .producto .nombre { font-size: 14px; font-weight: 500; line-height: 1.25; }
 .producto .precio { font-size: 14px; font-weight: 700; }
 .producto small { font-size: 12px; color: var(--tenue); line-height: 1.35; }
+.productos.rejilla { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 12px; overflow: visible; margin: 0; padding: 0; }
+.productos.rejilla .producto { width: auto; }
+.productos.rejilla .producto img { width: 100%; height: auto; aspect-ratio: 3 / 4; }
+.producto .recomendado { font-size: 12px; font-weight: 700; color: var(--verde); }
 /* plan de renovación */
 .encaje-armario { background: var(--suave); border-radius: 18px; padding: 16px; display: grid; gap: 12px; }
 .encaje-armario .grande { font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
@@ -582,7 +586,19 @@ form.ficha label.tarea input { width: 20px; height: 20px; padding: 0; margin: 0;
     </div>
   </section>
 
-  <section id="vista-compras" hidden><div id="compras-contenido" style="display: grid; gap: 16px"></div></section>
+  <section id="vista-compras" hidden style="display: grid; gap: 26px">
+    <form class="pedir" id="form-busqueda">
+      <h2 class="seccion">¿Qué te busco?</h2>
+      <div class="caja">
+        <textarea id="texto-busqueda" rows="1" maxlength="300" placeholder="Ej.: jersey negro, hasta 40 €" aria-label="Qué quieres que te busque"></textarea>
+        <button class="boton principal pequeno" type="submit" id="boton-busqueda">Buscar</button>
+      </div>
+      <p class="nota">Lo busco en Zara, Pull&amp;Bear, Bershka y H&amp;M, lo comparo y te digo cuál me quedaría. También se lo puedes pedir a Jarvis.</p>
+      <p class="error" id="error-busqueda"></p>
+      <div class="objetivos" id="busquedas" hidden></div>
+    </form>
+    <div id="compras-contenido" style="display: grid; gap: 16px"></div>
+  </section>
 </main>
 
 <nav class="barra" role="tablist" aria-label="Secciones">
@@ -601,6 +617,7 @@ form.ficha label.tarea input { width: 20px; height: 20px; padding: 0; margin: 0;
 <dialog id="figura" aria-label="Look en vertical"><div class="hoja" id="figura-contenido"></div></dialog>
 <dialog id="camiseta" aria-label="Ficha de la camiseta"><div class="hoja" id="camiseta-contenido"></div></dialog>
 <dialog id="reloj" aria-label="Ficha del reloj"><div class="hoja" id="reloj-contenido"></div></dialog>
+<dialog id="busqueda" aria-label="Lo que te he buscado"><div class="hoja" id="busqueda-contenido"></div></dialog>
 <dialog id="objetivo" aria-label="Quiero este look"><div class="hoja" id="objetivo-contenido"></div></dialog>
 <dialog id="crear" aria-label="Crear tu conjunto"><div class="hoja" id="crear-contenido"></div></dialog>
 <dialog id="perfil" aria-label="Tu perfil"><div class="hoja" id="perfil-contenido"></div></dialog>
@@ -980,7 +997,7 @@ function irA(vista, desdeAviso = false) {
   ["armario", "relojes", "looks", "compras", "subir"].forEach(v => $(`#vista-${v}`).hidden = v !== vista);
   $("#resumen").style.visibility = vista === "armario" ? "" : "hidden";
   if (vista === "looks") { cargarLooks(); cargarObjetivos(); cargarTarjetas(); }
-  if (vista === "compras") { pintarCompras(); cargarTarjetas(); }
+  if (vista === "compras") { pintarCompras(); cargarTarjetas(); cargarBusquedas(); }
   if (vista === "subir" && desdeAviso) $("#bloque-revisar").scrollIntoView();
   else window.scrollTo(0, 0);
 }
@@ -1651,6 +1668,89 @@ async function tocarCorazon(url) {
   if (!$("#vista-compras").hidden) pintarCompras();
 }
 // Lo guardado, todo seguido, arriba de Compras: la tarjeta de siempre, con la foto y el precio de cuando se guardó
+// --- Búsquedas: «¿Qué te busco?» (POST /api/busquedas); Claude busca en las cuatro tiendas y recomienda -----------
+let busquedasLista = [], busquedaAbierta = null, esperaBusquedas = null;
+function notaBusqueda(b) {
+  if (b.estado === "buscando") return "Buscando…";
+  if (b.estado === "error") return "No ha salido";
+  const ps = b.resultado.productos, precios = ps.map(p => p.precio).filter(x => x != null);
+  return ps.length ? `${ps.length} ${ps.length === 1 ? "opción" : "opciones"}${precios.length ? ` · desde ${euros(Math.min(...precios))}` : ""}` : "Nada que valga";
+}
+function pintarBusquedas() {
+  $("#busquedas").hidden = !busquedasLista.length;
+  $("#busquedas").innerHTML = busquedasLista.map(b => {
+    const imagenes = (b.resultado?.productos || []).map(p => fotoTienda(p.foto)).filter(Boolean).slice(0, 4);
+    const portada = imagenes.length ? `<span class="portada piezas${imagenes.length === 1 ? " una" : ""}">${imagenes.map(f => `<span><img src="${esc(f)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`).join("")}</span>`
+      : `<span class="portada">${b.estado === "buscando" ? `<div class="cargando"><i></i></div>` : ""}</span>`;
+    return `<button type="button" class="objetivo" data-busqueda="${b.id}">${portada}<strong>${esc(b.resultado?.titulo || b.peticion)}</strong><span class="nota">${notaBusqueda(b)}</span></button>`;
+  }).join("");
+}
+function ponerBusquedas(lista) {
+  busquedasLista = lista;
+  pintarBusquedas();
+  if ($("#busqueda").open && busquedaAbierta) pintarBusqueda(busquedaAbierta);
+  clearTimeout(esperaBusquedas);
+  if (lista.some(b => b.estado === "buscando")) esperaBusquedas = setTimeout(cargarBusquedas, 4000);
+}
+async function cargarBusquedas() {
+  try { ponerBusquedas((await api("/api/busquedas")).busquedas); } catch {}
+}
+function pintarBusqueda(id) {
+  const b = busquedasLista.find(x => x.id === id);
+  if (!b) { $("#busqueda").close(); return; }
+  busquedaAbierta = id;
+  const r = b.resultado;
+  let cuerpo = "";
+  if (b.estado === "buscando") cuerpo = `<div class="cargando"><i></i>Buscando en Zara, Pull&amp;Bear, Bershka y H&amp;M y comparando… (un par de minutos; puedes salir y volver)</div>`;
+  else if (b.estado === "error") cuerpo = `<p class="error" style="margin:0">${esc(b.error || "No se ha podido buscar")}</p>`;
+  if (r && b.estado !== "buscando") {
+    const tarjetas = r.productos.map((p, i) => tarjetaProducto(p, r.titulo).replace('<span class="tienda">', i ? '<span class="tienda">' : '<span class="recomendado">Te lo recomiendo</span><span class="tienda">')).join("");
+    cuerpo += `${r.resumen ? `<p class="porque">${esc(r.resumen)}</p>` : ""}
+      ${r.productos.length ? `<div class="productos rejilla">${tarjetas}</div>` : ""}
+      <p class="nota">Buscado el ${new Date(r.fecha).toLocaleString("es-ES", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}${r.precio_max ? `, hasta ${euros(r.precio_max)}` : ""}. Precios y existencias de ese momento; con el corazón lo guardas en tu lista de deseos.</p>`;
+  }
+  $("#busqueda-contenido").innerHTML = `
+    <div class="arriba-hoja" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <button class="boton redondo" data-cerrar-busqueda aria-label="Volver a compras">←</button>
+      <h2 style="font-size: 20px;flex:1">${esc(r?.titulo || "Tu búsqueda")}</h2>
+    </div>
+    <p class="nota">«${esc(b.peticion)}»${b.origen === "jarvis" ? " · se lo pediste a Jarvis" : ""}</p>
+    ${cuerpo}
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${b.estado !== "buscando" ? `<button class="boton" data-repetir-busqueda="${b.id}">${b.estado === "error" ? "Volver a intentarlo" : "Buscar otra vez"}</button>` : ""}
+      <button class="boton" data-borrar-busqueda="${b.id}" style="color:var(--tenue)">Borrar</button>
+    </div>`;
+}
+$("#form-busqueda").onsubmit = async e => {
+  e.preventDefault();
+  const texto = $("#texto-busqueda").value.trim();
+  $("#error-busqueda").textContent = "";
+  if (!texto) { $("#error-busqueda").textContent = "Di qué quieres que te busque."; return; }
+  $("#boton-busqueda").disabled = true;
+  try {
+    const b = await api("/api/busquedas", json("POST", { peticion: texto, origen: "web" }));
+    $("#texto-busqueda").value = "";
+    ponerBusquedas([b, ...busquedasLista.filter(x => x.id !== b.id)]);
+  } catch (err) { $("#error-busqueda").textContent = err.message; }
+  finally { $("#boton-busqueda").disabled = false; }
+};
+$("#texto-busqueda").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#form-busqueda").requestSubmit(); } });
+document.addEventListener("click", async e => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  if (t.dataset.busqueda) { pintarBusqueda(t.dataset.busqueda); $("#busqueda").showModal(); $("#busqueda").scrollTop = 0; }
+  else if (t.dataset.cerrarBusqueda !== undefined) $("#busqueda").close();
+  else if (t.dataset.repetirBusqueda) {
+    try { await api(`/api/busquedas/${t.dataset.repetirBusqueda}/repetir`, { method: "POST" }); } catch (err) { alert(err.message); }
+    cargarBusquedas();
+  } else if (t.dataset.borrarBusqueda) {
+    if (!confirm("¿Borrar esta búsqueda?")) return;
+    try { await api(`/api/busquedas/${t.dataset.borrarBusqueda}`, { method: "DELETE" }); $("#busqueda").close(); }
+    catch (err) { alert(err.message); }
+    cargarBusquedas();
+  }
+});
+
 function bloqueDeseosRopa() {
   const lista = deseos.filter(d => d.tipo === "ropa");
   if (!lista.length) return "";
@@ -2700,6 +2800,14 @@ async function subirCamiseta(ficheros) {
 (async () => {
   try { opciones = await api("/api/opciones"); } catch {}
   await cargar();
+  // El enlace que manda Jarvis con una búsqueda (…/#busqueda=<id>) la abre directamente
+  const enlace = location.hash.match(/^#busqueda=([0-9a-f]{32})$/);
+  if (enlace) {
+    history.replaceState(null, "", location.pathname);
+    irA("compras");
+    await cargarBusquedas();
+    if (busquedasLista.some(b => b.id === enlace[1])) { pintarBusqueda(enlace[1]); $("#busqueda").showModal(); }
+  }
 })();
 </script>
 </body>

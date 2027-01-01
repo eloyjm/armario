@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 
-from . import compras, correas, deseos, estilo, fotos, ia, looks, objetivos, perfil, probador, proceso, relojes, tarjetas, tiendas
+from . import busquedas, compras, correas, deseos, estilo, fotos, ia, looks, objetivos, perfil, probador, proceso, relojes, tarjetas, tiendas
 from .datos import COLECCIONES, ESTADOS, FOTOS, Armario
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -43,6 +43,7 @@ async def vida(app: FastAPI):
     correas.recuperar(app.state.armario)
     estilo.recuperar(app.state.armario)
     objetivos.recuperar(app.state.armario)
+    busquedas.recuperar(app.state.armario)
     tarea = asyncio.create_task(proceso.bucle(app.state.armario, CLAVE_OPENAI)) if COLA else None
     yield
     if tarea:
@@ -538,6 +539,64 @@ async def _analizar_luego(armario: Armario) -> None:
 
 
 # «Quiero este look»: se mira en segundo plano (Claude y las tiendas tardan uno o dos minutos) y la web pregunta
+@app.get("/api/busquedas")
+def ver_busquedas(request: Request):
+    """Lo que ha pedido que le busquen, lo último primero."""
+    return {"busquedas": busquedas.leer(_armario(request))}
+
+
+@app.get("/api/busquedas/{id}")
+def ver_busqueda(request: Request, id: str):
+    b = busquedas.obtener(_armario(request), id)
+    if not b:
+        raise HTTPException(404, "No existe esa búsqueda")
+    return b
+
+
+@app.post("/api/busquedas", status_code=202)
+async def crear_busqueda(request: Request):
+    """{peticion, origen: web|jarvis}: «un jersey negro de punto, como mucho 40 €». Devuelve la búsqueda, todavía
+    «buscando» (un par de minutos); se pregunta con GET /api/busquedas/{id}."""
+    datos = await _json(request)
+    armario = _armario(request)
+    try:
+        b = busquedas.crear(armario, str(datos.get("peticion") or ""), str(datos.get("origen") or "web"))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    _en_segundo_plano(_busqueda_luego(armario, b["id"]))
+    return b
+
+
+@app.post("/api/busquedas/{id}/repetir", status_code=202)
+async def repetir_busqueda(request: Request, id: str):
+    """La vuelve a buscar con los precios y existencias de ahora."""
+    armario = _armario(request)
+    try:
+        b = busquedas.empezar(armario, id)
+    except KeyError:
+        raise HTTPException(404, "No existe esa búsqueda")
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    _en_segundo_plano(_busqueda_luego(armario, id))
+    return b
+
+
+async def _busqueda_luego(armario: Armario, id: str) -> None:
+    try:
+        await busquedas.buscar(armario, id, _perfil_y_gustos(armario))
+    except (KeyError, ValueError, ia.IAError):
+        pass   # ya queda con su error
+    except Exception:   # noqa: BLE001
+        log.exception("Búsqueda")
+
+
+@app.delete("/api/busquedas/{id}")
+def borrar_busqueda(request: Request, id: str):
+    if not busquedas.borrar(_armario(request), id):
+        raise HTTPException(404, "No existe esa búsqueda")
+    return Response(status_code=204)
+
+
 @app.get("/api/objetivos")
 def ver_objetivos(request: Request):
     """Los looks objetivo, lo último primero."""
