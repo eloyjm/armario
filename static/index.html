@@ -57,7 +57,7 @@ h1, h2, h3 { margin: 0; }
 .reloj-chip img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
 #pie-crear .boton:not(.principal) { flex: none; padding: 0 24px; }
 .retocar { justify-self: start; border: 0; background: none; color: var(--tenue); font-size: 14px; text-decoration: underline; padding: 4px 4px; cursor: pointer; }
-.falta { display: grid; gap: 12px; border-top: 1px solid var(--linea); padding-top: 16px; }
+.falta { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; border-top: 1px solid var(--linea); padding-top: 16px; }
 .falta h3 { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
 .productos { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 4px 16px 4px; }
 .productos::-webkit-scrollbar { display: none; }
